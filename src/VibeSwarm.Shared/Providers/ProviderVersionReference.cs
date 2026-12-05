@@ -19,14 +19,14 @@ public static partial class ProviderVersionReference
 	/// <summary>
 	/// Date the provider integrations were last checked against live CLI releases.
 	/// </summary>
-	public static readonly DateOnly LastReviewed = new(2026, 11, 28);
+	public static readonly DateOnly LastReviewed = new(2026, 12, 5);
 
 	private static readonly Dictionary<ProviderType, ProviderVersionTarget> Targets = new()
 	{
 		[ProviderType.Claude] = new ProviderVersionTarget(
 			ProviderType.Claude,
 			Executable: "claude",
-			VerifiedAgainst: new Version(2, 1, 332),
+			VerifiedAgainst: new Version(2, 1, 337),
 			MinimumSupported: new Version(2, 0, 0),
 			DocumentationUrl: "https://code.claude.com/docs/en/cli-reference",
 			Notes: "Usage limits arrive as 'rate_limit_event' stream-json messages carrying "
@@ -41,12 +41,18 @@ public static partial class ProviderVersionReference
 				+ "right after -p: before 2.1.326 a prompt after a list option such as --add-dir was dropped. "
 				+ "Since 2.1.330 'claude auth login' prints a short https://claude.ai/oauth/authorize?<token> "
 				+ "link (CLAUDE_CODE_FULL_SIGN_IN_LINK=1 restores the long one), and since 2.1.332 a login "
-				+ "it can't save exits 1 instead of reporting success."),
+				+ "it can't save exits 1 instead of reporting success. 2.1.336 adds 'keep_alive' lines to the "
+				+ "stream-json output (UnknownStreamEventTests pins that unknown types are ignored) and ends background commands "
+				+ "once the host is gone. 2.1.336 stops the launch on some --tools/--allowedTools lists given "
+				+ "as several values (repeating --tools still launches on 2.1.337), so --tools takes one comma-separated value. "
+				+ "2.1.337 ends -p runs with is_error true and exit 1 when auto mode couldn't check an action "
+				+ "(CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR=1 opts out). Jobs run bypassPermissions (nothing sets "
+				+ "another mode), so it doesn't arise; the result's is_error branch would report it as a system error."),
 
 		[ProviderType.Copilot] = new ProviderVersionTarget(
 			ProviderType.Copilot,
 			Executable: "copilot",
-			VerifiedAgainst: new Version(1, 0, 117),
+			VerifiedAgainst: new Version(1, 0, 121),
 			MinimumSupported: new Version(1, 0, 0),
 			DocumentationUrl: "https://docs.github.com/en/copilot/how-tos/copilot-cli",
 			Notes: "Billing is moving from premium requests to GitHub AI Credits (--max-ai-credits). "
@@ -68,12 +74,16 @@ public static partial class ProviderVersionReference
 				+ "nothing exits 1, an empty --available-tools value gives the model no tools, and the "
 				+ "usage file's agentMetrics are keyed by agent name with an invocationCount. 1.0.117's "
 				+ "session events add session.sandbox_state_changed and session.sensitivity_label_observation, "
-				+ "and its closing result record can carry outcome 'blocked' with a blocker."),
+				+ "and its closing result record can carry outcome 'blocked' with a blocker. 1.0.121 keeps "
+				+ "every flag VibeSwarm emits, adds session.feedback_nudge (ignored) and the repeatable "
+				+ "--extension-preload and --blind flags (unused), and reports SDK protocol 4 to "
+				+ "Microsoft.Copilot.SDK 2.0.8. 'copilot -p' now exits 130/143 on Ctrl+C/SIGTERM at start-up "
+				+ "and asks the model once for a summary when its final answer is empty."),
 
 		[ProviderType.OpenCode] = new ProviderVersionTarget(
 			ProviderType.OpenCode,
 			Executable: "opencode",
-			VerifiedAgainst: new Version(2, 4, 2),
+			VerifiedAgainst: new Version(2, 4, 5),
 			MinimumSupported: new Version(1, 0, 0),
 			DocumentationUrl: "https://opencode.ai/docs/cli",
 			Notes: "Bring-your-own-model harness with no first-party quota. Reasoning effort maps to "
@@ -90,6 +100,9 @@ public static partial class ProviderVersionReference
 				+ "{type: error, error: {type: provider.no-route, message}}. It renamed the "
 				+ "experimental_image_generate tool to generate_image, and its own GitHub Copilot provider "
 				+ "no longer reads GITHUB_TOKEN (COPILOT_GITHUB_TOKEN or OAuth instead). "
+				+ "2.4.5 keeps run's flags and adds --archived (a session that stays out of session lists; "
+				+ "unused) and, with no model named and none configured, runs on the most recent session's "
+				+ "model. Since 2.4.3 run uses the process's working directory, not PWD. "
 				+ "Neither has a 'session show' command. 1.x (latest 1.19.6, same run flags as 1.19.0) "
 				+ "stays supported. Metering depends entirely on the configured "
 				+ "model provider, so locally hosted open-source models are unmetered."),
