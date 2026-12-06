@@ -428,13 +428,23 @@ public partial class JobService : IJobService
         var instanceCount = canRunAsInstances && requestedInstances > 1
             ? Math.Min(requestedInstances, JobInstanceSplitter.GetListItems(job.GoalPrompt).Count)
             : 1;
+        var projectRoles = await _dbContext.Projects.AsNoTracking()
+            .Where(project => project.Id == job.ProjectId)
+            .Select(project => new { project.TeamEnabled, project.ReviewEnabled, project.DefaultReviewProfileId })
+            .FirstOrDefaultAsync(cancellationToken);
         // Decided once, here: the project's team works the job unless it is a merge, a setup job
         // or one of several copies, which each have a single agent's work to do.
-        job.TeamRun = !job.RunSolo && canRunAsInstances && instanceCount == 1
-            && await _dbContext.Projects.AsNoTracking()
-                .Where(project => project.Id == job.ProjectId)
-                .Select(project => project.TeamEnabled)
-                .FirstOrDefaultAsync(cancellationToken);
+        job.TeamRun = !job.RunSolo && canRunAsInstances && instanceCount == 1 && projectRoles?.TeamEnabled == true;
+        // A job that names no reviewer takes the project's, unless the team's reviewer checks it.
+        // Merges, setup jobs and copies aren't reviewed: copies would build and test side by side.
+        if (!canRunAsInstances || instanceCount > 1)
+        {
+            job.ReviewProfileId = null;
+        }
+        else if (!job.ReviewProfileId.HasValue && !(job.TeamRun && projectRoles?.ReviewEnabled == true))
+        {
+            job.ReviewProfileId = projectRoles?.DefaultReviewProfileId;
+        }
         job.PlanSkippedReason = null;
         job.LeadChecks = 0;
 

@@ -1120,7 +1120,8 @@ public partial class JobProcessingService
                     canSkipFinalBuild: executionContext.PriorWorkRestore is not { ConflictedFiles.Count: > 0 }
                         && executionContext.BranchMerge is not { ConflictedFiles.Count: > 0 },
                     cancellationToken,
-                    stepRun?.Scope);
+                    stepRun?.Scope,
+                    AgentQuestionAnswerer.FindFinalMessage(runResult.Messages, runResult.Output));
                 if (feedback == null)
                 {
                     return false;

@@ -141,6 +141,64 @@ public sealed class JobServiceCreateReproTests : IDisposable
 	}
 
 	[Fact]
+	public async Task CreateAsync_KeepsTheReviewerTheJobPicked_AndRefusesOneThatCantReview()
+	{
+		using var scope = _rootProvider.CreateScope();
+		var dbContext = scope.ServiceProvider.GetRequiredService<VibeSwarmDbContext>();
+		var provider = SeedProvider(dbContext);
+		var project = SeedProject(dbContext, provider.Id);
+		var openCode = new Provider { Id = Guid.NewGuid(), Name = "OpenCode", Type = ProviderType.OpenCode, IsEnabled = true };
+		dbContext.Providers.Add(openCode);
+		var reviewer = new Profile { Id = Guid.NewGuid(), Name = "Copilot reviewer", ProviderId = provider.Id };
+		var cannotReview = new Profile { Id = Guid.NewGuid(), Name = "OpenCode builder", ProviderId = openCode.Id };
+		dbContext.Profiles.AddRange(reviewer, cannotReview);
+		await dbContext.SaveChangesAsync();
+		var service = new JobService(dbContext, scope.ServiceProvider);
+
+		var created = await service.CreateAsync(new Job { ProjectId = project.Id, GoalPrompt = "Add a page.", ReviewProfileId = reviewer.Id });
+
+		Assert.Equal(reviewer.Id, (await dbContext.Jobs.AsNoTracking().SingleAsync(job => job.Id == created.Id)).ReviewProfileId);
+		await Assert.ThrowsAsync<InvalidOperationException>(() => service.CreateAsync(new Job { ProjectId = project.Id, GoalPrompt = "Add a page.", ReviewProfileId = cannotReview.Id }));
+		await Assert.ThrowsAsync<InvalidOperationException>(() => service.CreateAsync(new Job { ProjectId = project.Id, GoalPrompt = "Add a page.", ReviewProfileId = Guid.NewGuid() }));
+	}
+
+	[Fact]
+	public async Task CreateAsync_GivesAJobNamingNoReviewer_TheProjectsReviewer()
+	{
+		using var scope = _rootProvider.CreateScope();
+		var dbContext = scope.ServiceProvider.GetRequiredService<VibeSwarmDbContext>();
+		var provider = SeedProvider(dbContext);
+		var projectReviewer = new Profile { Id = Guid.NewGuid(), Name = "Project reviewer", ProviderId = provider.Id };
+		var picked = new Profile { Id = Guid.NewGuid(), Name = "Picked reviewer", ProviderId = provider.Id };
+		dbContext.Profiles.AddRange(projectReviewer, picked);
+		var project = SeedProject(dbContext, provider.Id);
+		project.DefaultReviewProfileId = projectReviewer.Id;
+		var teamProject = SeedProject(dbContext, provider.Id);
+		(teamProject.Name, teamProject.WorkingPath) = ("Team", "/tmp/team");
+		(teamProject.TeamEnabled, teamProject.ReviewEnabled, teamProject.DefaultReviewProfileId) = (true, true, projectReviewer.Id);
+		await dbContext.SaveChangesAsync();
+		var service = new JobService(dbContext, scope.ServiceProvider);
+
+		async Task<Guid?> ReviewerOf(Job job)
+		{
+			var createdId = (await service.CreateAsync(job)).Id;
+			return (await dbContext.Jobs.AsNoTracking().SingleAsync(saved => saved.Id == createdId)).ReviewProfileId;
+		}
+
+		// A job from an idea, a schedule or Auto-Pilot names none, so it takes the project's...
+		Assert.Equal(projectReviewer.Id, await ReviewerOf(new Job { ProjectId = project.Id, GoalPrompt = "Add a page." }));
+		// ...one that picked its own keeps it,
+		Assert.Equal(picked.Id, await ReviewerOf(new Job { ProjectId = project.Id, GoalPrompt = "Add a page.", ReviewProfileId = picked.Id }));
+		// the team's reviewer keeps checking the team's jobs, but not one the builder works alone,
+		Assert.Null(await ReviewerOf(new Job { ProjectId = teamProject.Id, GoalPrompt = "Add a page." }));
+		Assert.Equal(projectReviewer.Id, await ReviewerOf(new Job { ProjectId = teamProject.Id, GoalPrompt = "Fix a typo.", RunSolo = true }));
+		// and merges and copies side by side aren't reviewed at all.
+		Assert.Null(await ReviewerOf(new Job { ProjectId = project.Id, GoalPrompt = "Merge it.", MergeFromBranch = "feature" }));
+		var copies = await service.CreateAsync(new Job { ProjectId = project.Id, GoalPrompt = "- Fix the header\n- Fix the footer", RequestedInstances = 2, ReviewProfileId = picked.Id });
+		Assert.All(await dbContext.Jobs.AsNoTracking().Where(job => job.SwarmId == copies.SwarmId).ToListAsync(), job => Assert.Null(job.ReviewProfileId));
+	}
+
+	[Fact]
 	public async Task Steps_CanBeAddedAndSkipped_OnlyWhileTheChainIsStillBeingWorked()
 	{
 		using var scope = _rootProvider.CreateScope();

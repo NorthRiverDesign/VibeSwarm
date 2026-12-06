@@ -89,6 +89,14 @@ public class Job
     public string? ProfileName { get; set; }
 
     /// <summary>
+    /// The profile picked to review this job's work when the agent finishes, whether or not the
+    /// job is worked by a team. It takes the place of the project's reviewer; null leaves review
+    /// to the project's team. Points by id alone, like <see cref="ProfileId"/>, so it may outlive
+    /// the profile, in which case the review is skipped.
+    /// </summary>
+    public Guid? ReviewProfileId { get; set; }
+
+    /// <summary>
     /// The Lead's plan for the job, written before it builds when the job is worked by a team.
     /// Persisted so execution and retries can reuse the reviewed plan without regenerating it.
     /// </summary>
@@ -810,7 +818,7 @@ public class Job
 
 public enum JobReviewStatus
 {
-    /// <summary>Not reviewed: review is off, or the job isn't one that gets reviewed.</summary>
+    /// <summary>Not reviewed: the job has no reviewer of its own and isn't a team job with review on.</summary>
     None = 0,
 
     /// <summary>The reviewer found nothing that must change, possibly after fixes.</summary>

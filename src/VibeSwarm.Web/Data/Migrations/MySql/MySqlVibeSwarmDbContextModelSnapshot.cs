@@ -1072,6 +1072,9 @@ namespace VibeSwarm.Web.Data.Migrations.MySql
                         .HasMaxLength(8000)
                         .HasColumnType("longtext");
 
+                    b.Property<Guid?>("ReviewProfileId")
+                        .HasColumnType("char(36)");
+
                     b.Property<string>("ReviewProviderName")
                         .HasMaxLength(200)
                         .HasColumnType("varchar(200)");
@@ -1740,6 +1743,9 @@ namespace VibeSwarm.Web.Data.Migrations.MySql
                         .HasColumnType("datetime(6)");
 
                     b.Property<Guid?>("DecisionsProfileId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("DefaultReviewProfileId")
                         .HasColumnType("char(36)");
 
                     b.Property<string>("DefaultTargetBranch")

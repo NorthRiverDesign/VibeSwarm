@@ -180,11 +180,13 @@ public class ProfileService : IProfileService
 
 		var projects = await _dbContext.Projects
 			.Where(project => project.ReviewProfileId == id || project.LeadProfileId == id
-				|| project.DecisionsProfileId == id || project.ResearchProfileId == id)
+				|| project.DecisionsProfileId == id || project.ResearchProfileId == id
+				|| project.DefaultReviewProfileId == id)
 			.ToListAsync(cancellationToken);
 		foreach (var project in projects)
 		{
 			project.ReviewProfileId = project.ReviewProfileId == id ? fallbackId : project.ReviewProfileId;
+			project.DefaultReviewProfileId = project.DefaultReviewProfileId == id ? fallbackId : project.DefaultReviewProfileId;
 			project.LeadProfileId = project.LeadProfileId == id ? fallbackId : project.LeadProfileId;
 			project.DecisionsProfileId = project.DecisionsProfileId == id ? fallbackId : project.DecisionsProfileId;
 			project.ResearchProfileId = project.ResearchProfileId == id ? fallbackId : project.ResearchProfileId;
@@ -404,8 +406,9 @@ public class ProfileService : IProfileService
 		var projects = await _dbContext.Projects
 			.AsNoTracking()
 			.Where(project => project.ReviewProfileId == id || project.LeadProfileId == id
-				|| project.DecisionsProfileId == id || project.ResearchProfileId == id)
-			.Select(project => new { project.Name, project.ReviewEnabled, project.ReviewProfileId, project.LeadProfileId, project.DecisionsProfileId, project.ResearchProfileId })
+				|| project.DecisionsProfileId == id || project.ResearchProfileId == id
+				|| project.DefaultReviewProfileId == id)
+			.Select(project => new { project.Name, project.ReviewEnabled, project.ReviewProfileId, project.LeadProfileId, project.DecisionsProfileId, project.ResearchProfileId, project.DefaultReviewProfileId })
 			.ToListAsync(cancellationToken);
 		foreach (var project in projects)
 		{
@@ -415,6 +418,7 @@ public class ProfileService : IProfileService
 				: !ProfileRoles.CanHelpJobs(moved) && project.ReviewEnabled && project.ReviewProfileId == id ? "Review"
 				: !ProfileRoles.CanHelpJobs(moved) && project.DecisionsProfileId == id ? "Decisions"
 				: !ProfileRoles.CanHelpJobs(moved) && project.ResearchProfileId == id ? "Research"
+				: !ProfileRoles.CanHelpJobs(moved) && project.DefaultReviewProfileId == id ? "Job review"
 				: null;
 			if (role != null)
 			{
@@ -560,6 +564,7 @@ public class ProfileService : IProfileService
 			project.LeadProfileId = Existing(project.LeadProfileId);
 			project.DecisionsProfileId = Existing(project.DecisionsProfileId);
 			project.ResearchProfileId = Existing(project.ResearchProfileId);
+			project.DefaultReviewProfileId = Existing(project.DefaultReviewProfileId);
 			project.IdeasProfileId = Existing(project.IdeasProfileId)
 				?? FindOrAdd(null, project.IdeaInferenceProviderId, project.IdeaInferenceModelId, null);
 			project.CommitSummaryProfileId = Existing(project.CommitSummaryProfileId)

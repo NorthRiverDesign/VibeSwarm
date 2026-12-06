@@ -404,6 +404,51 @@ public sealed class ProfileServiceTests : IDisposable
 	}
 
 	[Fact]
+	public async Task ProjectSave_KeepsTheJobReviewer_RefusesOneThatCantReview_AndADeletedOneFallsBack()
+	{
+		var (claude, _, openCode) = await SeedProvidersAsync();
+		var grok = await SeedGrokAsync();
+		Guid reviewerId, openCodeProfileId;
+		await using (var dbContext = CreateDbContext())
+		{
+			var service = new ProfileService(dbContext);
+			await ProfileService.EnsureProviderDefaultsAsync(dbContext);
+			reviewerId = (await service.CreateAsync(new Profile { Name = "Grok reviewer", InferenceProviderId = grok.Id, ModelId = "grok-4" })).Id;
+			openCodeProfileId = (await service.CreateAsync(new Profile { Name = "OpenCode builder", ProviderId = openCode.Id })).Id;
+		}
+
+		await using (var dbContext = CreateDbContext())
+		{
+			var refused = NewProject("Refused");
+			refused.DefaultReviewProfileId = openCodeProfileId;
+			var error = await Assert.ThrowsAsync<InvalidOperationException>(() => CreateProjectService(dbContext).CreateAsync(refused));
+			Assert.Contains("Reviewing jobs needs", error.Message);
+		}
+
+		// Projects exist already, so the reviewer is usually picked by editing one.
+		Project saved;
+		await using (var dbContext = CreateDbContext())
+		{
+			saved = await CreateProjectService(dbContext).CreateAsync(NewProject("Reviewed"));
+		}
+
+		await using (var dbContext = CreateDbContext())
+		{
+			var edited = await dbContext.Projects.AsNoTracking().SingleAsync(p => p.Id == saved.Id);
+			edited.DefaultReviewProfileId = reviewerId;
+			await CreateProjectService(dbContext).UpdateAsync(edited);
+		}
+
+		await using (var dbContext = CreateDbContext())
+		{
+			Assert.Equal(reviewerId, (await dbContext.Projects.AsNoTracking().SingleAsync(p => p.Id == saved.Id)).DefaultReviewProfileId);
+			await new ProfileService(dbContext).DeleteAsync(reviewerId);
+			var grokDefault = await dbContext.Profiles.AsNoTracking().SingleAsync(profile => profile.IsProviderDefault && profile.InferenceProviderId == grok.Id);
+			Assert.Equal(grokDefault.Id, (await dbContext.Projects.AsNoTracking().SingleAsync(p => p.Id == saved.Id)).DefaultReviewProfileId);
+		}
+	}
+
+	[Fact]
 	public async Task ProjectSave_TakesAnInferenceReviewer_AndClearsTheHelperRolesNoLongerOffered()
 	{
 		var (claude, _, openCode) = await SeedProvidersAsync();

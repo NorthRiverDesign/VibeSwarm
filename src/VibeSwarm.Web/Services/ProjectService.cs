@@ -173,6 +173,7 @@ public class ProjectService : IProjectService
 		existing.ReviewModelId = project.ReviewModelId;
 		existing.ReviewReasoningEffort = project.ReviewReasoningEffort;
 		existing.ReviewProfileId = project.ReviewProfileId;
+		existing.DefaultReviewProfileId = project.DefaultReviewProfileId;
 		existing.LeadProviderId = project.LeadProviderId;
 		existing.LeadModelId = project.LeadModelId;
 		existing.LeadReasoningEffort = project.LeadReasoningEffort;
@@ -1028,6 +1029,11 @@ public class ProjectService : IProjectService
 		if (project.ReviewEnabled && Linked(project.ReviewProfileId) is { } reviewer && !ProfileRoles.CanHelpJobs(reviewer))
 		{
 			throw new InvalidOperationException($"Review needs a Claude, Copilot or inference profile, and '{reviewer.Name}' isn't one.");
+		}
+
+		if (Linked(project.DefaultReviewProfileId) is { } jobReviewer && !ProfileRoles.CanHelpJobs(jobReviewer))
+		{
+			throw new InvalidOperationException($"Reviewing jobs needs a Claude, Copilot or inference profile, and '{jobReviewer.Name}' isn't one.");
 		}
 
 		var runners = (project.ProviderSelections ?? []).Select(entry => entry.ProfileId);

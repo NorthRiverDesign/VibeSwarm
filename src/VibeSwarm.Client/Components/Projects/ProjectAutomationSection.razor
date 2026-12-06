@@ -45,6 +45,10 @@
 	</div>
 }
 
+<ProfilePicker Id="modal-defaultReviewProfile" Class="mb-5" Label="Review jobs with" Profiles="Profiles" Allowed="CanReview"
+			   SelectedProfileId="Project.DefaultReviewProfileId" EmptyLabel="No review"
+			   OnSelected="profile => Project.DefaultReviewProfileId = profile?.Id"
+			   EmptyHint="A profile here checks each finished job against its goal and follows up anything left undone, before delivery. A job can pick another reviewer when you create it." />
 <ProfilePicker Id="modal-commitSummaryProfile" Class="mb-5" Label="Commit message writer" Profiles="Profiles" Allowed="ProjectInferenceRoles.CanAnswerAlone"
 			   SelectedProfileId="Project.CommitSummaryProfileId" EmptyLabel="The coding provider"
 			   OnSelected="profile => ProjectInferenceRoles.Apply(profile, (id, provider, model) => (Project.CommitSummaryProfileId, Project.CommitSummaryInferenceProviderId, Project.CommitSummaryInferenceModelId) = (id, provider, model))"
@@ -71,5 +75,9 @@
 
 	[Parameter]
 	public bool IsEdit { get; set; }
+
+	// A reviewer reads the code read-only (Claude, Copilot) or the diff alone (inference), on a provider that is on.
+	private static bool CanReview(Profile profile)
+		=> ProfileRoles.CanHelpJobs(profile) && (profile.Provider?.IsEnabled ?? profile.InferenceProvider?.IsEnabled ?? false);
 
 }

@@ -106,6 +106,14 @@ public class Project
 	/// <summary>The profile the reviewer comes from (see <see cref="PlanningProfileId"/>).</summary>
 	public Guid? ReviewProfileId { get; set; }
 
+	/// <summary>
+	/// The profile that reviews each new job that names no reviewer of its own, whether or not the
+	/// team works the project; a team job the team's reviewer checks keeps that one. Copied onto the
+	/// job as it is created (<see cref="Job.ReviewProfileId"/>), so jobs from ideas, schedules and
+	/// Auto-Pilot are reviewed too. Null leaves such jobs unreviewed.
+	/// </summary>
+	public Guid? DefaultReviewProfileId { get; set; }
+
 	/// <summary>The coding provider (Claude or Copilot, run read-only) that acts as the project's Lead.</summary>
 	public Guid? LeadProviderId { get; set; }
 

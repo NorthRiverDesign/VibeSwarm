@@ -556,6 +556,19 @@ public partial class JobService
             }
         }
 
+        if (job.ReviewProfileId is Guid reviewProfileId)
+        {
+            var reviewer = await _dbContext.Profiles
+                .AsNoTracking()
+                .Include(profile => profile.Provider)
+                .Include(profile => profile.InferenceProvider)
+                .FirstOrDefaultAsync(profile => profile.Id == reviewProfileId, cancellationToken);
+            if (reviewer == null || ProfileLinks.ReviewTarget(reviewer) == null)
+            {
+                throw new InvalidOperationException("The selected reviewer profile can't review jobs.");
+            }
+        }
+
         if (job.ProviderId == Guid.Empty)
         {
             if (!string.IsNullOrWhiteSpace(job.ModelUsed))

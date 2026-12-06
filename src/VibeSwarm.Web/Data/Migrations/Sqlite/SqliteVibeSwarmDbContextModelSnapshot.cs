@@ -1063,6 +1063,9 @@ namespace VibeSwarm.Web.Data.Migrations.Sqlite
                         .HasMaxLength(8000)
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("ReviewProfileId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("ReviewProviderName")
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
@@ -1731,6 +1734,9 @@ namespace VibeSwarm.Web.Data.Migrations.Sqlite
                         .HasColumnType("TEXT");
 
                     b.Property<Guid?>("DecisionsProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("DefaultReviewProfileId")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("DefaultTargetBranch")

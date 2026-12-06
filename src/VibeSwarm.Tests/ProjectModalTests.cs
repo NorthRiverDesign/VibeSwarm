@@ -636,6 +636,31 @@ public void BrowseGitHubRepositories_AllAlreadyAddedOffersToShowThem()
 	}
 
 	[Fact]
+	public void EditProject_PickingAJobReviewer_SavesIt()
+	{
+		var copilot = new Provider { Id = Guid.NewGuid(), Name = "GitHub Copilot", Type = ProviderType.Copilot, IsEnabled = true, IsDefault = true };
+		var openCode = new Provider { Id = Guid.NewGuid(), Name = "OpenCode", Type = ProviderType.OpenCode, IsEnabled = true };
+		var coding = new Profile { Id = Guid.NewGuid(), Name = "GitHub Copilot", ProviderId = copilot.Id, Provider = copilot, IsProviderDefault = true };
+		var reviewer = new Profile { Id = Guid.NewGuid(), Name = "Careful reviewer", ProviderId = copilot.Id, Provider = copilot, ModelId = "gpt-5" };
+		// OpenCode can't run read-only, so it can't review.
+		var builder = new Profile { Id = Guid.NewGuid(), Name = "OpenCode builder", ProviderId = openCode.Id, Provider = openCode };
+		var project = new Project { Id = Guid.NewGuid(), Name = "Web", WorkingPath = "/tmp/web" };
+		var projectService = new FakeProjectService { AllProjects = [project] };
+
+		using var context = CreateBunitContext(projectService, provider: copilot, profiles: [coding, reviewer, builder]);
+		var cut = context.Render<ProjectModal>(parameters => parameters
+			.Add(component => component.IsVisible, true)
+			.Add(component => component.EditProject, project));
+
+		Assert.Equal(["No review", "GitHub Copilot", "Careful reviewer"], cut.FindAll("#modal-defaultReviewProfile option").Select(option => option.TextContent));
+		cut.Find("#modal-defaultReviewProfile").Change(reviewer.Id.ToString());
+		cut.Find("form").Submit();
+
+		cut.WaitForAssertion(() => Assert.NotNull(projectService.LastUpdatedProject), WaitTimeout);
+		Assert.Equal(reviewer.Id, projectService.LastUpdatedProject!.DefaultReviewProfileId);
+	}
+
+	[Fact]
 	public void EditProject_LeavesLinksAlone_WhenTheyDidNotChange()
 	{
 		var project = new Project { Id = Guid.NewGuid(), Name = "Web", WorkingPath = "/tmp/web" };
