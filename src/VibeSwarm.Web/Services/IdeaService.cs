@@ -189,7 +189,7 @@ public partial class IdeaService : IIdeaService
 		};
 
 		ValidateIdea(idea);
-		ValidateAttachmentUploads(request.Attachments);
+		AttachmentFiles.ValidateUploads(request.Attachments, "Ideas", "Idea");
 
 		var project = await _dbContext.Projects
 			.FirstOrDefaultAsync(project => project.Id == request.ProjectId, cancellationToken)
@@ -364,56 +364,6 @@ public partial class IdeaService : IIdeaService
 		return Math.Min(Math.Max(pageNumber, 1), totalPages);
 	}
 
-	private static void ValidateAttachmentUploads(IReadOnlyCollection<IdeaAttachmentUpload>? attachments)
-	{
-		if (attachments == null || attachments.Count == 0)
-		{
-			return;
-		}
-
-		if (attachments.Count > ValidationLimits.IdeaAttachmentMaxCount)
-		{
-			throw new ValidationException($"Ideas can include at most {ValidationLimits.IdeaAttachmentMaxCount} attachments.");
-		}
-
-		long totalBytes = 0;
-		foreach (var attachment in attachments)
-		{
-			if (attachment == null)
-			{
-				throw new ValidationException("Attachment payload is required.");
-			}
-
-			var fileName = Path.GetFileName(attachment.FileName?.Trim() ?? string.Empty);
-			if (string.IsNullOrWhiteSpace(fileName))
-			{
-				throw new ValidationException("Attachment file name is required.");
-			}
-
-			if (fileName.Length > ValidationLimits.IdeaAttachmentFileNameMaxLength)
-			{
-				throw new ValidationException($"Attachment file names must be {ValidationLimits.IdeaAttachmentFileNameMaxLength} characters or fewer.");
-			}
-
-			if (attachment.Content == null || attachment.Content.Length == 0)
-			{
-				throw new ValidationException($"Attachment '{fileName}' is empty.");
-			}
-
-			if (attachment.Content.LongLength > ValidationLimits.IdeaAttachmentMaxFileBytes)
-			{
-				throw new ValidationException($"Attachment '{fileName}' exceeds the {ValidationLimits.IdeaAttachmentMaxFileBytes / (1024 * 1024)} MB limit.");
-			}
-
-			totalBytes += attachment.Content.LongLength;
-		}
-
-		if (totalBytes > ValidationLimits.IdeaAttachmentMaxTotalBytes)
-		{
-			throw new ValidationException($"Idea attachments exceed the total limit of {ValidationLimits.IdeaAttachmentMaxTotalBytes / (1024 * 1024)} MB.");
-		}
-	}
-
 	private async Task<List<IdeaAttachment>> PersistIdeaAttachmentsAsync(Project project, Guid ideaId, IReadOnlyCollection<IdeaAttachmentUpload>? attachments, CancellationToken cancellationToken)
 	{
 		var persisted = new List<IdeaAttachment>();
@@ -431,44 +381,21 @@ public partial class IdeaService : IIdeaService
 		await _projectMemoryService.EnsureGitExcludeAsync(workingPath, cancellationToken);
 
 		var rootDirectory = Path.Combine(workingPath, ".vibeswarm", "idea-attachments", ideaId.ToString("N"));
-		Directory.CreateDirectory(rootDirectory);
-
-		var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-		foreach (var upload in attachments)
+		foreach (var file in await AttachmentFiles.WriteAsync(workingPath, rootDirectory, attachments, cancellationToken))
 		{
-			var safeFileName = Path.GetFileName(upload.FileName.Trim());
-			var storedFileName = BuildUniqueAttachmentFileName(rootDirectory, safeFileName, usedNames);
-			var absolutePath = Path.Combine(rootDirectory, storedFileName);
-			await File.WriteAllBytesAsync(absolutePath, upload.Content, cancellationToken);
-
 			persisted.Add(new IdeaAttachment
 			{
 				Id = Guid.NewGuid(),
 				IdeaId = ideaId,
-				FileName = safeFileName,
-				ContentType = string.IsNullOrWhiteSpace(upload.ContentType) ? null : upload.ContentType.Trim(),
-				RelativePath = Path.GetRelativePath(workingPath, absolutePath),
-				SizeBytes = upload.Content.LongLength,
+				FileName = file.FileName,
+				ContentType = file.ContentType,
+				RelativePath = file.RelativePath,
+				SizeBytes = file.SizeBytes,
 				CreatedAt = DateTime.UtcNow
 			});
 		}
 
 		return persisted;
-	}
-
-	private static string BuildUniqueAttachmentFileName(string directoryPath, string originalFileName, HashSet<string> usedNames)
-	{
-		var baseName = Path.GetFileNameWithoutExtension(originalFileName);
-		var extension = Path.GetExtension(originalFileName);
-		var candidate = originalFileName;
-		var suffix = 1;
-
-		while (File.Exists(Path.Combine(directoryPath, candidate)) || !usedNames.Add(candidate))
-		{
-			candidate = $"{baseName}-{suffix++}{extension}";
-		}
-
-		return candidate;
 	}
 
 	private Task DeleteAttachmentFilesAsync(IEnumerable<IdeaAttachment>? attachments, string? workingPath)

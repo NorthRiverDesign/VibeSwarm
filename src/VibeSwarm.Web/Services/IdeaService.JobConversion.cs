@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -414,36 +413,10 @@ public partial class IdeaService
 
 	private static string BuildPromptWithAttachments(string prompt, IEnumerable<IdeaAttachment> attachments, IReadOnlyList<string> attachmentPaths)
 	{
-		var attachmentList = attachments.ToList();
-		if (attachmentList.Count == 0 || attachmentPaths.Count == 0)
-		{
-			return prompt;
-		}
-
-		var sb = new StringBuilder();
-		sb.AppendLine(prompt.TrimEnd());
-		sb.AppendLine();
-		sb.AppendLine("## Attached Context Files");
-		sb.AppendLine("The user attached the following files as additional context. Review them before implementing the change.");
-		sb.AppendLine();
-
-		for (var index = 0; index < attachmentList.Count && index < attachmentPaths.Count; index++)
-		{
-			var attachment = attachmentList[index];
-			sb.Append("- `");
-			sb.Append(attachment.FileName);
-			sb.Append("`");
-			if (!string.IsNullOrWhiteSpace(attachment.ContentType))
-			{
-				sb.Append(" (");
-				sb.Append(attachment.ContentType);
-				sb.Append(')');
-			}
-			sb.Append(" - path: `");
-			sb.Append(attachmentPaths[index]);
-			sb.AppendLine("`");
-		}
-
-		return sb.ToString();
+		var section = AttachmentFiles.BuildPromptSection(attachments
+			.Zip(attachmentPaths, (attachment, path) => (attachment.FileName, attachment.ContentType, path)));
+		return section.Length == 0
+			? prompt
+			: $"{prompt.TrimEnd()}\n\n{section}\n";
 	}
 }

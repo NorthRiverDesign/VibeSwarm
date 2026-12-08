@@ -127,7 +127,8 @@ internal static class JobSessionDisplayBuilder
 			ToolInput = message.ToolInput,
 			ToolOutput = message.ToolOutput,
 			TokenCount = message.TokenCount,
-			DisplayVariant = message.DisplayVariant
+			DisplayVariant = message.DisplayVariant,
+			Attachments = message.Attachments
 		};
 
 		switch (message.Role)
@@ -530,7 +531,8 @@ internal static class JobSessionDisplayBuilder
 				TokenCount = message.TokenCount,
 				Source = message.Source,
 				Level = message.Level,
-				DisplayVariant = message.DisplayVariant
+				DisplayVariant = message.DisplayVariant,
+				Attachments = message.Attachments
 			});
 		}
 

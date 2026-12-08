@@ -377,6 +377,7 @@ public partial class JobService : IJobService
 			.OrderByDescending(message => message.CreatedAt)
 			.Take(JobDetailMessageLimit)
 			.OrderBy(message => message.CreatedAt)
+			.Include(message => message.Attachments)
 			.ToListAsync(cancellationToken);
 
 		return job;

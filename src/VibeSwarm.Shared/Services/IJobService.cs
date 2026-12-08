@@ -63,7 +63,8 @@ public interface IJobService
 	/// Continues a completed job with follow-up instructions while preserving the existing session context.
 	/// </summary>
 	/// <param name="followUpPrompt">The follow-up instructions to send</param>
-	Task<bool> ContinueJobAsync(Guid id, string followUpPrompt, CancellationToken cancellationToken = default);
+	/// <param name="attachments">Files (pasted images and the like) the agent should look at; listed in the prompt by path.</param>
+	Task<bool> ContinueJobAsync(Guid id, string followUpPrompt, IReadOnlyCollection<IdeaAttachmentUpload>? attachments = null, CancellationToken cancellationToken = default);
 
 	/// <summary>
 	/// Sends a message to the agent of a running job to steer it: the agent's current step stops

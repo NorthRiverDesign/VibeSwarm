@@ -334,12 +334,15 @@ public partial class JobService
         }
     }
 
-    private static string BuildContinuationPrompt(string previousGoalPrompt, string followUpPrompt)
+    /// <param name="attachmentSection">The list of attached files, kept whole after the follow-up: the
+    /// follow-up and previous goal are shortened around it.</param>
+    private static string BuildContinuationPrompt(string previousGoalPrompt, string followUpPrompt, string? attachmentSection = null)
     {
-        const int maxPromptLength = ValidationLimits.JobGoalPromptMaxLength;
         const string templatePrefix = "Continue the previous job for this project.\nPrevious goal: ";
         const string templateMiddle = "\n\nFollow-up instructions:\n";
 
+        var attachmentSuffix = string.IsNullOrWhiteSpace(attachmentSection) ? string.Empty : "\n\n" + attachmentSection.Trim();
+        var maxPromptLength = Math.Max(0, ValidationLimits.JobGoalPromptMaxLength - attachmentSuffix.Length);
         var trimmedFollowUp = followUpPrompt.Trim();
         var maxFollowUpLength = Math.Max(0, maxPromptLength - templatePrefix.Length - templateMiddle.Length);
         if (trimmedFollowUp.Length > maxFollowUpLength)
@@ -363,7 +366,7 @@ public partial class JobService
             };
         }
 
-        return $"{templatePrefix}{previousGoalSnippet}{templateMiddle}{trimmedFollowUp}";
+        return $"{templatePrefix}{previousGoalSnippet}{templateMiddle}{trimmedFollowUp}{attachmentSuffix}";
     }
 
     private async Task ResetJobForFollowUp(Job job, DateTime submittedAt, CancellationToken cancellationToken)

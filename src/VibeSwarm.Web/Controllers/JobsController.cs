@@ -1,8 +1,11 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using VibeSwarm.Shared.Data;
 using VibeSwarm.Shared.Models;
 using VibeSwarm.Shared.Services;
+using VibeSwarm.Shared.Validation;
+using VibeSwarm.Web.Services;
 
 namespace VibeSwarm.Web.Controllers;
 
@@ -162,9 +165,30 @@ public class JobsController : ControllerBase
     public async Task<IActionResult> Resume(Guid id, CancellationToken ct)
         => await _jobService.ResumeJobAsync(id, ct) ? Ok() : BadRequest();
 
+    // Attachments travel as base64 in the JSON body: room for the full attachment allowance plus the text.
     [HttpPost("{id:guid}/continue")]
+    [RequestSizeLimit(ValidationLimits.IdeaAttachmentMaxTotalBytes / 3 * 4 + 1024 * 1024)]
     public async Task<IActionResult> ContinueJob(Guid id, [FromBody] ContinueJobRequest req, CancellationToken ct)
-        => await _jobService.ContinueJobAsync(id, req.FollowUpPrompt, ct) ? Ok() : BadRequest();
+        => await _jobService.ContinueJobAsync(id, req.FollowUpPrompt, req.Attachments, ct) ? Ok() : BadRequest();
+
+    [HttpGet("attachments/{attachmentId:guid}")]
+    public async Task<IActionResult> DownloadAttachment(Guid attachmentId, [FromServices] VibeSwarmDbContext dbContext, CancellationToken ct)
+    {
+        var attachment = await dbContext.JobMessageAttachments
+            .AsNoTracking()
+            .Where(a => a.Id == attachmentId)
+            .Select(a => new { a.FileName, a.ContentType, a.RelativePath, a.JobMessage!.Job!.Project!.WorkingPath })
+            .FirstOrDefaultAsync(ct);
+
+        var fullPath = AttachmentFiles.ResolvePath(attachment?.WorkingPath, attachment?.RelativePath);
+        if (attachment == null || fullPath == null || !System.IO.File.Exists(fullPath))
+        {
+            return NotFound();
+        }
+
+        var contentType = string.IsNullOrWhiteSpace(attachment.ContentType) ? "application/octet-stream" : attachment.ContentType;
+        return PhysicalFile(fullPath, contentType, attachment.FileName);
+    }
 
     [HttpPost("{id:guid}/agent-message")]
     public async Task<IActionResult> SendMessageToAgent(Guid id, [FromBody] AgentMessageRequest req, CancellationToken ct)
@@ -275,7 +299,6 @@ public class JobsController : ControllerBase
     public record UpdateGitDiffRequest(string? GitDiff);
     public record UpdateGitDeliveryRequest(string? CommitHash, int? PullRequestNumber, string? PullRequestUrl, DateTime? PullRequestCreatedAt, DateTime? MergedAt);
     public record PauseInteractionRequest(string InteractionPrompt, string InteractionType, string? Choices);
-    public record ContinueJobRequest(string FollowUpPrompt);
     public record AgentMessageRequest(string Message);
     public record RetryRequest(Guid? ProviderId, string? ModelId, string? ReasoningEffort, Guid? ProfileId = null);
     public record UpdatePromptRequest(string Prompt);

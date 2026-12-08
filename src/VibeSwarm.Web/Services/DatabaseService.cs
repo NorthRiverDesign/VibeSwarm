@@ -631,6 +631,7 @@ public class DatabaseService : IDatabaseService
 
 		_db.Jobs.RemoveRange(jobs);
 		await _db.SaveChangesAsync(ct);
+		await AttachmentFiles.DeleteJobFilesAsync(_db, jobs.Select(job => (job.Id, job.ProjectId)).ToList());
 
 		return new DatabaseMaintenanceResult
 		{

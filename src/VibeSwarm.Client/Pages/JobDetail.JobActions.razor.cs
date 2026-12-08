@@ -410,11 +410,11 @@ public partial class JobDetail : ComponentBase
     private Task<FollowUpDraft> DraftFollowUpAsync(FollowUpDraftRequest request)
         => JobService.DraftFollowUpAsync(Job!.Id, request);
 
-    private async Task ContinueJobWithFollowUp(string followUpPrompt)
+    private async Task<bool> ContinueJobWithFollowUp(ContinueJobRequest request)
     {
-        if (Job == null || string.IsNullOrWhiteSpace(followUpPrompt)) return;
+        if (Job == null || string.IsNullOrWhiteSpace(request.FollowUpPrompt)) return false;
 
-        var trimmedFollowUp = followUpPrompt.Trim();
+        var trimmedFollowUp = request.FollowUpPrompt.Trim();
         var submittedAt = DateTime.UtcNow;
 
         var optimisticMessage = new JobMessage
@@ -431,12 +431,13 @@ public partial class JobDetail : ComponentBase
 
         try
         {
-            var result = await JobService.ContinueJobAsync(Job.Id, trimmedFollowUp);
+            var result = await JobService.ContinueJobAsync(Job.Id, trimmedFollowUp, request.Attachments);
             if (!result)
             {
                 _pendingSessionMessages.Remove(optimisticMessage);
                 NotificationService.ShowProjectError(Job.Project?.Name, "Could not continue the job. It may be in an active state.");
-                return;
+                StateHasChanged();
+                return false;
             }
 
             ClearLiveOutputForNewRun(Job.Status, JobStatus.New);
@@ -447,11 +448,15 @@ public partial class JobDetail : ComponentBase
 
             NotificationService.ShowSuccess("Follow-up instructions queued. The job will continue shortly.", "Job Continued");
             await LoadJob();
+            StateHasChanged();
+            return true;
         }
         catch (Exception ex)
         {
             _pendingSessionMessages.Remove(optimisticMessage);
             NotificationService.ShowProjectError(Job.Project?.Name, $"Failed to continue job: {ex.Message}");
+            StateHasChanged();
+            return false;
         }
     }
 

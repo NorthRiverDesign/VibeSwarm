@@ -4,6 +4,7 @@ using VibeSwarm.Shared.Data;
 using VibeSwarm.Shared.Models;
 using VibeSwarm.Shared.Utilities;
 using VibeSwarm.Shared.VersionControl;
+using VibeSwarm.Web.Services;
 
 namespace VibeSwarm.Shared.Services;
 
@@ -234,6 +235,7 @@ public partial class JobService
             var projectId = job.ProjectId;
             _dbContext.Jobs.Remove(job);
             await _dbContext.SaveChangesAsync(cancellationToken);
+            await AttachmentFiles.DeleteJobFilesAsync(_dbContext, [(id, projectId)]);
 
             // Notify about job deletion
             if (_jobUpdateService != null)
@@ -431,6 +433,7 @@ public partial class JobService
 
         _dbContext.Jobs.RemoveRange(jobs);
         await _dbContext.SaveChangesAsync(cancellationToken);
+        await AttachmentFiles.DeleteJobFilesAsync(_dbContext, deletedJobs.Select(job => (job.Id, job.ProjectId)).ToList());
 
         if (_jobUpdateService != null)
         {

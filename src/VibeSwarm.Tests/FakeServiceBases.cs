@@ -169,7 +169,7 @@ internal abstract class FakeJobServiceBase : IJobService
 	public virtual Task<bool> PauseForInteractionAsync(Guid id, string interactionPrompt, string interactionType, string? choices = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 	public virtual Task<(string? Prompt, string? Type, string? Choices)?> GetPendingInteractionAsync(Guid id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 	public virtual Task<bool> ResumeJobAsync(Guid id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-	public virtual Task<bool> ContinueJobAsync(Guid id, string followUpPrompt, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+	public virtual Task<bool> ContinueJobAsync(Guid id, string followUpPrompt, IReadOnlyCollection<IdeaAttachmentUpload>? attachments = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 	public virtual Task<bool> SendMessageToAgentAsync(Guid id, string message, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 	public virtual Task<FollowUpDraft> DraftFollowUpAsync(Guid id, FollowUpDraftRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 	public virtual Task<IEnumerable<Job>> GetPausedJobsAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();

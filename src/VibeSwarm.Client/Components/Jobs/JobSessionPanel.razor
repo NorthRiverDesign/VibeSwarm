@@ -2,7 +2,7 @@
 @inject IJSRuntime JSRuntime
 @using System.Threading
 @using VibeSwarm.Shared.Validation
-@implements IDisposable
+@implements IAsyncDisposable
 
 <div class="card d-flex flex-column">
     <div class="card-header p-0">
@@ -293,7 +293,33 @@
                             <ChatMessage Role="@entry.Message.Role" Content="@entry.Message.Content" ToolName="@entry.Message.ToolName"
                                          ToolInput="@entry.Message.ToolInput" ToolOutput="@entry.Message.ToolOutput" Timestamp="@entry.Message.CreatedAt"
                                          Source="@entry.Message.Source" Level="@entry.Message.Level" DisplayVariant="@entry.Message.DisplayVariant"
-                                         ProviderName="@ProviderName" UserName="@UserName" />
+                                         ProviderName="@ProviderName" UserName="@UserName">
+                                @if (entry.Message.Attachments is { Count: > 0 } messageAttachments)
+                                {
+                                    <div class="d-flex flex-wrap gap-3 mt-3">
+                                        @foreach (var attachment in messageAttachments.OrderBy(attachment => attachment.CreatedAt))
+                                        {
+                                            <a class="d-flex align-items-center gap-3 text-decoration-none border rounded-4 px-3 py-1 bg-1 min-w-0 max-w-100"
+                                               href="@GetMessageAttachmentUrl(attachment.Id)" target="_blank" rel="noreferrer"
+                                               title="@attachment.FileName">
+                                                @if (attachment.IsImage)
+                                                {
+                                                    <img src="@GetMessageAttachmentUrl(attachment.Id)" alt="@attachment.FileName" loading="lazy"
+                                                         class="rounded border flex-shrink-0 object-fit-cover attachment-thumb" />
+                                                }
+                                                else
+                                                {
+                                                    <i class="bi bi-paperclip fg-1 flex-shrink-0"></i>
+                                                }
+                                                <span class="d-flex flex-column min-w-0">
+                                                    <span class="text-truncate small">@attachment.FileName</span>
+                                                    <span class="fg-1 small">@FormatAttachmentSize(attachment.SizeBytes)</span>
+                                                </span>
+                                            </a>
+                                        }
+                                    </div>
+                                }
+                            </ChatMessage>
                         }
                     }
 
@@ -464,8 +490,19 @@
                 <textarea class="form-control textarea-autogrow" rows="3"
                           placeholder="@ComposerPlaceholder" aria-label="@(CanMessageAgent ? "Message the agent" : "Follow-up instructions")"
                           maxlength="@(CanMessageAgent ? ValidationLimits.JobAgentMessageMaxLength : null)"
-                          @bind="_followUpPrompt" @bind:event="oninput" disabled="@(_isSendingFollowUp || _isDraftingFollowUp)"></textarea>
+                          @bind="_followUpPrompt" @bind:event="oninput" disabled="@(_isSendingFollowUp || _isDraftingFollowUp)"
+                          @ref="_followUpTextarea"></textarea>
                 <div class="d-flex flex-column gap-3 align-self-end flex-shrink-0">
+                    @if (CanSendFollowUp)
+                    {
+                        @* Files go with a follow-up, not a message to a running agent; pasting an image into the box attaches it too *@
+                        <label class="btn-outline theme-secondary" for="@_followUpFileInputId"
+                               title="Attach files or images" aria-label="Attach files or images">
+                            <i class="bi bi-paperclip"></i>
+                        </label>
+                        <InputFile id="@_followUpFileInputId" class="d-none" multiple OnChange="AddFollowUpFiles"
+                                   disabled="@(_isSendingFollowUp || _isDraftingFollowUp)" />
+                    }
                     @if (DraftFollowUp != null && CanSendFollowUp)
                     {
                         @* Asks before inference writes a reply (building on anything typed), then the user
@@ -477,7 +514,7 @@
                         </button>
                     }
                     <button class="btn-solid theme-primary" @onclick="SendFollowUp"
-                            disabled="@(string.IsNullOrWhiteSpace(_followUpPrompt) || _isSendingFollowUp || _isDraftingFollowUp)"
+                            disabled="@(string.IsNullOrWhiteSpace(_followUpPrompt) || _isSendingFollowUp || _isDraftingFollowUp || (CanSendFollowUp && FollowUpAttachmentError != null))"
                             title="@(CanMessageAgent ? "Send to the agent" : "Send follow-up")" aria-label="@(CanMessageAgent ? "Send to the agent" : "Send follow-up")">
                         @if (_isSendingFollowUp)
                         {
@@ -490,6 +527,32 @@
                     </button>
                 </div>
             </div>
+            @if (CanSendFollowUp && _followUpAttachments.Count > 0)
+            {
+                <div class="d-flex flex-wrap gap-3 mt-3">
+                    @foreach (var (attachment, index) in _followUpAttachments.Select((attachment, index) => (attachment, index)))
+                    {
+                        var attachmentIndex = index;
+                        <span class="badge theme-secondary gap-3 p-1 max-w-100">
+                            @if (attachment.PreviewUrl != null)
+                            {
+                                <img src="@attachment.PreviewUrl" alt="" class="rounded object-fit-cover attachment-thumb-sm flex-shrink-0" />
+                            }
+                            else
+                            {
+                                <i class="bi bi-paperclip"></i>
+                            }
+                            <span class="text-truncate min-w-0">@attachment.Upload.FileName</span>
+                            <button type="button" class="btn-close" @onclick="() => RemoveFollowUpAttachment(attachmentIndex)"
+                                    disabled="@_isSendingFollowUp" aria-label="@($"Remove {attachment.Upload.FileName}")"></button>
+                        </span>
+                    }
+                </div>
+            }
+            @if (CanSendFollowUp && (FollowUpAttachmentError ?? _followUpAttachmentNotice) is { } attachmentProblem)
+            {
+                <p class="small fg-danger mb-0 mt-3"><i class="bi bi-exclamation-circle me-1"></i>@attachmentProblem</p>
+            }
         </div>
     }
 </div>
@@ -564,8 +627,12 @@
     [Parameter]
     public EventCallback OnClearLiveOutput { get; set; }
 
+    /// <summary>
+    /// Continues a finished job with the follow-up and its attachments, returning whether it was
+    /// queued; one that wasn't stays in the box. Null hides the box once the job finishes.
+    /// </summary>
     [Parameter]
-    public EventCallback<string> OnSendFollowUp { get; set; }
+    public Func<ContinueJobRequest, Task<bool>>? OnSendFollowUp { get; set; }
 
     /// <summary>
     /// Sends a message to the agent while it works, returning whether it was delivered; a message
@@ -611,8 +678,18 @@
 
     private const int ToolActivityGroupThreshold = 3;
 
+    private static readonly TimeSpan PasteInteropTimeout = TimeSpan.FromMilliseconds(250);
+
     private string _activeTab = "session";
     private string _followUpPrompt = string.Empty;
+    private ElementReference _followUpTextarea;
+    private readonly string _followUpFileInputId = $"follow-up-files-{Guid.NewGuid():N}";
+    private readonly string _pasteTargetId = $"follow-up-paste-{Guid.NewGuid():N}";
+    private List<PendingAttachment> _followUpAttachments = [];
+    private string? _followUpAttachmentNotice;
+    // The textarea element the paste handler is on: it comes and goes with the composer.
+    private string? _pasteTargetElementId;
+    private DotNetObjectReference<JobSessionPanel>? _dotNetReference;
     private bool _isSendingFollowUp = false;
     private bool _isDraftingFollowUp;
     private bool _showFollowUpDraft;
@@ -637,7 +714,7 @@
     private IReadOnlyList<CommandStep> _commandSteps = [];
     private string? _displayStateKey;
 
-    private bool CanSendFollowUp => (Status is JobStatus.Completed or JobStatus.Stalled or JobStatus.Failed) && OnSendFollowUp.HasDelegate;
+    private bool CanSendFollowUp => (Status is JobStatus.Completed or JobStatus.Stalled or JobStatus.Failed) && OnSendFollowUp != null;
 
     private bool CanMessageAgent => Status == JobStatus.Processing && SendMessageToAgent != null;
 
@@ -798,6 +875,8 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        await SyncFollowUpPasteTargetAsync();
+
         if (!ShouldAutoScrollSessionOutput())
         {
             _lastAutoScrollStateKey = null;
@@ -911,32 +990,175 @@
     private async Task SendFollowUp()
     {
         if (string.IsNullOrWhiteSpace(_followUpPrompt) || _isSendingFollowUp) return;
+        if (!CanMessageAgent && (!CanSendFollowUp || FollowUpAttachmentError != null)) return;
 
         var prompt = _followUpPrompt;
+        var attachments = _followUpAttachments;
         _followUpPrompt = string.Empty;
         _isSendingFollowUp = true;
+        var sent = false;
         try
         {
             if (CanMessageAgent)
             {
-                if (!await SendMessageToAgent!(prompt))
-                {
-                    _followUpPrompt = prompt;
-                }
-
+                sent = await SendMessageToAgent!(prompt);
                 return;
             }
 
-            await OnSendFollowUp.InvokeAsync(prompt);
-        }
-        catch
-        {
-            _followUpPrompt = prompt;
-            throw;
+            _followUpAttachments = [];
+            _followUpAttachmentNotice = null;
+            sent = await OnSendFollowUp!(new ContinueJobRequest
+            {
+                FollowUpPrompt = prompt,
+                Attachments = attachments.Select(attachment => attachment.Upload).ToList()
+            });
         }
         finally
         {
+            if (!sent)
+            {
+                _followUpPrompt = prompt;
+                _followUpAttachments = attachments;
+            }
+
             _isSendingFollowUp = false;
+        }
+    }
+
+    /// <summary>A file waiting to go with the follow-up, with the thumbnail shown for an image.</summary>
+    private sealed record PendingAttachment(IdeaAttachmentUpload Upload, string? PreviewUrl);
+
+    /// <summary>Why the attached files can't be sent as they are, or null when they can.</summary>
+    private string? FollowUpAttachmentError
+    {
+        get
+        {
+            if (_followUpAttachments.Count > ValidationLimits.IdeaAttachmentMaxCount)
+            {
+                return $"Follow-ups can include at most {ValidationLimits.IdeaAttachmentMaxCount} attachments.";
+            }
+
+            return _followUpAttachments.Sum(attachment => attachment.Upload.Content.LongLength) > ValidationLimits.IdeaAttachmentMaxTotalBytes
+                ? $"Follow-up attachments exceed the total limit of {ValidationLimits.IdeaAttachmentMaxTotalBytes / (1024 * 1024)} MB."
+                : null;
+        }
+    }
+
+    private async Task AddFollowUpFiles(InputFileChangeEventArgs e)
+    {
+        _followUpAttachmentNotice = null;
+        foreach (var file in e.GetMultipleFiles(e.FileCount))
+        {
+            // Larger files are refused here, so they never fill the browser's memory.
+            if (file.Size > ValidationLimits.IdeaAttachmentMaxFileBytes)
+            {
+                _followUpAttachmentNotice = $"{file.Name} is larger than {ValidationLimits.IdeaAttachmentMaxFileBytes / (1024 * 1024)} MB, the limit for one file.";
+                continue;
+            }
+
+            try
+            {
+                using var content = new MemoryStream();
+                await file.OpenReadStream(ValidationLimits.IdeaAttachmentMaxFileBytes).CopyToAsync(content);
+                AddFollowUpAttachment(file.Name, file.ContentType, content.ToArray(), base64Content: null);
+            }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException or JSException)
+            {
+                _followUpAttachmentNotice = $"Couldn't attach {file.Name}: {ex.Message}";
+            }
+        }
+    }
+
+    /// <summary>Called by the paste handler in index.html with an image pasted into the follow-up box.</summary>
+    [JSInvokable]
+    public Task HandleClipboardImagePasted(IdeasPanel.ClipboardAttachmentDto? upload)
+    {
+        if (upload == null || !CanSendFollowUp || _isSendingFollowUp
+            || string.IsNullOrWhiteSpace(upload.FileName) || string.IsNullOrWhiteSpace(upload.Base64Content))
+        {
+            return Task.CompletedTask;
+        }
+
+        byte[] content;
+        try
+        {
+            content = Convert.FromBase64String(upload.Base64Content);
+        }
+        catch (FormatException)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (content.LongLength > ValidationLimits.IdeaAttachmentMaxFileBytes)
+        {
+            _followUpAttachmentNotice = $"The pasted image is larger than {ValidationLimits.IdeaAttachmentMaxFileBytes / (1024 * 1024)} MB, the limit for one file.";
+        }
+        else
+        {
+            _followUpAttachmentNotice = null;
+            AddFollowUpAttachment(upload.FileName, upload.ContentType, content, upload.Base64Content);
+        }
+
+        return InvokeAsync(StateHasChanged);
+    }
+
+    private void AddFollowUpAttachment(string fileName, string? contentType, byte[] content, string? base64Content)
+    {
+        if (content.Length == 0)
+        {
+            return;
+        }
+
+        var type = string.IsNullOrWhiteSpace(contentType) ? null : contentType.Trim();
+        var previewUrl = type?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) == true
+            ? $"data:{type};base64,{base64Content ?? Convert.ToBase64String(content)}"
+            : null;
+        _followUpAttachments.Add(new PendingAttachment(
+            new IdeaAttachmentUpload { FileName = fileName.Trim(), ContentType = type, Content = content },
+            previewUrl));
+    }
+
+    private void RemoveFollowUpAttachment(int index)
+    {
+        if (index >= 0 && index < _followUpAttachments.Count)
+        {
+            _followUpAttachments.RemoveAt(index);
+            _followUpAttachmentNotice = null;
+        }
+    }
+
+    /// <summary>
+    /// Keeps the paste handler on the follow-up box while it takes follow-ups. The box is re-created
+    /// when the composer comes back, so the handler follows its element. Without the script, pasting
+    /// images just isn't offered; the attach button still works.
+    /// </summary>
+    private async Task SyncFollowUpPasteTargetAsync()
+    {
+        var elementId = CanSendFollowUp ? _followUpTextarea.Id : null;
+        if (string.Equals(elementId, _pasteTargetElementId, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var wasRegistered = _pasteTargetElementId != null;
+        _pasteTargetElementId = elementId;
+        try
+        {
+            if (wasRegistered)
+            {
+                await JSRuntime.InvokeVoidAsync("vibeSwarmIdeas.unregisterPasteTarget", _pasteTargetId).AsTask().WaitAsync(PasteInteropTimeout);
+            }
+
+            if (elementId != null)
+            {
+                _dotNetReference ??= DotNetObjectReference.Create(this);
+                await JSRuntime.InvokeVoidAsync("vibeSwarmIdeas.registerPasteTarget", _pasteTargetId, _followUpTextarea, _dotNetReference)
+                    .AsTask().WaitAsync(PasteInteropTimeout);
+            }
+        }
+        catch (Exception)
+        {
+            // Includes a missing script or a test host without JS: pasting isn't offered, attaching still is.
         }
     }
 
@@ -1422,6 +1644,9 @@
     private static string GetAttachmentUrl(Guid attachmentId)
         => $"/api/ideas/attachments/{attachmentId}";
 
+    private static string GetMessageAttachmentUrl(Guid attachmentId)
+        => $"/api/jobs/attachments/{attachmentId}";
+
     private static string FormatAttachmentSize(long sizeBytes)
     {
         if (sizeBytes < 1024)
@@ -1497,8 +1722,23 @@
 
     private sealed record CommandStep(string Key, string Label, string Icon, string Command);
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
+        if (_pasteTargetElementId != null)
+        {
+            _pasteTargetElementId = null;
+            try
+            {
+                await JSRuntime.InvokeVoidAsync("vibeSwarmIdeas.unregisterPasteTarget", _pasteTargetId).AsTask().WaitAsync(PasteInteropTimeout);
+            }
+            catch (Exception)
+            {
+                // The page is going away; a handler left behind goes with the element.
+            }
+        }
+
+        _dotNetReference?.Dispose();
+        _dotNetReference = null;
     }
 }
 

@@ -1,4 +1,6 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using VibeSwarm.Shared.Data;
 using VibeSwarm.Shared.Models;
 using VibeSwarm.Shared.Providers;
@@ -168,13 +170,15 @@ public partial class JobService
         return true;
     }
 
-    public async Task<bool> ContinueJobAsync(Guid id, string followUpPrompt, CancellationToken cancellationToken = default)
+    public async Task<bool> ContinueJobAsync(Guid id, string followUpPrompt, IReadOnlyCollection<IdeaAttachmentUpload>? attachments = null, CancellationToken cancellationToken = default)
     {
         var trimmedFollowUp = followUpPrompt?.Trim();
         if (string.IsNullOrWhiteSpace(trimmedFollowUp))
         {
             return false;
         }
+
+        AttachmentFiles.ValidateUploads(attachments, "Follow-ups", "Follow-up");
 
         var job = await _dbContext.Jobs
             .Include(j => j.Statistics)
@@ -197,6 +201,39 @@ public partial class JobService
             CreatedAt = submittedAt
         };
 
+        // The files are written first, so the prompt can name them, and removed if the follow-up isn't saved.
+        var (attachmentDirectory, attachmentSection) = attachments is { Count: > 0 }
+            ? await StoreFollowUpAttachmentsAsync(job, message, attachments, cancellationToken)
+            : (null, null);
+
+        try
+        {
+            await QueueFollowUpAsync(job, message, trimmedFollowUp, attachmentSection, submittedAt, cancellationToken);
+        }
+        catch
+        {
+            AttachmentFiles.TryDeleteDirectory(attachmentDirectory);
+            throw;
+        }
+
+        if (_jobUpdateService != null)
+        {
+            try
+            {
+                await _jobUpdateService.NotifyJobStatusChanged(job.Id, job.Status.ToString());
+                await _jobUpdateService.NotifyJobListChanged();
+            }
+            catch { }
+        }
+
+        _jobProcessingService?.TriggerProcessing();
+
+        return true;
+    }
+
+    private async Task QueueFollowUpAsync(Job job, JobMessage message, string followUp, string? attachmentSection,
+        DateTime submittedAt, CancellationToken cancellationToken)
+    {
         _dbContext.JobMessages.Add(message);
 
         // Capture the current change set before clearing it for the follow-up.
@@ -226,24 +263,61 @@ public partial class JobService
 
         _dbContext.JobChangeSets.Add(changeSet);
 
-        job.GoalPrompt = BuildContinuationPrompt(job.GoalPrompt, trimmedFollowUp);
+        job.GoalPrompt = BuildContinuationPrompt(job.GoalPrompt, followUp, attachmentSection);
         await ResetJobForFollowUp(job, submittedAt, cancellationToken);
         await InitializeExecutionPlanAsync(job, cancellationToken);
         await _dbContext.SaveChangesAsync(cancellationToken);
+    }
 
-        if (_jobUpdateService != null)
+    /// <summary>
+    /// Writes a follow-up's files to <c>.vibeswarm/job-attachments/&lt;job&gt;/&lt;message&gt;</c> in the
+    /// project's checkout, adds them to the message, and returns the folder and the prompt section
+    /// listing them by absolute path.
+    /// </summary>
+    private async Task<(string? Directory, string? PromptSection)> StoreFollowUpAttachmentsAsync(
+        Job job, JobMessage message, IReadOnlyCollection<IdeaAttachmentUpload> uploads, CancellationToken cancellationToken)
+    {
+        var workingPath = (await _dbContext.Projects
+            .Where(p => p.Id == job.ProjectId)
+            .Select(p => p.WorkingPath)
+            .FirstOrDefaultAsync(cancellationToken))?.Trim();
+        if (string.IsNullOrWhiteSpace(workingPath) || !Directory.Exists(workingPath))
         {
-            try
-            {
-                await _jobUpdateService.NotifyJobStatusChanged(job.Id, job.Status.ToString());
-                await _jobUpdateService.NotifyJobListChanged();
-            }
-            catch { }
+            throw new ValidationException("Project working directory was not found, so follow-up attachments cannot be stored.");
         }
 
-        _jobProcessingService?.TriggerProcessing();
+        // The files sit in the checkout, so it must ignore .vibeswarm/ before any is written.
+        var projectMemoryService = _serviceProvider.GetService<IProjectMemoryService>()
+            ?? throw new ValidationException("Follow-up attachments cannot be stored right now.");
+        await projectMemoryService.EnsureGitExcludeAsync(workingPath, cancellationToken);
 
-        return true;
+        var directory = AttachmentFiles.GetJobDirectory(workingPath, job.Id, message.Id);
+        List<AttachmentFiles.StoredFile> files;
+        try
+        {
+            files = await AttachmentFiles.WriteAsync(workingPath, directory, uploads, cancellationToken);
+        }
+        catch
+        {
+            AttachmentFiles.TryDeleteDirectory(directory);
+            throw;
+        }
+
+        foreach (var file in files)
+        {
+            message.Attachments.Add(new JobMessageAttachment
+            {
+                Id = Guid.NewGuid(),
+                JobMessageId = message.Id,
+                FileName = file.FileName,
+                ContentType = file.ContentType,
+                RelativePath = file.RelativePath,
+                SizeBytes = file.SizeBytes,
+                CreatedAt = message.CreatedAt
+            });
+        }
+
+        return (directory, AttachmentFiles.BuildPromptSection(files.Select(file => (file.FileName, file.ContentType, file.FullPath))));
     }
 
     public async Task<bool> SendMessageToAgentAsync(Guid id, string message, CancellationToken cancellationToken = default)

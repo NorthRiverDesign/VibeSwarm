@@ -43,6 +43,7 @@ public class VibeSwarmDbContext : IdentityDbContext<ApplicationUser, IdentityRol
 	public DbSet<JobPlanningStatistics> JobPlanningStatistics { get; set; }
 	public DbSet<JobExecutionStatistics> JobExecutionStatistics { get; set; }
 	public DbSet<JobMessage> JobMessages { get; set; }
+	public DbSet<JobMessageAttachment> JobMessageAttachments { get; set; }
 	public DbSet<JobChangeSet> JobChangeSets { get; set; }
 	public DbSet<JobProviderAttempt> JobProviderAttempts { get; set; }
 	public DbSet<JobStep> JobSteps { get; set; }
@@ -390,6 +391,20 @@ public class VibeSwarmDbContext : IdentityDbContext<ApplicationUser, IdentityRol
 	.OnDelete(DeleteBehavior.Cascade);
 			entity.HasIndex(e => e.JobId);
 			entity.HasIndex(e => e.CreatedAt);
+		});
+
+		modelBuilder.Entity<JobMessageAttachment>(entity =>
+		{
+			entity.HasKey(e => e.Id);
+			entity.Property(e => e.FileName).IsRequired().HasMaxLength(ValidationLimits.IdeaAttachmentFileNameMaxLength);
+			entity.Property(e => e.ContentType).HasMaxLength(ValidationLimits.IdeaAttachmentContentTypeMaxLength);
+			entity.Property(e => e.RelativePath).IsRequired().HasMaxLength(ValidationLimits.IdeaAttachmentRelativePathMaxLength);
+			entity.Ignore(e => e.IsImage);
+			entity.HasOne(e => e.JobMessage)
+				.WithMany(message => message.Attachments)
+				.HasForeignKey(e => e.JobMessageId)
+				.OnDelete(DeleteBehavior.Cascade);
+			entity.HasIndex(e => e.JobMessageId);
 		});
 
 		modelBuilder.Entity<JobChangeSet>(entity =>
