@@ -203,6 +203,7 @@
     private Timer? _refreshTimer;
     private AppResumeService? _appResumeService;
     private bool _isRefreshing = false;
+    private bool _refreshPending;
     private CancellationTokenSource? _signalRCts;
     private bool ShowJobsLoadingSpinner => _isLoadingJobs && !_hasLoadedJobsInitially;
 
@@ -338,23 +339,37 @@
         return _currentJobs.Count > 0 || _jobsResult.ProjectCounts.Sum(count => count.ActiveCount) > 0;
     }
 
+    /// <summary>
+    /// Reloads the lists. One asked for while a reload is running runs once more when it finishes,
+    /// however many arrive meanwhile: skipping it left a change that landed mid-reload off screen
+    /// until the next poll.
+    /// </summary>
     private async Task RefreshJobsSafely()
     {
-        if (_isRefreshing) return;
+        if (_isRefreshing)
+        {
+            _refreshPending = true;
+            return;
+        }
 
-        try
+        do
         {
-            _isRefreshing = true;
-            await LoadJobsAsync();
-            StateHasChanged();
+            _refreshPending = false;
+            try
+            {
+                _isRefreshing = true;
+                await LoadJobsAsync();
+                StateHasChanged();
+            }
+            catch (Exception)
+            {
+            }
+            finally
+            {
+                _isRefreshing = false;
+            }
         }
-        catch (Exception)
-        {
-        }
-        finally
-        {
-            _isRefreshing = false;
-        }
+        while (_refreshPending && _signalRCts?.IsCancellationRequested != true);
     }
 
     private async Task InitializeSignalR(CancellationToken cancellationToken)
@@ -432,14 +447,11 @@
             }
         }
 
-        if (!_isRefreshing)
+        _ = Task.Run(async () =>
         {
-            _ = Task.Run(async () =>
-            {
-                await Task.Delay(500);
-                await InvokeAsync(async () => await RefreshJobsSafely());
-            });
-        }
+            await Task.Delay(500);
+            await InvokeAsync(async () => await RefreshJobsSafely());
+        });
     }
 
     private async Task OnJobActivityUpdated(string jobId, string activity, DateTime timestamp)
@@ -457,18 +469,12 @@
 
     private async Task OnJobCreated(string jobId, string projectId)
     {
-        if (!_isRefreshing)
-        {
-            await InvokeAsync(async () => await RefreshJobsSafely());
-        }
+        await InvokeAsync(async () => await RefreshJobsSafely());
     }
 
     public async Task OnJobDeleted(string jobId, string projectId)
     {
-        if (!_isRefreshing)
-        {
-            await InvokeAsync(async () => await RefreshJobsSafely());
-        }
+        await InvokeAsync(async () => await RefreshJobsSafely());
     }
 
     public async Task OnJobCompleted(string jobId, bool success, string? errorMessage)
@@ -488,18 +494,12 @@
             }
         }
 
-        if (!_isRefreshing)
-        {
-            await InvokeAsync(async () => await RefreshJobsSafely());
-        }
+        await InvokeAsync(async () => await RefreshJobsSafely());
     }
 
     public async Task OnJobListChanged()
     {
-        if (!_isRefreshing)
-        {
-            await InvokeAsync(async () => await RefreshJobsSafely());
-        }
+        await InvokeAsync(async () => await RefreshJobsSafely());
     }
 
     private async Task LoadData()

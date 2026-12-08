@@ -146,6 +146,31 @@ public sealed class MobileShellCssTests
 	}
 
 	[Fact]
+	public void SiteCss_MenusAndPressesMoveOnTheSharedMotionTokens()
+	{
+		var css = ReadSiteCss();
+
+		// Plain menus grow with the standalone scale and translate, never a transform, and keep
+		// display in the list so a dismissed menu fades before it is hidden.
+		var menu = Regex.Match(css, @"\.menu:not\(\.menu-panel\)\s*\{(?<body>[^}]*)\}");
+		Assert.True(menu.Success);
+		Assert.Matches(new Regex(@"--bs-menu-transition-property:\s*opacity, scale, translate, display;"), menu.Groups["body"].Value);
+		Assert.Matches(new Regex(@"@starting-style\s*\{\s*\.menu\.show:not\(\.menu-panel\)\s*\{\s*scale:"), css);
+
+		// A pressed button sinks, but never one joined to its neighbours.
+		Assert.Matches(new Regex(@":active:not\([^)]*\.input-group > \*,\s*\.btn-group > \*"), css);
+
+		// Reduced motion stills every duration the utilities and components draw on, and the sink.
+		var reduced = Regex.Match(css, @"@media \(prefers-reduced-motion: reduce\)\s*\{\s*:root\s*\{(?<body>[^}]*)\}");
+		Assert.True(reduced.Success);
+		foreach (var token in new[] { "--vs-duration-press", "--vs-duration-fast", "--vs-duration-base", "--vs-duration-slow" })
+		{
+			Assert.Matches(new Regex(Regex.Escape(token) + @":\s*0s;"), reduced.Groups["body"].Value);
+		}
+		Assert.Matches(new Regex(@"--vs-press-scale:\s*1;"), reduced.Groups["body"].Value);
+	}
+
+	[Fact]
 	public void NavbarMenus_AllUseThePanelStyle()
 	{
 		// The user menu used to be a plain menu: it zoomed on desktop, only faded on phones and

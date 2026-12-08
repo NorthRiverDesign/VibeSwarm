@@ -167,6 +167,34 @@ public sealed class JobsViewTests
 		jobService.Gate.SetResult();
 	}
 
+	[Fact]
+	public async Task RenderedJobsView_AChangeThatArrivesMidReload_ReloadsOnceMoreInsteadOfBeingDropped()
+	{
+		using var context = new BunitContext();
+		context.JSInterop.Mode = JSRuntimeMode.Loose;
+
+		var project = CreateProject();
+		var jobService = new FakeJobService
+		{
+			FinishedJobs = [CreateJob(project, "Older job", JobStatus.Completed, minutesAgo: 60)]
+		};
+		var cut = RenderJobsView(context, jobService, project, projectFilter: null);
+		cut.WaitForAssertion(() => Assert.Contains("Older job", cut.Markup));
+
+		// A reload is under way, and has already read the list, when another job finishes.
+		jobService.Gate = new TaskCompletionSource();
+		var reload = cut.InvokeAsync(cut.Instance.OnJobListChanged);
+		jobService.FinishedJobs = [CreateJob(project, "Newer job", JobStatus.Completed, minutesAgo: 1)];
+		await cut.InvokeAsync(cut.Instance.OnJobListChanged);
+
+		jobService.Gate.SetResult();
+		await reload;
+
+		// Its push came in while the first reload was running; it used to be dropped until the
+		// next poll, so the list kept the stale page.
+		cut.WaitForAssertion(() => Assert.Contains("Newer job", cut.Find("section[aria-label='Recent']").TextContent));
+	}
+
 	private static JobSummary CreateJob(Project project, string title, JobStatus status, int priority = 0, int minutesAgo = 0) => new()
 	{
 		Id = Guid.NewGuid(),
@@ -215,12 +243,12 @@ public sealed class JobsViewTests
 		public override async Task<JobsListResult> GetPagedAsync(Guid? projectId = null, string statusFilter = "all", int page = 1, int pageSize = 25, CancellationToken cancellationToken = default)
 		{
 			StatusRequests.Add(statusFilter);
+			// Read before waiting, as a request reads the database before its response arrives.
+			var items = statusFilter == "current" ? CurrentJobs : FinishedJobs;
 			if (Gate is { } gate)
 			{
 				await gate.Task;
 			}
-
-			var items = statusFilter == "current" ? CurrentJobs : FinishedJobs;
 
 			return new JobsListResult
 			{

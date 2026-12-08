@@ -311,7 +311,7 @@ public partial class JobDetail : ComponentBase, IAsyncDisposable
             await InvokeAsync(StateHasChanged);
         }
 
-		if (!_isRefreshing && !_disposed)
+		if (!_disposed)
 		{
 			_ = Task.Run(async () =>
 			{
@@ -342,7 +342,7 @@ public partial class JobDetail : ComponentBase, IAsyncDisposable
 
     private async Task OnJobMessageAdded(string jobId)
     {
-        if (!_isRefreshing && !_disposed)
+        if (!_disposed)
         {
             await InvokeAsync(async () => await RefreshJobSafely());
         }

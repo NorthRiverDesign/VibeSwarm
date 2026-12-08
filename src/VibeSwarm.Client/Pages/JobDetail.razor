@@ -229,6 +229,7 @@ else
     private Job? Job { get; set; }
 	private bool IsLoading { get; set; } = true;
 	private bool _isRefreshing = false;
+	private bool _refreshPending;
 	private bool _disposed = false;
 	private Timer? _refreshTimer;
 	private AppResumeService? _appResumeService;
@@ -426,26 +427,41 @@ else
         }, null, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10));
     }
 
+    /// <summary>
+    /// Reloads the job. One asked for while a reload is running runs once more when it finishes,
+    /// however many arrive meanwhile: skipping it could leave the page on a status or message the
+    /// job had already moved past until the next poll.
+    /// </summary>
     private async Task RefreshJobSafely()
     {
-        if (_isRefreshing || _disposed) return;
+        if (_disposed) return;
+        if (_isRefreshing)
+        {
+            _refreshPending = true;
+            return;
+        }
 
-        try
+        do
         {
-            _isRefreshing = true;
-            await LoadJob();
-            StateHasChanged();
+            _refreshPending = false;
+            try
+            {
+                _isRefreshing = true;
+                await LoadJob();
+                StateHasChanged();
+            }
+            catch (ObjectDisposedException) { }
+            catch (Exception)
+            {
+                // Swallow refresh errors to prevent ErrorBoundary from triggering a full page reload.
+                // The next poll or SignalR push will retry automatically.
+            }
+            finally
+            {
+                _isRefreshing = false;
+            }
         }
-        catch (ObjectDisposedException) { }
-        catch (Exception)
-        {
-            // Swallow refresh errors to prevent ErrorBoundary from triggering a full page reload.
-            // The next poll or SignalR push will retry automatically.
-        }
-        finally
-        {
-            _isRefreshing = false;
-        }
+        while (_refreshPending && !_disposed);
     }
 
 	private async Task EnsureCurrentJobLoadedAsync()
