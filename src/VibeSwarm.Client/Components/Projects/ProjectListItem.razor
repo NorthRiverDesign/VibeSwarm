@@ -1,6 +1,6 @@
 @* One project in the projects list: its mark, its name and one line saying what it is doing.
-   The row is a link to the project page. With OnSync set, a git or GitHub project also gets a ⋯
-   menu beside the link (never inside it, so opening the menu doesn't navigate). *@
+   The row is a link to the project page. With OnSync or OnMerge set, a git or GitHub project also
+   gets a ⋯ menu beside the link (never inside it, so opening the menu doesn't navigate). *@
 
 @if (HasMenu)
 {
@@ -11,11 +11,18 @@
 		<RowActionsDropdown CssClass="pe-5" ButtonVariant="text" ButtonClass="rounded-circle" AriaLabel="@($"{Project.Name} actions")">
 			@if (!string.IsNullOrEmpty(CurrentBranch))
 			{
-				<RowActionsItem Icon="arrow-repeat" IconSpin="@IsSyncing" Text="@(IsSyncing ? "Syncing with origin..." : "Sync with origin")"
-								OnClick="OnSync" Disabled="@(IsSyncing || SyncBlocked)" />
-				@if (SyncBlocked)
+				@if (OnSync.HasDelegate)
 				{
-					<div class="small fg-2 px-3 pb-1">A job is using this checkout.</div>
+					<RowActionsItem Icon="arrow-repeat" IconSpin="@IsSyncing" Text="@(IsSyncing ? "Syncing with origin..." : "Sync with origin")"
+									OnClick="OnSync" Disabled="@(IsSyncing || SyncBlocked)" />
+					@if (SyncBlocked)
+					{
+						<div class="small fg-2 px-3 pb-1">A job is using this checkout.</div>
+					}
+				}
+				@if (OnMerge.HasDelegate)
+				{
+					<RowActionsItem Icon="arrow-left-right" Text="Merge branch…" OnClick="OnMerge" Disabled="@IsSyncing" />
 				}
 			}
 			@if (!string.IsNullOrEmpty(Project.GitHubRepository))
@@ -93,10 +100,16 @@ else
 
 	[Parameter] public bool IsSyncing { get; set; }
 
+	/// <summary>
+	/// Opens a merge of the checkout's branch into another local branch, such as the release branch.
+	/// A job using the checkout doesn't block it: the merge works from committed refs in a temporary worktree.
+	/// </summary>
+	[Parameter] public EventCallback OnMerge { get; set; }
+
 	/// <summary>A queued, running or paused job is using the checkout, so syncing would reset it under the job.</summary>
 	[Parameter] public bool SyncBlocked { get; set; }
 
-	private bool HasMenu => OnSync.HasDelegate
+	private bool HasMenu => (OnSync.HasDelegate || OnMerge.HasDelegate)
 		&& (!string.IsNullOrEmpty(CurrentBranch) || !string.IsNullOrEmpty(Project.GitHubRepository));
 
 	private static string GetLatestJobIcon(JobStatus status) => status switch
