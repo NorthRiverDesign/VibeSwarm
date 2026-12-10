@@ -1,0 +1,86 @@
+@* A branch menu for the end of an input-group: picking a branch fills in the field beside it,
+   which can still be typed into. Renders nothing when there are no branches to offer. *@
+
+@* Fixed, so an open accordion's clipped content can't cut the menu off, and opening upward where
+   there's room, so it stays clear of a dialog's sticky action bar. *@
+@if (_localNames.Count > 0 || _remoteNames.Count > 0)
+{
+	<button type="button" class="btn-solid theme-secondary" data-bs-toggle="menu" data-bs-placement="top-end" data-bs-strategy="fixed"
+			aria-expanded="false" title="Pick a branch" aria-label="@Label">
+		<i class="bi bi-git"></i>
+	</button>
+	<div class="menu menu-scrollable">
+		@if (_localNames.Count > 0)
+		{
+			<h6 class="menu-header">Local branches</h6>
+			@foreach (var name in _localNames)
+			{
+				@RenderItem(name, "bi-git")
+			}
+		}
+		@if (_remoteNames.Count > 0)
+		{
+			@if (_localNames.Count > 0)
+			{
+				<hr class="menu-divider">
+			}
+			<h6 class="menu-header">Only on the remote</h6>
+			@foreach (var name in _remoteNames)
+			{
+				@RenderItem(name, "bi-cloud")
+			}
+		}
+	</div>
+}
+
+@code {
+	/// <summary>The checkout's branches, local and remote-tracking, as the version control service lists them.</summary>
+	[Parameter]
+	public IReadOnlyList<GitBranchInfo> Branches { get; set; } = [];
+
+	/// <summary>The branch the field holds now; it is checked in the menu.</summary>
+	[Parameter]
+	public string? SelectedBranch { get; set; }
+
+	/// <summary>Accessible name for the menu button, such as "Pick a development branch".</summary>
+	[Parameter]
+	public string Label { get; set; } = "Pick a branch";
+
+	[Parameter]
+	public EventCallback<string> OnSelected { get; set; }
+
+	private List<string> _localNames = [];
+	private List<string> _remoteNames = [];
+
+	protected override void OnParametersSet()
+	{
+		(_localNames, _remoteNames) = GetBranchNames(Branches);
+	}
+
+	/// <summary>
+	/// Local branch names, then the names of branches only on a remote (origin/release offers
+	/// release), each once. VibeSwarm's own recovery and swarm branches are left out.
+	/// </summary>
+	public static (List<string> Local, List<string> RemoteOnly) GetBranchNames(IEnumerable<GitBranchInfo> branches)
+	{
+		var offered = branches
+			.Select(branch => (branch.IsRemote, Name: (branch.IsRemote ? branch.ShortName : branch.Name).Trim()))
+			.Where(branch => branch.Name.Length > 0 && !branch.Name.StartsWith("vibeswarm/", StringComparison.Ordinal))
+			.ToList();
+		var local = offered.Where(branch => !branch.IsRemote).Select(branch => branch.Name)
+			.Distinct(StringComparer.Ordinal).Order(StringComparer.OrdinalIgnoreCase).ToList();
+		var remoteOnly = offered.Where(branch => branch.IsRemote).Select(branch => branch.Name)
+			.Except(local, StringComparer.Ordinal).Distinct(StringComparer.Ordinal).Order(StringComparer.OrdinalIgnoreCase).ToList();
+		return (local, remoteOnly);
+	}
+
+	private RenderFragment RenderItem(string name, string icon) => __builder =>
+	{
+		var isSelected = string.Equals(name, SelectedBranch?.Trim(), StringComparison.Ordinal);
+		<button type="button" class="menu-item @(isSelected ? "active" : null)" title="@name"
+				@onclick="() => OnSelected.InvokeAsync(name)">
+			<i class="bi @(isSelected ? "bi-check-lg" : $"{icon} opacity-50")"></i>
+			<span class="text-truncate min-w-0">@name</span>
+		</button>
+	};
+}

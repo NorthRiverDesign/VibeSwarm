@@ -36,10 +36,11 @@ public sealed partial class VersionControlService
 					var commitHash = parts[1].Trim();
 					var fullRef = parts.Length > 2 ? parts[2].Trim() : "";
 
-					// Skip HEAD pointer
-					if (name.Contains("HEAD")) continue;
+					// Skip HEAD pointer (refs/remotes/origin/HEAD lists as plain "origin")
+					if (name.Contains("HEAD") || fullRef.EndsWith("/HEAD", StringComparison.Ordinal)) continue;
 
-					var isRemote = fullRef.StartsWith("refs/remotes/") || name.Contains('/');
+					// The full ref tells them apart: a local branch can have a slash too (release/1.0).
+					var isRemote = fullRef.Length > 0 ? fullRef.StartsWith("refs/remotes/", StringComparison.Ordinal) : name.Contains('/');
 					string shortName;
 					string? remoteName = null;
 

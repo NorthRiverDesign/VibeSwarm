@@ -12,6 +12,7 @@ using VibeSwarm.Shared.Data;
 using VibeSwarm.Shared.Models;
 using VibeSwarm.Shared.Providers;
 using VibeSwarm.Shared.Services;
+using VibeSwarm.Shared.VersionControl;
 using VibeSwarm.Shared.VersionControl.Models;
 
 namespace VibeSwarm.Tests;
@@ -678,12 +679,73 @@ public void BrowseGitHubRepositories_AllAlreadyAddedOffersToShowThem()
 		Assert.Empty(projectService.LinkUpdates);
 	}
 
+	[Fact]
+	public void EditProject_PickingBranchesFromTheRepository_FillsInAndSavesThem()
+	{
+		var project = new Project { Id = Guid.NewGuid(), Name = "Web", WorkingPath = "/tmp/web" };
+		var projectService = new FakeProjectService { AllProjects = [project] };
+		var versionControl = new FakeBranchVersionControlService(
+		[
+			new GitBranchInfo { Name = "develop", ShortName = "develop", IsCurrent = true },
+			new GitBranchInfo { Name = "main", ShortName = "main" },
+			new GitBranchInfo { Name = "vibeswarm/recovery/develop-20261010-090028-e153220d", ShortName = "vibeswarm/recovery/develop-20261010-090028-e153220d" },
+			new GitBranchInfo { Name = "origin/develop", ShortName = "develop", IsRemote = true, RemoteName = "origin" },
+			new GitBranchInfo { Name = "origin/release/2.0", ShortName = "release/2.0", IsRemote = true, RemoteName = "origin" }
+		]);
+
+		using var context = CreateBunitContext(projectService, versionControl: versionControl);
+		var cut = context.Render<ProjectModal>(parameters => parameters
+			.Add(component => component.IsVisible, true)
+			.Add(component => component.EditProject, project));
+
+		// Local branches first, then those only on the remote; VibeSwarm's own branches stay out.
+		cut.WaitForAssertion(() => Assert.Equal(["develop", "main", "release/2.0"], BranchMenuItems(cut, "#modal-developmentBranch").Select(item => item.TextContent.Trim())), WaitTimeout);
+		Assert.Equal(("/tmp/web", true), (versionControl.RequestedPath, versionControl.RequestedRemote));
+		// Inside the form, a menu item that isn't type="button" would submit the dialog.
+		Assert.All(BranchMenuItems(cut, "#modal-releaseBranch"), item => Assert.Equal("button", item.GetAttribute("type")));
+		Assert.Equal("Pick a release branch", cut.Find("#modal-releaseBranch").ParentElement!.QuerySelector("[data-bs-toggle=menu]")!.GetAttribute("aria-label"));
+
+		BranchMenuItems(cut, "#modal-developmentBranch").Single(item => item.TextContent.Trim() == "develop").Click();
+		BranchMenuItems(cut, "#modal-releaseBranch").Single(item => item.TextContent.Trim() == "release/2.0").Click();
+
+		Assert.Equal("release/2.0", cut.Find("#modal-releaseBranch").GetAttribute("value"));
+		Assert.Contains("active", BranchMenuItems(cut, "#modal-releaseBranch").Single(item => item.TextContent.Trim() == "release/2.0").ClassList);
+		cut.Find("form").Submit();
+
+		cut.WaitForAssertion(() => Assert.NotNull(projectService.LastUpdatedProject), WaitTimeout);
+		Assert.Equal(("develop", "release/2.0"), (projectService.LastUpdatedProject!.DevelopmentBranch, projectService.LastUpdatedProject.ReleaseBranch));
+	}
+
+	[Fact]
+	public void EditProject_WhenBranchesCannotBeRead_TheBranchFieldsStayTyped()
+	{
+		var project = new Project { Id = Guid.NewGuid(), Name = "Web", WorkingPath = "/tmp/web" };
+		var projectService = new FakeProjectService { AllProjects = [project] };
+
+		using var context = CreateBunitContext(projectService, versionControl: new FakeBranchVersionControlService(null));
+		var cut = context.Render<ProjectModal>(parameters => parameters
+			.Add(component => component.IsVisible, true)
+			.Add(component => component.EditProject, project));
+
+		Assert.Null(cut.Find("#modal-developmentBranch").ParentElement!.QuerySelector("[data-bs-toggle=menu]"));
+		cut.Find("#modal-developmentBranch").Change("develop");
+		cut.Find("#modal-releaseBranch").Change("main");
+		cut.Find("form").Submit();
+
+		cut.WaitForAssertion(() => Assert.NotNull(projectService.LastUpdatedProject), WaitTimeout);
+		Assert.Equal(("develop", "main"), (projectService.LastUpdatedProject!.DevelopmentBranch, projectService.LastUpdatedProject.ReleaseBranch));
+	}
+
+	private static IReadOnlyList<AngleSharp.Dom.IElement> BranchMenuItems(IRenderedComponent<ProjectModal> cut, string fieldSelector)
+		=> cut.Find(fieldSelector).ParentElement!.QuerySelectorAll(".menu .menu-item").ToList();
+
 private static BunitContext CreateBunitContext(
 	FakeProjectService? projectService = null,
 	Provider? provider = null,
 	IReadOnlyList<InferenceProvider>? inferenceProviders = null,
 	IFileSystemService? fileSystemService = null,
-	IReadOnlyList<Profile>? profiles = null)
+	IReadOnlyList<Profile>? profiles = null,
+	IVersionControlService? versionControl = null)
 {
 	var context = new BunitContext();
 	context.JSInterop.SetupModule(ModalDialog.InteropModulePath).Mode = JSRuntimeMode.Loose;
@@ -706,8 +768,27 @@ private static BunitContext CreateBunitContext(
 	{
 		context.Services.AddSingleton<IProfileService>(new FakeProfileService(profiles));
 	}
+	if (versionControl != null)
+	{
+		context.Services.AddSingleton(versionControl);
+	}
 
 	return context;
+}
+
+/// <summary>Lists the given branches, or fails as git would outside a repository when given none.</summary>
+private sealed class FakeBranchVersionControlService(IReadOnlyList<GitBranchInfo>? branches) : FakeVersionControlServiceBase
+{
+	public string? RequestedPath { get; private set; }
+	public bool? RequestedRemote { get; private set; }
+
+	public override Task<IReadOnlyList<GitBranchInfo>> GetBranchesAsync(string workingDirectory, bool includeRemote = true, CancellationToken cancellationToken = default)
+	{
+		(RequestedPath, RequestedRemote) = (workingDirectory, includeRemote);
+		return branches == null
+			? Task.FromException<IReadOnlyList<GitBranchInfo>>(new InvalidOperationException("not a git repository"))
+			: Task.FromResult(branches);
+	}
 }
 
 private sealed class FakeProfileService(IReadOnlyList<Profile> profiles) : IProfileService
