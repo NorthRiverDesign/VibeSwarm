@@ -1845,7 +1845,7 @@ namespace VibeSwarm.Web.Data.Migrations.Sqlite
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Memory")
-                        .HasMaxLength(20000)
+                        .HasMaxLength(30000)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Name")
