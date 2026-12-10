@@ -1,7 +1,8 @@
 
 @* Merge current branch into another branch modal *@
 
-<ModalDialog IsVisible="IsVisible" IsVisibleChanged="HandleModalVisibilityChanged" Title="Merge Branch"
+<ModalDialog IsVisible="IsVisible" IsVisibleChanged="HandleModalVisibilityChanged"
+	Title="@(string.IsNullOrWhiteSpace(ProjectName) ? "Merge Branch" : $"Merge Branch · {ProjectName}")"
 	Icon="arrow-left-right" Size="ModalDialog.ModalSize.Default">
 	<ChildContent>
 		@if (IsLoadingBranches)
@@ -230,6 +231,9 @@
 
 	[Parameter]
 	public EventCallback<bool> IsVisibleChanged { get; set; }
+
+	[Parameter]
+	public string? ProjectName { get; set; }
 
 	[Parameter]
 	public string? CurrentBranch { get; set; }

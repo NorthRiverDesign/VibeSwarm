@@ -25,6 +25,13 @@ public class JobSummary
 	public string? PlanningProviderName { get; set; }
 	public string? PlanningModelUsed { get; set; }
 	public string? CurrentActivity { get; set; }
+	/// <summary>
+	/// What a running job's agent is doing now, as the job page's Activity view puts it ("Running
+	/// tests…"); null when the job isn't running on this server. Not stored: filled in per request.
+	/// </summary>
+	public string? ActivityHeadline { get; set; }
+	/// <summary>How far through its plan a running job is ("Step 2 of 5"), when it has one.</summary>
+	public string? ActivityProgress { get; set; }
 	public string? ErrorMessage { get; set; }
 	public DateTime CreatedAt { get; set; }
 	public DateTime? StartedAt { get; set; }

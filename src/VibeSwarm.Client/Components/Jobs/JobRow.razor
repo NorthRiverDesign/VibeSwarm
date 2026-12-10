@@ -5,7 +5,7 @@
 	var detail = GetDetail(Job);
 	// A team's jobs share one title; the agent tells them apart.
 }
-<a href="@(Href ?? $"/jobs/view/{Job.Id}")" class="list-group-item list-group-item-action d-flex align-items-start gap-5">
+<a href="@(Href ?? $"/jobs/view/{Job.Id}")" class="list-group-item list-group-item-action d-flex align-items-start gap-5 starting:opacity-0">
 	<span class="flex-shrink-0">
 		<JobStatusIcon Status="@Job.Status" />
 	</span>

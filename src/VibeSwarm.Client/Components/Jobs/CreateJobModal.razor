@@ -69,9 +69,18 @@ placeholder="Describe what you want the AI agent to accomplish..." maxlength="@V
 </div>
 <div class="form-text">@(FormModel.WorkAsTeam
 	? "The Lead plans this job into steps, the builder builds them and the reviewer checks each one."
-	: "The builder works this job alone, with no plan and no review.")</div>
+	: IsReviewed
+		? "The builder works this job alone, with no plan."
+		: "The builder works this job alone, with no plan and no review.")</div>
 </div>
 }
+
+<div class="mb-5">
+<ProfilePicker Id="jobReviewProfile" Label="Review with" Profiles="_profiles" Allowed="CanReview"
+			   SelectedProfileId="FormModel.ReviewProfileId" EmptyLabel="@ReviewEmptyLabel"
+			   OnSelected="profile => FormModel.ReviewProfileId = profile?.Id" />
+<div class="form-text">@ReviewHint</div>
+</div>
 
 <div class="accordion mb-5">
 <AccordionSection Title="Branch and delivery" Icon="git"
@@ -205,6 +214,30 @@ private Project? _buildProject;
 
 /// <summary>Profiles a job can run on, the project's own Build order first.</summary>
 private IReadOnlyList<Profile> JobProfiles => ProjectExecutionDefaults.OrderJobProfiles(_buildProject ?? Project, _profiles);
+
+/// <summary>Whether the project's team reviewer checks the job when it names no reviewer of its own.</summary>
+private bool TeamReviews => FormModel.WorkAsTeam && (_buildProject ?? Project) is { TeamEnabled: true, ReviewEnabled: true };
+
+/// <summary>The project's reviewer for jobs that name none, which the server copies onto the job.</summary>
+private Profile? ProjectReviewer => (_buildProject ?? Project)?.DefaultReviewProfileId is Guid id ? _profiles.FirstOrDefault(profile => profile.Id == id) : null;
+
+private bool IsReviewed => FormModel.ReviewProfileId.HasValue || TeamReviews || ProjectReviewer != null;
+
+private string ReviewEmptyLabel => TeamReviews
+	? "The team's reviewer"
+	: ProjectReviewer is { } reviewer ? $"The project's reviewer ({reviewer.Name})" : "No review";
+
+private string ReviewHint => FormModel.Instances > 1
+	? "Copies run side by side, so they aren't reviewed."
+	: FormModel.ReviewProfileId.HasValue || (!TeamReviews && ProjectReviewer != null)
+		? $"When the agent finishes, the reviewer checks the work against the goal and follows up anything left undone. What it finds goes back to the agent, up to {JobReview.MaxRounds} times."
+		: TeamReviews
+			? "The project's team reviewer checks this job's work."
+			: "Pick a profile to check the finished work against the goal and follow up anything left undone.";
+
+// A reviewer reads the code read-only (Claude, Copilot) or the diff alone (inference), on a provider that is on.
+private static bool CanReview(Profile profile)
+	=> ProfileRoles.CanHelpJobs(profile) && (profile.Provider?.IsEnabled ?? profile.InferenceProvider?.IsEnabled ?? false);
 
 private string? InstancesSummary => FormModel.Instances > 1 ? $"×{FormModel.Instances}" : null;
 

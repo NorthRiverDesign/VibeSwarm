@@ -72,9 +72,31 @@ public static class ProfileLinks
 		}
 	}
 
-	/// <summary>Drops a Decisions or Research link to a profile that is missing or can't help a job.</summary>
+	/// <summary>
+	/// Who reviews for a job that picked its own reviewer, by the same rule as a project's review:
+	/// a Claude or Copilot profile reads the code read-only, an inference profile reads the diff
+	/// alone. Null when the profile can do neither. The profile's providers must be loaded.
+	/// </summary>
+	public static ConsultTarget? ReviewTarget(Profile profile)
+	{
+		if (ProfileRoles.CanRunReadOnly(profile))
+		{
+			return new ConsultTarget(profile.ProviderId, null, profile.ModelId, profile.ReasoningEffort);
+		}
+
+		return profile.InferenceProviderId is Guid inferenceProviderId && profile.InferenceProvider != null
+			? new ConsultTarget(null, inferenceProviderId, profile.ModelId, null)
+			: null;
+	}
+
+	/// <summary>Drops a Decisions, Research or job-review link to a profile that is missing or can't help a job.</summary>
 	public static void ApplyHelperLinks(Project project, IReadOnlyDictionary<Guid, Profile> profiles)
 	{
+		if (project.DefaultReviewProfileId is Guid reviewerId && !(profiles.TryGetValue(reviewerId, out var reviewer) && ProfileRoles.CanHelpJobs(reviewer)))
+		{
+			project.DefaultReviewProfileId = null;
+		}
+
 		if (project.DecisionsProfileId is Guid decisionsId && !(profiles.TryGetValue(decisionsId, out var decisions) && ProfileRoles.CanHelpJobs(decisions)))
 		{
 			project.DecisionsProfileId = null;
@@ -257,7 +279,7 @@ public static class ProfileLinks
 	public static HashSet<Guid> GetLinkedProfileIds(Project project)
 	{
 		var ids = new HashSet<Guid>();
-		foreach (var id in new[] { project.ReviewProfileId, project.LeadProfileId, project.DecisionsProfileId, project.ResearchProfileId, project.IdeasProfileId, project.CommitSummaryProfileId })
+		foreach (var id in new[] { project.ReviewProfileId, project.DefaultReviewProfileId, project.LeadProfileId, project.DecisionsProfileId, project.ResearchProfileId, project.IdeasProfileId, project.CommitSummaryProfileId })
 		{
 			if (id is Guid value)
 			{

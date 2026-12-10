@@ -1,65 +1,61 @@
-@* Branch switch confirmation modal component *@
+@* Branch switch dialog, opened only when a switch needs the user to decide: uncommitted changes, a job using the checkout or a failed check *@
 
 <ModalDialog IsVisible="IsVisible" IsVisibleChanged="HandleModalVisibilityChanged" Title="Switch Branch"
     Icon="arrow-left-right" Size="ModalDialog.ModalSize.Default">
     <ChildContent>
-        @if (IsChecking)
+        <p class="mb-5">
+            Switch from <strong class="fg-primary">@CurrentBranch</strong> to
+            <strong class="fg-success">@TargetBranch</strong>?
+        </p>
+
+        @if (ActiveJobCount > 0)
         {
-            <div class="d-flex align-items-center gap-3 fg-1">
-                <span class="spinner-border spinner-sm" role="status"></span>
-                <span>Checking for uncommitted changes...</span>
+            <div class="alert theme-warning py-3 mb-5">
+                <i class="bi bi-exclamation-triangle-fill mt-1 flex-shrink-0"></i>
+                <div>
+                    <strong>@(ActiveJobCount == 1 ? "A job is using this checkout" : $"{ActiveJobCount} jobs are using this checkout")</strong>
+                    <p class="mb-0 mt-1 small">
+                        Switching branches resets the checkout under a queued or running job.
+                    </p>
+                </div>
             </div>
         }
-        else
+
+        @if (HasUncommittedChanges)
         {
-            <p class="mb-5">
-                Switch from <strong class="fg-primary">@CurrentBranch</strong> to
-                <strong class="fg-success">@TargetBranch</strong>?
-            </p>
-
-            @if (HasUncommittedChanges)
-            {
-                <div class="alert theme-warning py-3 mb-5">
-                    <i class="bi bi-exclamation-triangle-fill mt-1 flex-shrink-0"></i>
-                    <div>
-                        <strong>Uncommitted changes detected!</strong>
-                        <p class="mb-0 mt-1 small">
-                            You have uncommitted changes in your working directory.
-                            These changes may be lost or cause conflicts when switching branches.
-                        </p>
-                    </div>
+            <div class="alert theme-warning py-3 mb-5">
+                <i class="bi bi-exclamation-triangle-fill mt-1 flex-shrink-0"></i>
+                <div>
+                    <strong>Uncommitted changes detected!</strong>
+                    <p class="mb-0 mt-1 small">
+                        You have uncommitted changes in your working directory.
+                        These changes may be lost or cause conflicts when switching branches.
+                    </p>
                 </div>
+            </div>
 
+            <div class="mb-5">
+                <div class="form-field">
+                    <input class="check" type="checkbox" id="commitBeforeSwitch" @bind="_commitBeforeSwitch">
+                    <label for="commitBeforeSwitch">
+                        Commit changes before switching
+                    </label>
+                </div>
+            </div>
+
+            @if (_commitBeforeSwitch)
+            {
                 <div class="mb-5">
-                    <div class="form-field">
-                        <input class="check" type="checkbox" id="commitBeforeSwitch" @bind="_commitBeforeSwitch">
-                        <label for="commitBeforeSwitch">
-                            Commit changes before switching
-                        </label>
-                    </div>
-                </div>
-
-                @if (_commitBeforeSwitch)
-                {
-                    <div class="mb-5">
-                        <label for="commitMessage" class="form-label small fw-medium">Commit Message</label>
-                        <input type="text" class="form-control" id="commitMessage" @bind="_commitMessage" @bind:event="oninput"
-                            placeholder="e.g., WIP: Save changes before branch switch" disabled="@IsSwitching" />
-                    </div>
-                }
-            }
-            else
-            {
-                <div class="alert theme-info py-3 mb-0 align-items-center">
-                    <i class="bi bi-check-circle"></i>
-                    <span>No uncommitted changes. Safe to switch branches.</span>
+                    <label for="commitMessage" class="form-label small fw-medium">Commit Message</label>
+                    <input type="text" class="form-control" id="commitMessage" @bind="_commitMessage" @bind:event="oninput"
+                        placeholder="e.g., WIP: Save changes before branch switch" disabled="@IsSwitching" />
                 </div>
             }
+        }
 
-            @if (!string.IsNullOrEmpty(ErrorMessage))
-            {
-                <Alert Type="Alert.AlertType.Danger" Class="py-3 mt-5 mb-0">@ErrorMessage</Alert>
-            }
+        @if (!string.IsNullOrEmpty(ErrorMessage))
+        {
+            <Alert Type="Alert.AlertType.Danger" Class="py-3 mb-0">@ErrorMessage</Alert>
         }
     </ChildContent>
     <FooterContent>
@@ -67,7 +63,7 @@
             Cancel
         </button>
         <button type="button" class="btn-solid theme-primary" @onclick="HandleSwitch"
-            disabled="@(IsSwitching || IsChecking || (_commitBeforeSwitch && string.IsNullOrWhiteSpace(_commitMessage)))">
+            disabled="@(IsSwitching || (_commitBeforeSwitch && string.IsNullOrWhiteSpace(_commitMessage)))">
             @if (IsSwitching)
             {
                 <span class="spinner-border spinner-sm me-1" role="status"></span>
@@ -101,13 +97,14 @@
     public string? TargetBranch { get; set; }
 
     [Parameter]
-    public bool IsChecking { get; set; }
-
-    [Parameter]
     public bool IsSwitching { get; set; }
 
     [Parameter]
     public bool HasUncommittedChanges { get; set; }
+
+    /// <summary>Queued, running or paused jobs on this checkout, which a switch would reset under.</summary>
+    [Parameter]
+    public int ActiveJobCount { get; set; }
 
     [Parameter]
     public string? ErrorMessage { get; set; }

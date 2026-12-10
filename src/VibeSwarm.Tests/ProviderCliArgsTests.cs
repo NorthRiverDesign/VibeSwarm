@@ -242,18 +242,17 @@ public sealed class ProviderCliArgsTests
     }
 
     [Fact]
-    public void Claude_WithAllowedTools_AddsMultipleToolsFlags()
+    public void Claude_WithAllowedTools_JoinsThemIntoOneToolsValue()
     {
         var provider = new ClaudeProvider(CreateConfig(ProviderType.Claude));
         provider.ApplyOptions(new ExecutionOptions { AllowedTools = ["Read", "Write", "Bash"] });
 
         var args = provider.BuildCliArgs("test", null);
 
+        // 2.1.336 stops the launch on some lists given as several values.
         var toolsIndices = args.Select((a, i) => (a, i)).Where(x => x.a == "--tools").Select(x => x.i).ToList();
-        Assert.Equal(3, toolsIndices.Count);
-        Assert.Equal("Read", args[toolsIndices[0] + 1]);
-        Assert.Equal("Write", args[toolsIndices[1] + 1]);
-        Assert.Equal("Bash", args[toolsIndices[2] + 1]);
+        Assert.Single(toolsIndices);
+        Assert.Equal("Read,Write,Bash", args[toolsIndices[0] + 1]);
     }
 
     [Fact]

@@ -12,9 +12,9 @@ public partial class ProjectDetail
     private string _jobSearchQuery = string.Empty;
     private string _jobStatusFilter = "all";
 
-    private static readonly TimeSpan JobsRefreshDebounceInterval = TimeSpan.FromSeconds(2);
     private DateTime _lastJobsRefreshTime = DateTime.MinValue;
     private bool _isRefreshingJobs;
+    private bool _jobsRefreshPending;
 
     // Aggregated data from the paged result (replaces full Jobs list)
     private JobSummary? _activeJobSummary;
@@ -23,31 +23,40 @@ public partial class ProjectDetail
     {
         if (Project == null) return;
 
-        if (!force && _isRefreshingJobs) return;
-
-        if (!force && (DateTime.UtcNow - _lastJobsRefreshTime) < JobsRefreshDebounceInterval)
+        // A refresh asked for while one is running runs once more when it finishes, however many
+        // were asked for. Skipping it (or any within two seconds of the last) left a job's new
+        // status off the list until the next poll, 30 seconds away while SignalR is connected.
+        if (!force && _isRefreshingJobs)
+        {
+            _jobsRefreshPending = true;
             return;
+        }
 
-        _isRefreshingJobs = true;
-        try
+        do
         {
-            var result = await JobService.GetPagedByProjectIdAsync(ProjectId, _jobsPageNumber, ProjectJobsPageSize, _jobSearchQuery, _jobStatusFilter);
+            _jobsRefreshPending = false;
+            _isRefreshingJobs = true;
+            try
+            {
+                var result = await JobService.GetPagedByProjectIdAsync(ProjectId, _jobsPageNumber, ProjectJobsPageSize, _jobSearchQuery, _jobStatusFilter);
 
-            _jobsPageNumber = result.PageNumber;
-            PagedJobs = result.Items;
-            JobsTotalCount = result.TotalCount;
-            ProjectActiveJobsCount = result.ActiveCount;
-            ProjectCompletedJobsCount = result.CompletedCount;
-            _activeJobSummary = result.ActiveJobSummary;
-            _lastJobsRefreshTime = DateTime.UtcNow;
+                _jobsPageNumber = result.PageNumber;
+                PagedJobs = result.Items;
+                JobsTotalCount = result.TotalCount;
+                ProjectActiveJobsCount = result.ActiveCount;
+                ProjectCompletedJobsCount = result.CompletedCount;
+                _activeJobSummary = result.ActiveJobSummary;
+                _lastJobsRefreshTime = DateTime.UtcNow;
+            }
+            catch (Exception)
+            {
+            }
+            finally
+            {
+                _isRefreshingJobs = false;
+            }
         }
-        catch (Exception)
-        {
-        }
-        finally
-        {
-            _isRefreshingJobs = false;
-        }
+        while (_jobsRefreshPending && !_disposed);
     }
 
     private async Task HandleJobSearchChanged(string search)
@@ -263,38 +272,53 @@ public partial class ProjectDetail
     }
 
     // Ideas management methods
-    private static readonly TimeSpan IdeasLoadDebounceInterval = TimeSpan.FromSeconds(2);
+    private bool _isFetchingIdeas;
+    private bool _ideasFetchPending;
 
+    /// <summary>
+    /// Loads the ideas page. A load asked for while one is running runs once more when it finishes,
+    /// as <see cref="RefreshJobs"/> does, and returns false; forced loads always run.
+    /// </summary>
     private async Task<bool> LoadIdeas(bool force = false)
     {
-        if (!force && (DateTime.UtcNow - _lastIdeasLoadTime) < IdeasLoadDebounceInterval)
+        if (!force && _isFetchingIdeas)
         {
+            _ideasFetchPending = true;
             return false;
         }
 
-        try
+        do
         {
-            var result = await IdeaService.GetPagedByProjectIdAsync(ProjectId, _ideasPageNumber, IdeasPageSize);
-            _ideasPageNumber = result.PageNumber;
-            Ideas = result.Items;
-            IdeasTotalCount = result.TotalCount;
-            IdeasUnprocessedCount = result.UnprocessedCount;
-            var ideaIdsWithJobs = Ideas
-                .Where(i => i.JobId.HasValue)
-                .Select(i => i.Id)
-                .ToHashSet();
-            ProcessingIdeaIds.RemoveWhere(id => ideaIdsWithJobs.Contains(id) || Ideas.All(i => i.Id != id));
-            IsIdeasProcessingActive = await IdeaService.IsProcessingActiveAsync(ProjectId);
-            _lastIdeasLoadTime = DateTime.UtcNow;
-            return true;
+            _ideasFetchPending = false;
+            _isFetchingIdeas = true;
+            try
+            {
+                var result = await IdeaService.GetPagedByProjectIdAsync(ProjectId, _ideasPageNumber, IdeasPageSize);
+                _ideasPageNumber = result.PageNumber;
+                Ideas = result.Items;
+                IdeasTotalCount = result.TotalCount;
+                IdeasUnprocessedCount = result.UnprocessedCount;
+                var ideaIdsWithJobs = Ideas
+                    .Where(i => i.JobId.HasValue)
+                    .Select(i => i.Id)
+                    .ToHashSet();
+                ProcessingIdeaIds.RemoveWhere(id => ideaIdsWithJobs.Contains(id) || Ideas.All(i => i.Id != id));
+                IsIdeasProcessingActive = await IdeaService.IsProcessingActiveAsync(ProjectId);
+            }
+            catch (Exception)
+            {
+                Ideas = new List<Idea>();
+                IdeasTotalCount = 0;
+                IdeasUnprocessedCount = 0;
+            }
+            finally
+            {
+                _isFetchingIdeas = false;
+            }
         }
-        catch (Exception)
-        {
-            Ideas = new List<Idea>();
-            IdeasTotalCount = 0;
-            IdeasUnprocessedCount = 0;
-            return true;
-        }
+        while (_ideasFetchPending && !_disposed);
+
+        return true;
     }
 
     private async Task AddIdea(CreateIdeaRequest request)

@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Text.Json.Serialization;
+using VibeSwarm.Shared.Validation;
 
 namespace VibeSwarm.Shared.Data;
 
@@ -39,6 +41,37 @@ public class JobMessage
 
 	[NotMapped]
 	public MessageDisplayVariant DisplayVariant { get; set; } = MessageDisplayVariant.Standard;
+
+	/// <summary>Files the user attached to this message (a follow-up's pasted images and files).</summary>
+	public ICollection<JobMessageAttachment> Attachments { get; set; } = new List<JobMessageAttachment>();
+}
+
+/// <summary>
+/// A file the user attached to a job message. The file lives under the project's git-ignored
+/// <c>.vibeswarm/job-attachments</c> folder, at <see cref="RelativePath"/> from the working path.
+/// </summary>
+public class JobMessageAttachment
+{
+	public Guid Id { get; set; }
+	public Guid JobMessageId { get; set; }
+
+	[JsonIgnore]
+	public JobMessage? JobMessage { get; set; }
+
+	[Required]
+	[StringLength(ValidationLimits.IdeaAttachmentFileNameMaxLength, MinimumLength = 1)]
+	public string FileName { get; set; } = string.Empty;
+
+	[StringLength(ValidationLimits.IdeaAttachmentContentTypeMaxLength)]
+	public string? ContentType { get; set; }
+
+	[Required]
+	[StringLength(ValidationLimits.IdeaAttachmentRelativePathMaxLength, MinimumLength = 1)]
+	public string RelativePath { get; set; } = string.Empty;
+	public long SizeBytes { get; set; }
+	public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+	public bool IsImage => ContentType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) == true;
 }
 
 public enum MessageRole

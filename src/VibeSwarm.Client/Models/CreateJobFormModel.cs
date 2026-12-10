@@ -14,6 +14,11 @@ public sealed class CreateJobFormModel : IValidatableObject
 	/// </summary>
 	public Guid? ProfileId { get; set; }
 
+	/// <summary>
+	/// The profile that reviews the job's work when the agent finishes. Left empty, a team job is
+	/// reviewed by the project's reviewer and any other job isn't reviewed.
+	/// </summary>
+	public Guid? ReviewProfileId { get; set; }
 
 	/// <summary>
 	/// On a project that works as a team: whether this job is worked by the team (planned by the
@@ -39,6 +44,7 @@ public sealed class CreateJobFormModel : IValidatableObject
 		{
 			GoalPrompt = job.GoalPrompt ?? string.Empty,
 			ProfileId = job.ProfileId,
+			ReviewProfileId = job.ReviewProfileId,
 			WorkAsTeam = !job.RunSolo,
 			Branch = job.Branch,
 			GitChangeDeliveryMode = job.GitChangeDeliveryMode,
@@ -52,6 +58,7 @@ public sealed class CreateJobFormModel : IValidatableObject
 		job.GoalPrompt = GoalPrompt.Trim();
 		// The server works out the provider, model and reasoning from the profile.
 		job.ProfileId = ProfileId;
+		job.ReviewProfileId = ReviewProfileId;
 		job.RunSolo = !WorkAsTeam;
 		job.ProviderId = Guid.Empty;
 		job.ModelUsed = null;

@@ -401,7 +401,8 @@ public static class ToolCallFormatter
 		return words.ToString();
 	}
 
-	private static ToolKind Classify(string name)
+	/// <summary>What sort of tool a provider's tool name is, whichever provider named it.</summary>
+	public static ToolKind Classify(string name)
 	{
 		if (ShellTools.Contains(name))
 		{
@@ -439,7 +440,7 @@ public static class ToolCallFormatter
 		_ => "tools"
 	};
 
-	private enum ToolKind
+	public enum ToolKind
 	{
 		Other,
 		Shell,

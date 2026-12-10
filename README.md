@@ -18,9 +18,9 @@ VibeSwarm is an agentic CI/CD system for turning ideas into application code. It
 
 | Agent          | CLI Command | Verified against | Minimum | Install                                           |
 | -------------- | ----------- | ---------------- | ------- | ------------------------------------------------- |
-| Claude Code    | `claude`    | 2.1.332          | 2.0.0   | [claude.ai/code](https://claude.ai/code)          |
-| OpenCode       | `opencode`  | 2.4.2            | 1.0.0   | [opencode.ai](https://opencode.ai)                |
-| GitHub Copilot | `copilot`   | 1.0.117          | 1.0.0   | [copilot CLI](https://docs.github.com/en/copilot) |
+| Claude Code    | `claude`    | 2.1.337          | 2.0.0   | [claude.ai/code](https://claude.ai/code)          |
+| OpenCode       | `opencode`  | 2.4.5            | 1.0.0   | [opencode.ai](https://opencode.ai)                |
+| GitHub Copilot | `copilot`   | 1.0.121          | 1.0.0   | [copilot CLI](https://docs.github.com/en/copilot) |
 
 Agents are **auto-detected** at startup. If a supported CLI tool is on your PATH, VibeSwarm registers it as a provider automatically.
 
@@ -70,7 +70,7 @@ Claude Code's own `advisorModel` setting, or pick Off to turn it off for that pr
 
 Each agent keeps its own memory in its own place, so VibeSwarm keeps one **project memory**
 that every agent shares. Edit it under **Instructions and memory** in a project's settings
-(up to 20,000 characters). Before each job VibeSwarm writes it to
+(up to 30,000 characters). Before each job VibeSwarm writes it to
 `.vibeswarm/project-memory.md` in the working directory, tells the agent to read it and add
 lasting lessons (not progress, plans or todo lists), and saves the agent's edits back to the
 project when the job ends.

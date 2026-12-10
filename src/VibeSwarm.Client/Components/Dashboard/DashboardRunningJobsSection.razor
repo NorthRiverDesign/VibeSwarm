@@ -13,7 +13,17 @@
 				<span class="flex-grow-1 min-w-0">
 					<span class="d-block fw-medium text-truncate">@item.Job.DisplayTitle</span>
 					<span class="d-block small fg-1 text-truncate">@item.Project.Name · @GetStartedDisplay(item.Job)</span>
-					@if (!string.IsNullOrWhiteSpace(item.Job.CurrentActivity))
+					@if (!string.IsNullOrWhiteSpace(item.Job.ActivityHeadline))
+					{
+						<span class="d-flex gap-3 small fg-2 min-w-0">
+							<span class="text-truncate">@item.Job.ActivityHeadline</span>
+							@if (!string.IsNullOrEmpty(item.Job.ActivityProgress))
+							{
+								<span class="flex-shrink-0 tabular-nums">@item.Job.ActivityProgress</span>
+							}
+						</span>
+					}
+					else if (!string.IsNullOrWhiteSpace(item.Job.CurrentActivity))
 					{
 						<span class="d-block small fg-2 text-truncate">@item.Job.CurrentActivity</span>
 					}

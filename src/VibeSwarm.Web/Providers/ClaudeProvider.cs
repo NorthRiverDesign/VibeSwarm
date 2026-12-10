@@ -592,13 +592,11 @@ public class ClaudeProvider : CliProviderBase
         }
 
         // Tool restrictions
+        // One comma-separated value: 2.1.336 stops the launch on some lists given as several values.
         if (CurrentAllowedTools != null && CurrentAllowedTools.Count > 0)
         {
-            foreach (var tool in CurrentAllowedTools)
-            {
-                args.Add("--tools");
-                args.Add(tool);
-            }
+            args.Add("--tools");
+            args.Add(string.Join(",", CurrentAllowedTools));
         }
 
         // Disallowed tools (v2.1.0+)

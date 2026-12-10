@@ -4,15 +4,23 @@
 {
 	<div class="git-branch-dropdown">
 		<button class="@(Subtle ? "btn-link btn-sm fg-1 text-decoration-none px-0" : "btn btn-sm bg-2 border d-flex gap-3")" type="button"
-			data-bs-toggle="menu" data-bs-placement="@(Subtle ? "bottom-start" : "bottom-end")" aria-expanded="false" disabled="@(IsDisabled || !Branches.Any())"
+			data-bs-toggle="menu" data-bs-placement="@(Subtle ? "bottom-start" : "bottom-end")" aria-expanded="false" disabled="@(IsDisabled || IsBusy || !Branches.Any())"
 			title="Current branch">
-			<i class="bi bi-git @(Subtle ? "" : "fg-danger")"></i>
-			<span class="fw-medium text-truncate" style="max-width: 120px;">@(CurrentBranch ?? "No branch")</span>
-			@if (!Subtle && !string.IsNullOrEmpty(CurrentCommitHash))
+			@if (IsBusy)
 			{
-				<span class="font-monospace fg-1 small d-none md:d-inline">@CurrentCommitHash[..Math.Min(7,
-								CurrentCommitHash.Length)]</span>
+				<span class="spinner-border spinner-sm" aria-hidden="true"></span>
+				<span class="fw-medium" role="status">@BusyLabel</span>
+			}
+			else
+			{
+				<i class="bi bi-git @(Subtle ? "" : "fg-danger")"></i>
+				<span class="fw-medium text-truncate" style="max-width: 120px;">@(CurrentBranch ?? "No branch")</span>
+				@if (!Subtle && !string.IsNullOrEmpty(CurrentCommitHash))
+				{
+					<span class="font-monospace fg-1 small d-none md:d-inline">@CurrentCommitHash[..Math.Min(7,
+									CurrentCommitHash.Length)]</span>
 				}
+			}
 			<i class="bi bi-chevron-down small opacity-75"></i>
 		</button>
 		<div class="menu menu-scrollable" style="--bs-menu-max-height: 300px;">
@@ -76,4 +84,10 @@ else if (!string.IsNullOrEmpty(CurrentBranch))
 
 	[Parameter]
 	public EventCallback<string> OnBranchSelected { get; set; }
+
+	/// <summary>Replaces the branch name with a spinner and this label, and disables the picker, while set.</summary>
+	[Parameter]
+	public string? BusyLabel { get; set; }
+
+	private bool IsBusy => !string.IsNullOrEmpty(BusyLabel);
 }

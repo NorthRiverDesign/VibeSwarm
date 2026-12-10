@@ -11,7 +11,6 @@ public partial class ProjectDetail
 	private CancellationTokenSource? _signalRCts;
 	private HashSet<Guid> _localIdeaUpdateIds = new();
 	private HashSet<Guid> _localIdeaCreateIds = new();
-	private DateTime _lastIdeasLoadTime = DateTime.MinValue;
 	private bool _disposed;
 	private AppResumeService? _appResumeService;
 

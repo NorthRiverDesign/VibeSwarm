@@ -51,7 +51,7 @@ Badge="@(FormModel.NewGitHubRepositoryPrivate ? "Private" : "Public")"
 <AccordionSection Title="When a job finishes" Icon="git"
 Summary="Commit, push and pull request behavior"
 Badge="@AutoCommitSummary" @bind-IsOpen="_openAutomation">
-<ProjectAutomationSection Project="@FormModel" IsEdit="@IsEdit" Profiles="@_profiles" />
+<ProjectAutomationSection Project="@FormModel" IsEdit="@IsEdit" Profiles="@_profiles" Branches="@_branches" />
 </AccordionSection>
 
 <AccordionSection Title="Ideas" Icon="lightbulb"
@@ -193,6 +193,7 @@ private List<Project> _allProjects = [];
 private HashSet<Guid> _initialLinkedProjectIds = [];
 private ProjectModalFormModel FormModel { get; set; } = new();
 private List<Profile> _profiles = [];
+private IReadOnlyList<GitBranchInfo> _branches = [];
 
 // The team set in Settings: the profiles a project working as a team takes for its Lead and reviewer.
 private Guid? _teamLeadProfileId;
@@ -220,6 +221,7 @@ var editableProject = await ProjectService.GetByIdAsync(EditProject.Id) ?? EditP
 FormModel = ProjectModalFormModel.FromProject(CloneProjectForEditing(editableProject));
 _initialLinkedProjectIds = FormModel.LinkedProjectIds.ToHashSet();
 _formState.LoadFromProject(FormModel);
+_ = LoadBranchesAsync(FormModel);
 }
 else
 {
@@ -383,6 +385,7 @@ ResetState();
 		_openBuildVerification = false;
 		_openLinks = false;
 		_initialLinkedProjectIds = [];
+		_branches = [];
 		_cloneProgressMessage = null;
 		_showGitHubRepositoryBrowser = false;
 	}
@@ -447,6 +450,34 @@ private Provider? ResolveProvider(Guid providerId)
 {
 return _availableProviders.FirstOrDefault(provider => provider.Id == providerId)
 ?? EditProject?.ProviderSelections.FirstOrDefault(selection => selection.ProviderId == providerId)?.Provider;
+}
+
+// The branch fields offer the checkout's branches as git lists them now; nothing is fetched, since
+// a fetch from the UI would race jobs for the ref locks. Not awaited, so the form never waits on git,
+// and resolved lazily so tests that never pick a branch need no registration.
+private async Task LoadBranchesAsync(ProjectModalFormModel formModel)
+{
+	var versionControl = Services.GetService<IVersionControlService>();
+	if (versionControl == null || string.IsNullOrWhiteSpace(formModel.WorkingPath))
+	{
+		return;
+	}
+
+	try
+	{
+		var branches = await versionControl.GetBranchesAsync(formModel.WorkingPath, includeRemote: true);
+
+		// The modal may have been closed or reopened while git answered.
+		if (ReferenceEquals(formModel, FormModel))
+		{
+			_branches = branches;
+			await InvokeAsync(StateHasChanged);
+		}
+	}
+	catch
+	{
+		// Without branches the fields stay typed only.
+	}
 }
 
 // Resolved lazily so components and tests that never show profiles need no registration.
@@ -527,6 +558,7 @@ ReviewInferenceProviderId = source.ReviewInferenceProviderId,
 ReviewModelId = source.ReviewModelId,
 ReviewReasoningEffort = source.ReviewReasoningEffort,
 ReviewProfileId = source.ReviewProfileId,
+DefaultReviewProfileId = source.DefaultReviewProfileId,
 LeadProviderId = source.LeadProviderId,
 LeadModelId = source.LeadModelId,
 LeadReasoningEffort = source.LeadReasoningEffort,

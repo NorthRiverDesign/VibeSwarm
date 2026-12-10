@@ -115,6 +115,7 @@
 						<ProjectListItem @key="project.Id" Project="@project" Stats="@projectInfo.Stats" LatestJob="@projectInfo.LatestJob"
 										 ActiveJobs="@ActiveJobs.Where(job => job.ProjectId == project.Id).ToList()"
 										 CurrentBranch="@projectInfo.CurrentBranch" OnSync="() => SyncProjectAsync(projectInfo)"
+										 OnMerge="() => ShowMergeDialog(project)"
 										 IsSyncing="@_syncingProjectIds.Contains(project.Id)" SyncBlocked="@IsCheckoutInUse(projectInfo, ActiveJobs)" />
 					}
 					@if (group.Projects.Count == 0)
@@ -144,6 +145,13 @@
 				   SubMessage="Each checkout is reset to its branch on origin. Uncommitted changes are saved first and unpushed commits are kept on top. Projects with a queued, running or paused job are skipped."
 				   ConfirmText="Sync all" ButtonClass="btn-solid theme-primary" IsProcessing="_isSyncingAll" ErrorMessage="@_syncAllError"
 				   OnConfirm="SyncAllProjectsAsync" OnCancel="() => _showSyncAllModal = false" />
+
+@* Rendered once a merge is first opened, and kept after, so it can play its closing transition. *@
+@if (_mergeProject is { } mergeProject)
+{
+	<MergeBranchDialog @bind-IsVisible="_showMergeDialog" WorkingPath="@mergeProject.WorkingPath" ProjectName="@mergeProject.Name"
+					   PreferredTargetBranches="@([mergeProject.ReleaseBranch, mergeProject.DefaultTargetBranch])" />
+}
 
 <ScanProjectsModal @ref="_scanProjectsModal" OnProjectsImported="HandleProjectsImported" />
 
@@ -179,6 +187,9 @@
 	private string? _syncAllProgress;
 	private string? _syncAllError;
 	private bool ShowProjectModal { get; set; }
+	private bool _showMergeDialog;
+	// Held rather than looked up, so the 10-second refresh replacing the list can't swap it mid-merge.
+	private Project? _mergeProject;
 	// Set only while the form opens from a folder's Add dialog, so New project starts blank.
 	private Guid? _newProjectFolderId;
 	private ProjectCreationMode _newProjectMode = ProjectCreationMode.ExistingDirectory;
@@ -510,6 +521,22 @@
 		}
 
 		return message;
+	}
+
+	/// <summary>
+	/// Opens a merge of the checkout's branch into another local branch, preferring the release
+	/// branch, so a finished job's work can be deployed from the list. Unlike sync, a job using
+	/// the checkout doesn't block it: the merge takes committed refs in a temporary worktree.
+	/// </summary>
+	private void ShowMergeDialog(Project project)
+	{
+		if (_showMergeDialog || _syncingProjectIds.Contains(project.Id))
+		{
+			return;
+		}
+
+		_mergeProject = project;
+		_showMergeDialog = true;
 	}
 
 	private void ShowSyncAllModal()

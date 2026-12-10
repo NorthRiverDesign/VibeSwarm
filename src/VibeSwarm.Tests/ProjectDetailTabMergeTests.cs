@@ -281,6 +281,136 @@ public sealed class ProjectDetailTabMergeTests
 		});
 	}
 
+	[Fact]
+	public void ProjectDetail_BranchSwitch_WithNothingAtStake_ShowsCheckingThenSwitchesWithoutTheDialog()
+	{
+		var versionControl = CreateBranchVersionControl();
+		using var context = CreateContext(ideas: [], jobs: [], versionControlService: versionControl);
+		var notifications = context.Services.GetRequiredService<NotificationService>();
+
+		var cut = context.Render<ProjectDetail>(parameters => parameters.Add(component => component.ProjectId, TestProject.Id));
+		cut.WaitForAssertion(() => Assert.NotNull(FindBranchMenuItem(cut, "feature")));
+
+		versionControl.UncommittedChangesCheckGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+		ClickBranchMenuItem(cut, "feature");
+
+		// While the check runs, the picker says so and no dialog opens.
+		cut.WaitForAssertion(() => Assert.Contains("Checking…", cut.Markup));
+		Assert.Empty(cut.FindAll("dialog"));
+		Assert.Empty(versionControl.CheckedOutBranches);
+
+		versionControl.UncommittedChangesCheckGate.SetResult();
+
+		cut.WaitForAssertion(() =>
+		{
+			Assert.Equal(["feature"], versionControl.CheckedOutBranches);
+			Assert.DoesNotContain("Checking…", cut.Markup);
+			Assert.Contains(notifications.Notifications, toast => toast.Message.Contains("feature", StringComparison.Ordinal));
+		});
+		Assert.Empty(cut.FindAll("dialog"));
+	}
+
+	[Fact]
+	public void ProjectDetail_BranchSwitch_WithUncommittedChanges_OpensTheDialogAndSwitchesOnlyWhenConfirmed()
+	{
+		var versionControl = CreateBranchVersionControl();
+		versionControl.HasUncommittedChanges = true;
+		using var context = CreateContext(ideas: [], jobs: [], versionControlService: versionControl);
+
+		var cut = context.Render<ProjectDetail>(parameters => parameters.Add(component => component.ProjectId, TestProject.Id));
+		cut.WaitForAssertion(() => Assert.NotNull(FindBranchMenuItem(cut, "feature")));
+
+		ClickBranchMenuItem(cut, "feature");
+
+		cut.WaitForAssertion(() =>
+		{
+			var dialog = cut.Find("dialog");
+			Assert.Contains("Uncommitted changes detected", dialog.TextContent);
+			Assert.DoesNotContain("Safe to switch", dialog.TextContent);
+		});
+		Assert.Empty(versionControl.CheckedOutBranches);
+
+		cut.InvokeAsync(() => cut.Find("dialog").QuerySelectorAll("button")
+			.Single(button => button.TextContent.Contains("Switch Branch", StringComparison.Ordinal))
+			.Click()).GetAwaiter().GetResult();
+
+		cut.WaitForAssertion(() => Assert.Equal(["feature"], versionControl.CheckedOutBranches));
+	}
+
+	[Fact]
+	public void ProjectDetail_BranchSwitch_WhileAJobUsesTheCheckout_OpensTheDialogInstead()
+	{
+		var versionControl = CreateBranchVersionControl();
+		var jobService = new FakeJobService([]);
+		using var context = CreateContext(ideas: [], jobs: [], jobService, versionControl);
+
+		var cut = context.Render<ProjectDetail>(parameters => parameters.Add(component => component.ProjectId, TestProject.Id));
+		cut.WaitForAssertion(() => Assert.NotNull(FindBranchMenuItem(cut, "feature")));
+
+		// Queued after the page loaded its jobs, so only a fresh read at tap time sees it.
+		jobService.Jobs.Add(new JobSummary { Id = Guid.NewGuid(), ProjectId = TestProject.Id, Title = "Queued job", GoalPrompt = "Queued job", Status = JobStatus.New, CreatedAt = DateTime.UtcNow });
+		ClickBranchMenuItem(cut, "feature");
+
+		cut.WaitForAssertion(() => Assert.Contains("A job is using this checkout", cut.Find("dialog").TextContent));
+		Assert.Empty(versionControl.CheckedOutBranches);
+	}
+
+	[Fact]
+	public void ProjectDetail_BranchSwitch_WhenTheCheckFails_OpensTheDialogInsteadOfSwitching()
+	{
+		var versionControl = CreateBranchVersionControl();
+		using var context = CreateContext(ideas: [], jobs: [], versionControlService: versionControl);
+
+		var cut = context.Render<ProjectDetail>(parameters => parameters.Add(component => component.ProjectId, TestProject.Id));
+		cut.WaitForAssertion(() => Assert.NotNull(FindBranchMenuItem(cut, "feature")));
+
+		versionControl.UncommittedChangesCheckGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+		versionControl.UncommittedChangesCheckGate.SetException(new InvalidOperationException("git status failed"));
+		ClickBranchMenuItem(cut, "feature");
+
+		cut.WaitForAssertion(() => Assert.Contains("Couldn't check whether it's safe to switch", cut.Find("dialog").TextContent));
+		Assert.Empty(versionControl.CheckedOutBranches);
+	}
+
+	[Fact]
+	public void ProjectDetail_BranchSwitch_WhenTheSwitchFails_ToastsTheErrorWithoutTheDialog()
+	{
+		var versionControl = CreateBranchVersionControl();
+		versionControl.CheckoutResult = new GitOperationResult { Success = false, Error = "checkout exploded" };
+		using var context = CreateContext(ideas: [], jobs: [], versionControlService: versionControl);
+		var notifications = context.Services.GetRequiredService<NotificationService>();
+
+		var cut = context.Render<ProjectDetail>(parameters => parameters.Add(component => component.ProjectId, TestProject.Id));
+		cut.WaitForAssertion(() => Assert.NotNull(FindBranchMenuItem(cut, "feature")));
+
+		ClickBranchMenuItem(cut, "feature");
+
+		cut.WaitForAssertion(() =>
+		{
+			Assert.Contains(notifications.Notifications, toast => toast.Message.Contains("checkout exploded", StringComparison.Ordinal));
+			Assert.DoesNotContain("Switching…", cut.Markup);
+			Assert.False(cut.Find("button[title='Current branch']").HasAttribute("disabled"));
+		});
+		Assert.Empty(cut.FindAll("dialog"));
+	}
+
+	private static FakeVersionControlService CreateBranchVersionControl() => new(isRepository: true)
+	{
+		Branches =
+		[
+			new GitBranchInfo { Name = "main", ShortName = "main" },
+			new GitBranchInfo { Name = "feature", ShortName = "feature" }
+		]
+	};
+
+	private static AngleSharp.Dom.IElement FindBranchMenuItem(IRenderedComponent<ProjectDetail> cut, string branch) =>
+		cut.FindAll(".git-branch-dropdown button.menu-item").Single(item => item.TextContent.Trim() == branch);
+
+	// Finds and clicks in one turn of the renderer: the page re-rendering in between (it is still
+	// loading, and slower on a busy CPU) would leave the click on a handler that no longer exists.
+	private static void ClickBranchMenuItem(IRenderedComponent<ProjectDetail> cut, string branch) =>
+		cut.InvokeAsync(() => FindBranchMenuItem(cut, branch).Click()).GetAwaiter().GetResult();
+
 	private static JobSummary CreateJob(string title) => new()
 	{
 		Id = Guid.NewGuid(),
@@ -458,6 +588,11 @@ public sealed class ProjectDetailTabMergeTests
 	private sealed class FakeVersionControlService(bool isRepository = false, GitRemoteSyncStatus? remoteSyncStatus = null) : FakeVersionControlServiceBase
 	{
 		public int SyncCount { get; private set; }
+		public List<GitBranchInfo> Branches { get; init; } = [];
+		public bool HasUncommittedChanges { get; set; }
+		public TaskCompletionSource? UncommittedChangesCheckGate { get; set; }
+		public GitOperationResult CheckoutResult { get; set; } = new() { Success = true, CommitHash = "abc1234" };
+		public List<string> CheckedOutBranches { get; } = [];
 
 		public override Task<bool> IsGitAvailableAsync(CancellationToken cancellationToken = default) => Task.FromResult(false);
 		public override Task<bool> IsGitRepositoryAsync(string workingDirectory, CancellationToken cancellationToken = default) => Task.FromResult(isRepository);
@@ -465,7 +600,15 @@ public sealed class ProjectDetailTabMergeTests
 		public override Task<string?> GetCurrentBranchAsync(string workingDirectory, CancellationToken cancellationToken = default) => Task.FromResult(isRepository ? "main" : null);
 		public override Task<GitRemoteSyncStatus> GetRemoteSyncStatusAsync(string workingDirectory, string remoteName = "origin", CancellationToken cancellationToken = default) => Task.FromResult(remoteSyncStatus ?? new GitRemoteSyncStatus());
 		public override Task<string?> GetRemoteUrlAsync(string workingDirectory, string remoteName = "origin", CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
-		public override Task<bool> HasUncommittedChangesAsync(string workingDirectory, CancellationToken cancellationToken = default) => Task.FromResult(false);
+		public override async Task<bool> HasUncommittedChangesAsync(string workingDirectory, CancellationToken cancellationToken = default)
+		{
+			if (UncommittedChangesCheckGate != null)
+			{
+				await UncommittedChangesCheckGate.Task;
+			}
+
+			return HasUncommittedChanges;
+		}
 		public override Task<GitWorkingTreeStatus> GetWorkingTreeStatusAsync(string workingDirectory, CancellationToken cancellationToken = default) => Task.FromResult(new GitWorkingTreeStatus());
 		public override Task<IReadOnlyList<string>> GetChangedFilesAsync(string workingDirectory, string? baseCommit = null, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<string>>([]);
 		public override Task<string?> GetWorkingDirectoryDiffAsync(string workingDirectory, string? baseCommit = null, CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
@@ -477,9 +620,13 @@ public sealed class ProjectDetailTabMergeTests
 		public override Task<GitOperationResult> CreatePullRequestAsync(string workingDirectory, string sourceBranch, string targetBranch, string title, string? body = null, CancellationToken cancellationToken = default) => Task.FromResult(new GitOperationResult());
 		public override Task<GitOperationResult> PreviewMergeBranchAsync(string workingDirectory, string sourceBranch, string targetBranch, string remoteName = "origin", CancellationToken cancellationToken = default) => Task.FromResult(new GitOperationResult());
 		public override Task<GitOperationResult> MergeBranchAsync(string workingDirectory, string sourceBranch, string targetBranch, string remoteName = "origin", Action<string>? progressCallback = null, CancellationToken cancellationToken = default, bool pushAfterMerge = true, IReadOnlyList<MergeConflictResolution>? conflictResolutions = null, bool preferRemoteSource = false) => Task.FromResult(new GitOperationResult());
-		public override Task<IReadOnlyList<GitBranchInfo>> GetBranchesAsync(string workingDirectory, bool includeRemote = true, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<GitBranchInfo>>([]);
+		public override Task<IReadOnlyList<GitBranchInfo>> GetBranchesAsync(string workingDirectory, bool includeRemote = true, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<GitBranchInfo>>(Branches);
 		public override Task<GitOperationResult> FetchAsync(string workingDirectory, string remoteName = "origin", bool prune = true, CancellationToken cancellationToken = default) => Task.FromResult(new GitOperationResult());
-		public override Task<GitOperationResult> HardCheckoutBranchAsync(string workingDirectory, string branchName, string remoteName = "origin", Action<string>? progressCallback = null, CancellationToken cancellationToken = default) => Task.FromResult(new GitOperationResult());
+		public override Task<GitOperationResult> HardCheckoutBranchAsync(string workingDirectory, string branchName, string remoteName = "origin", Action<string>? progressCallback = null, CancellationToken cancellationToken = default)
+		{
+			CheckedOutBranches.Add(branchName);
+			return Task.FromResult(CheckoutResult);
+		}
 		public override Task<GitOperationResult> SyncWithOriginAsync(string workingDirectory, string remoteName = "origin", Action<string>? progressCallback = null, CancellationToken cancellationToken = default)
 		{
 			SyncCount++;

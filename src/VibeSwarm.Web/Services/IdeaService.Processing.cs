@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using VibeSwarm.Shared.Data;
 using VibeSwarm.Shared.Models;
+using VibeSwarm.Web.Services;
 
 namespace VibeSwarm.Shared.Services;
 
@@ -409,6 +410,7 @@ public partial class IdeaService
 		// on this context instance" against MySQL, where the round trips genuinely overlap.
 		// SQLite completed each one fast enough to hide the overlap, so the tests stayed green.
 		var runningJobs = await jobSummarySelector(runningJobsQuery).Take(maxItemsPerSection).ToListAsync(cancellationToken);
+		await JobActivityHeadlines.ApplyAsync(_dbContext, _jobProcessingService, runningJobs, cancellationToken);
 		var runningJobsCount = await runningJobsQuery.CountAsync(cancellationToken);
 
 		var queuedJobs = await jobSummarySelector(queuedJobsQuery).Take(maxItemsPerSection).ToListAsync(cancellationToken);

@@ -230,6 +230,90 @@ public sealed class CreateJobModalTests
 		Assert.Equal(3, job.RequestedInstances);
 	}
 
+	[Fact]
+	public void CreateJobModal_PickingAReviewer_NamesItOnTheJob()
+	{
+		using var context = CreateGoalPromptContext();
+		var (claude, openCode) = (NewProvider("Claude", ProviderType.Claude, isDefault: true), NewProvider("OpenCode", ProviderType.OpenCode));
+		var claudeDefault = new Profile { Id = Guid.NewGuid(), Name = "Claude", ProviderId = claude.Id, Provider = claude, IsProviderDefault = true };
+		// OpenCode can't run read-only, and a reviewer on a provider that is off can't run at all.
+		var builder = new Profile { Id = Guid.NewGuid(), Name = "OpenCode builder", ProviderId = openCode.Id, Provider = openCode };
+		var grok = new Profile { Id = Guid.NewGuid(), Name = "Grok", InferenceProviderId = Guid.NewGuid(), InferenceProvider = new InferenceProvider { Name = "Grok", IsEnabled = true } };
+		var off = new Profile { Id = Guid.NewGuid(), Name = "Switched off", ProviderId = Guid.NewGuid(), Provider = new Provider { Name = "Copilot", Type = ProviderType.Copilot, IsEnabled = false } };
+		context.Services.AddSingleton<IProfileService>(new FakeProfileService(claudeDefault, builder, grok, off));
+		var job = new Job();
+		var cut = context.Render<CreateJobModal>(parameters => parameters
+			.Add(component => component.IsVisible, true)
+			.Add(component => component.JobModel, job)
+			.Add(component => component.Project, new Project { Id = Guid.NewGuid(), Name = "Solo project" })
+			.Add(component => component.Branches, new List<GitBranchInfo>())
+			.Add(component => component.TemplateLibrary, [])
+			.Add(component => component.OnSubmit, EventCallback.Factory.Create(this, () => { })));
+
+		Assert.Equal(["No review", "Claude", "Grok"], cut.FindAll("#jobReviewProfile option").Select(option => option.TextContent));
+		Assert.Equal(string.Empty, cut.Find("#jobReviewProfile").GetAttribute("value"));
+
+		cut.Find("#jobReviewProfile").Change(grok.Id.ToString());
+		Assert.Contains("follows up anything left undone", cut.Markup);
+		cut.Find("#goalPrompt").Input("Add a greeting");
+		cut.Find("form").Submit();
+
+		Assert.Equal(grok.Id, job.ReviewProfileId);
+	}
+
+	[Fact]
+	public void CreateJobModal_OnATeamProjectWithAReviewer_LeavesReviewToTheTeamUntilTheJobWorksAlone()
+	{
+		using var context = CreateGoalPromptContext();
+		var claude = NewProvider("Claude", ProviderType.Claude, isDefault: true);
+		context.Services.AddSingleton<IProfileService>(new FakeProfileService(
+			new Profile { Id = Guid.NewGuid(), Name = "Claude", ProviderId = claude.Id, Provider = claude, IsProviderDefault = true }));
+		var job = new Job();
+		var cut = context.Render<CreateJobModal>(parameters => parameters
+			.Add(component => component.IsVisible, true)
+			.Add(component => component.JobModel, job)
+			.Add(component => component.Project, new Project { Id = Guid.NewGuid(), Name = "Team project", TeamEnabled = true, ReviewEnabled = true })
+			.Add(component => component.Branches, new List<GitBranchInfo>())
+			.Add(component => component.TemplateLibrary, [])
+			.Add(component => component.OnSubmit, EventCallback.Factory.Create(this, () => { })));
+
+		Assert.Equal("The team's reviewer", cut.Find("#jobReviewProfile option").TextContent);
+
+		cut.Find("#jobWorkAsTeam").Change(false);
+
+		Assert.Equal("No review", cut.Find("#jobReviewProfile option").TextContent);
+		Assert.Contains("with no plan and no review", cut.Markup);
+		cut.Find("#goalPrompt").Input("Fix the flaky test");
+		cut.Find("form").Submit();
+		Assert.Null(job.ReviewProfileId);
+	}
+
+	[Fact]
+	public void CreateJobModal_OnAProjectWithAReviewer_NamesItAsTheEmptyChoice()
+	{
+		using var context = CreateGoalPromptContext();
+		var claude = NewProvider("Claude", ProviderType.Claude, isDefault: true);
+		var claudeDefault = new Profile { Id = Guid.NewGuid(), Name = "Claude", ProviderId = claude.Id, Provider = claude, IsProviderDefault = true };
+		var reviewer = new Profile { Id = Guid.NewGuid(), Name = "Opus reviewer", ProviderId = claude.Id, Provider = claude, ModelId = "opus" };
+		context.Services.AddSingleton<IProfileService>(new FakeProfileService(claudeDefault, reviewer));
+		var job = new Job();
+		var cut = context.Render<CreateJobModal>(parameters => parameters
+			.Add(component => component.IsVisible, true)
+			.Add(component => component.JobModel, job)
+			.Add(component => component.Project, new Project { Id = Guid.NewGuid(), Name = "Reviewed project", DefaultReviewProfileId = reviewer.Id })
+			.Add(component => component.Branches, new List<GitBranchInfo>())
+			.Add(component => component.TemplateLibrary, [])
+			.Add(component => component.OnSubmit, EventCallback.Factory.Create(this, () => { })));
+
+		Assert.Equal("The project's reviewer (Opus reviewer)", cut.Find("#jobReviewProfile option").TextContent);
+		Assert.Contains("follows up anything left undone", cut.Markup);
+
+		// The server gives the job the project's reviewer; the form leaves it to do so.
+		cut.Find("#goalPrompt").Input("Add a greeting");
+		cut.Find("form").Submit();
+		Assert.Null(job.ReviewProfileId);
+	}
+
 	private static Provider NewProvider(string name, ProviderType type, bool isDefault = false)
 		=> new() { Id = Guid.NewGuid(), Name = name, Type = type, IsEnabled = true, IsDefault = isDefault };
 

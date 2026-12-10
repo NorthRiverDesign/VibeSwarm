@@ -6,7 +6,7 @@
 @inject IVersionControlService VersionControlService
 @inject NotificationService NotificationService
 
-<MergeBranchModal IsVisible="@IsVisible" IsVisibleChanged="IsVisibleChanged" IsLoadingBranches="@_isLoading"
+<MergeBranchModal IsVisible="@IsVisible" IsVisibleChanged="IsVisibleChanged" ProjectName="@ProjectName" IsLoadingBranches="@_isLoading"
 				  CurrentBranch="@_currentBranch" TargetBranches="@_targetBranches" SelectedTargetBranch="@_targetBranch"
 				  PushAfterMerge="@_pushAfterMerge" IsCheckingPreview="@_isCheckingPreview" IsMerging="@_isMerging"
 				  PreviewMessage="@_previewMessage" PreviewError="@_previewError" IsAlreadyUpToDate="@_isAlreadyUpToDate"
@@ -34,7 +34,7 @@
 	[Parameter]
 	public string? WorkingPath { get; set; }
 
-	/// <summary>Names the project in the toasts.</summary>
+	/// <summary>Names the project in the title and the toasts.</summary>
 	[Parameter]
 	public string? ProjectName { get; set; }
 

@@ -26,7 +26,7 @@ else if (ChildContent != null || OnClick.HasDelegate)
 	</button>
 	@if (ChildContent != null && _isExpanded)
 	{
-		<div class="list-group-item d-flex flex-column gap-5 py-5">
+		<div class="list-group-item d-flex flex-column gap-5 py-5 transition starting:opacity-0 starting:-translate-y-1">
 			@ChildContent
 		</div>
 	}

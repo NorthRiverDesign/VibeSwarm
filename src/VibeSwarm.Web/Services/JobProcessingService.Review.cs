@@ -13,6 +13,8 @@ public partial class JobProcessingService
 	/// should be delivered. Review never holds work back: whenever it can't run, it records why and
 	/// returns null.
 	/// </summary>
+	/// <param name="agentReport">What the agent said as it finished, so the reviewer can follow up
+	/// work it left undone and questions it left open.</param>
 	internal async Task<string?> TryGetReviewFeedbackAsync(
 		Job job,
 		string workingDirectory,
@@ -20,12 +22,14 @@ public partial class JobProcessingService
 		string? sessionId,
 		bool canSkipFinalBuild,
 		CancellationToken cancellationToken,
-		ReviewScope? reviewScope = null)
+		ReviewScope? reviewScope = null,
+		string? agentReport = null)
 	{
 		var project = job.Project;
-		// Only a job worked by the team is reviewed; one its builder works alone is delivered as it is.
-		if (project is not { ReviewEnabled: true }
-			|| !job.TeamRun
+		// A job that picked its own reviewer is reviewed however it is worked. Otherwise only a job
+		// worked by the team is; one its builder works alone is delivered as it is.
+		if (project == null
+			|| (!job.ReviewProfileId.HasValue && !(project.ReviewEnabled && job.TeamRun))
 			|| job.ReviewStatus is JobReviewStatus.Approved or JobReviewStatus.Unresolved or JobReviewStatus.Skipped
 			|| !string.IsNullOrWhiteSpace(job.MergeFromBranch)
 			|| LocalEnvironmentSetup.IsSetupJob(job))
@@ -48,6 +52,21 @@ public partial class JobProcessingService
 
 		try
 		{
+			// The job's own reviewer is looked up as it is needed, so a profile deleted or changed
+			// since the job was created is caught here rather than holding the work back.
+			var target = new ConsultTarget(project.ReviewProviderId, project.ReviewInferenceProviderId, project.ReviewModelId, project.ReviewReasoningEffort);
+			if (job.ReviewProfileId is Guid reviewProfileId)
+			{
+				var ownTarget = await ResolveJobReviewerAsync(reviewProfileId, cancellationToken);
+				if (ownTarget == null)
+				{
+					await SaveReviewAsync(job, JobReviewStatus.Skipped, "The job's reviewer profile no longer exists or can't review", cancellationToken);
+					return null;
+				}
+
+				target = ownTarget;
+			}
+
 			if (project.BuildVerificationEnabled && !string.IsNullOrWhiteSpace(project.BuildCommand))
 			{
 				await NotifyReviewActivityAsync(job.Id, "Checking the build and tests before review...");
@@ -84,11 +103,10 @@ public partial class JobProcessingService
 			}
 
 			await NotifyReviewActivityAsync(job.Id, "A second model is reviewing the work...");
-			var target = new ConsultTarget(project.ReviewProviderId, project.ReviewInferenceProviderId, project.ReviewModelId, project.ReviewReasoningEffort);
 			var result = await consult.ConsultAsync(new ConsultRequest
 			{
 				Target = target,
-				Prompt = ReviewPrompts.BuildReviewPrompt(reviewScope?.Goal ?? job.GoalPrompt, job.PlanningOutput, diff, canOpenFiles: target.ProviderId.HasValue, reviewScope?.Note),
+				Prompt = ReviewPrompts.BuildReviewPrompt(reviewScope?.Goal ?? job.GoalPrompt, job.PlanningOutput, diff, canOpenFiles: target.ProviderId.HasValue, reviewScope?.Note, agentReport),
 				SystemPrompt = ReviewPrompts.SystemPrompt,
 				WorkingDirectory = workingDirectory,
 				JobId = job.Id,
@@ -136,6 +154,18 @@ public partial class JobProcessingService
 			await SaveReviewAsync(job, JobReviewStatus.Skipped, $"Review failed: {ex.Message}", CancellationToken.None);
 			return null;
 		}
+	}
+
+	private async Task<ConsultTarget?> ResolveJobReviewerAsync(Guid profileId, CancellationToken cancellationToken)
+	{
+		using var scope = _scopeFactory.CreateScope();
+		var dbContext = scope.ServiceProvider.GetRequiredService<VibeSwarmDbContext>();
+		var profile = await dbContext.Profiles
+			.AsNoTracking()
+			.Include(candidate => candidate.Provider)
+			.Include(candidate => candidate.InferenceProvider)
+			.FirstOrDefaultAsync(candidate => candidate.Id == profileId, cancellationToken);
+		return profile == null ? null : ProfileLinks.ReviewTarget(profile);
 	}
 
 	private async Task SaveReviewAsync(Job job, JobReviewStatus status, string? notes, CancellationToken cancellationToken)

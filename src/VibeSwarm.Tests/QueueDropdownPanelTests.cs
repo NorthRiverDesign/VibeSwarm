@@ -608,6 +608,31 @@ public sealed class QueueDropdownPanelTests
 	}
 
 	[Fact]
+	public void QueueDropdownPanel_RunningJob_SaysWhatItsAgentIsDoing()
+	{
+		using var context = CreateContext(new FakeIdeaService(
+			new GlobalQueueSnapshot
+			{
+				RunningJobsCount = 1,
+				RunningJobs =
+				[
+					new GlobalQueueJobSummary
+					{
+						Id = Guid.NewGuid(), ProjectName = "Alpha", GoalPrompt = "Busy job", Status = JobStatus.Processing,
+						CurrentActivity = "Running tool: Bash", ActivityHeadline = "Running tests…", ActivityProgress = "Step 2 of 5",
+						CreatedAt = DateTime.UtcNow.AddHours(-3), StartedAt = DateTime.UtcNow.AddMinutes(-5)
+					}
+				]
+			}));
+
+		var cut = context.Render<QueueDropdownPanel>();
+
+		var row = Assert.Single(cut.FindAll("a.list-group-item"));
+		Assert.Contains("Alpha · Running tests… · Step 2 of 5", row.TextContent);
+		Assert.DoesNotContain("Running tool: Bash", row.TextContent);
+	}
+
+	[Fact]
 	public void QueueDropdownPanel_EmptyQueue_SaysSoWithoutACountLine()
 	{
 		using var context = CreateContext(new FakeIdeaService(new GlobalQueueSnapshot()));

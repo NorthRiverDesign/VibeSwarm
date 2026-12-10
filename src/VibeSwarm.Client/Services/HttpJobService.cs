@@ -166,10 +166,39 @@ public class HttpJobService : IJobService
 		return response.IsSuccessStatusCode;
 	}
 
-	public async Task<bool> ContinueJobAsync(Guid id, string followUpPrompt, CancellationToken ct = default)
+	public async Task<bool> ContinueJobAsync(Guid id, string followUpPrompt, IReadOnlyCollection<IdeaAttachmentUpload>? attachments = null, CancellationToken ct = default)
 	{
-		var response = await _http.PostAsJsonAsync($"/api/jobs/{id}/continue", new { FollowUpPrompt = followUpPrompt }, ct);
+		var request = new ContinueJobRequest { FollowUpPrompt = followUpPrompt, Attachments = attachments?.ToList() ?? [] };
+		var response = await _http.PostAsJsonAsync($"/api/jobs/{id}/continue", request, ct);
+		// A refused attachment comes back with its reason; a job that can't continue comes back bare.
+		if (response.StatusCode == System.Net.HttpStatusCode.BadRequest
+			&& await ReadApiErrorMessageAsync(response, ct) is { } reason)
+		{
+			throw new HttpRequestException(reason, null, response.StatusCode);
+		}
+
 		return response.IsSuccessStatusCode;
+	}
+
+	/// <summary>The message of an <see cref="ApiErrorResponse"/> body, or null for any other body.</summary>
+	private static async Task<string?> ReadApiErrorMessageAsync(HttpResponseMessage response, CancellationToken ct)
+	{
+		try
+		{
+			using var document = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+			var root = document.RootElement;
+			return root.ValueKind == System.Text.Json.JsonValueKind.Object
+				&& root.TryGetProperty("errorCode", out _)
+				&& root.TryGetProperty("message", out var message)
+				&& message.ValueKind == System.Text.Json.JsonValueKind.String
+				&& !string.IsNullOrWhiteSpace(message.GetString())
+					? message.GetString()
+					: null;
+		}
+		catch (System.Text.Json.JsonException)
+		{
+			return null;
+		}
 	}
 
 	public async Task<FollowUpDraft> DraftFollowUpAsync(Guid id, FollowUpDraftRequest request, CancellationToken ct = default)

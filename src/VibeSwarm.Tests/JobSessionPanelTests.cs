@@ -1,10 +1,12 @@
 using Bunit;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.JSInterop;
+using VibeSwarm.Client.Components.Ideas;
 using VibeSwarm.Client.Components.Jobs;
 using VibeSwarm.Client.Models;
 using VibeSwarm.Shared.Data;
@@ -1865,10 +1867,10 @@ public sealed class JobSessionPanelTests
 					CreatedAt = DateTime.UtcNow
 				}
 			})
-			.Add(panel => panel.OnSendFollowUp, async (string prompt) =>
+			.Add(panel => panel.OnSendFollowUp, request =>
 			{
-				followUpPrompt = prompt;
-				await Task.CompletedTask;
+				followUpPrompt = request.FollowUpPrompt;
+				return Task.FromResult(true);
 			}));
 
 		var sendButton = cut.Find("button[title='Send follow-up']");
@@ -1886,6 +1888,154 @@ public sealed class JobSessionPanelTests
 	}
 
 	[Fact]
+	public void JobSessionPanel_Bunit_SendsAttachedFilesWithTheFollowUp()
+	{
+		using var context = new BunitContext();
+		ContinueJobRequest? sent = null;
+		var screenshot = new byte[] { 0x89, 0x50, 0x4E, 0x47 };
+
+		var cut = context.Render<JobSessionPanel>(parameters => parameters
+			.Add(panel => panel.Status, JobStatus.Completed)
+			.Add(panel => panel.Messages, new List<JobMessage>())
+			.Add(panel => panel.OnSendFollowUp, request =>
+			{
+				sent = request;
+				return Task.FromResult(true);
+			}));
+
+		Assert.Single(cut.FindAll("label[title='Attach files or images']"));
+		cut.FindComponent<InputFile>().UploadFiles(
+			InputFileContent.CreateFromBinary(screenshot, "screenshot.png", contentType: "image/png"),
+			InputFileContent.CreateFromText("padding: 4px", "notes.txt", contentType: "text/plain"));
+
+		cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("button[aria-label^='Remove ']").Count));
+		Assert.StartsWith("data:image/png;base64,", cut.Find("img.attachment-thumb-sm").GetAttribute("src"));
+
+		cut.Find("textarea").Input("The button is misaligned.");
+		cut.Find("button[title='Send follow-up']").Click();
+
+		Assert.NotNull(sent);
+		Assert.Equal("The button is misaligned.", sent!.FollowUpPrompt);
+		Assert.Equal(["screenshot.png", "notes.txt"], sent.Attachments.Select(a => a.FileName));
+		Assert.Equal(screenshot, sent.Attachments[0].Content);
+		Assert.Equal("image/png", sent.Attachments[0].ContentType);
+		Assert.Empty(cut.FindAll("button[aria-label^='Remove ']"));
+	}
+
+	[Fact]
+	public void JobSessionPanel_Bunit_KeepsTheFollowUpAndItsFilesWhenItIsNotQueued()
+	{
+		using var context = new BunitContext();
+		var attempts = 0;
+
+		var cut = context.Render<JobSessionPanel>(parameters => parameters
+			.Add(panel => panel.Status, JobStatus.Failed)
+			.Add(panel => panel.Messages, new List<JobMessage>())
+			.Add(panel => panel.OnSendFollowUp, _ =>
+			{
+				attempts++;
+				return Task.FromResult(false);
+			}));
+
+		cut.FindComponent<InputFile>().UploadFiles(InputFileContent.CreateFromText("trace", "trace.log", contentType: "text/plain"));
+		cut.WaitForAssertion(() => Assert.Single(cut.FindAll("button[aria-label='Remove trace.log']")));
+		cut.Find("textarea").Input("Try again with this trace.");
+		cut.Find("button[title='Send follow-up']").Click();
+
+		Assert.Equal(1, attempts);
+		Assert.Equal("Try again with this trace.", cut.Find("textarea").GetAttribute("value"));
+		Assert.Single(cut.FindAll("button[aria-label='Remove trace.log']"));
+
+		cut.Find("button[aria-label='Remove trace.log']").Click();
+		Assert.Empty(cut.FindAll("button[aria-label^='Remove ']"));
+	}
+
+	[Fact]
+	public async Task JobSessionPanel_Bunit_AttachesAnImagePastedIntoTheFollowUpBox()
+	{
+		using var context = new BunitContext();
+		context.JSInterop.Mode = JSRuntimeMode.Loose;
+		ContinueJobRequest? sent = null;
+
+		var cut = context.Render<JobSessionPanel>(parameters => parameters
+			.Add(panel => panel.Status, JobStatus.Completed)
+			.Add(panel => panel.Messages, new List<JobMessage>())
+			.Add(panel => panel.OnSendFollowUp, request =>
+			{
+				sent = request;
+				return Task.FromResult(true);
+			}));
+
+		Assert.Single(context.JSInterop.Invocations, invocation => invocation.Identifier == "vibeSwarmIdeas.registerPasteTarget");
+
+		await cut.InvokeAsync(() => cut.Instance.HandleClipboardImagePasted(new IdeasPanel.ClipboardAttachmentDto
+		{
+			FileName = "pasted-image.png",
+			ContentType = "image/png",
+			Base64Content = Convert.ToBase64String([1, 2, 3])
+		}));
+
+		cut.WaitForAssertion(() => Assert.Single(cut.FindAll("button[aria-label='Remove pasted-image.png']")));
+		Assert.Equal("data:image/png;base64,AQID", cut.Find("img.attachment-thumb-sm").GetAttribute("src"));
+
+		cut.Find("textarea").Input("Here is the error.");
+		cut.Find("button[title='Send follow-up']").Click();
+
+		var attachment = Assert.Single(sent!.Attachments);
+		Assert.Equal(new byte[] { 1, 2, 3 }, attachment.Content);
+	}
+
+	[Fact]
+	public void JobSessionPanel_Bunit_OffersNoAttachmentsWhileTheAgentWorks()
+	{
+		using var context = new BunitContext();
+		context.JSInterop.Mode = JSRuntimeMode.Loose;
+
+		var cut = context.Render<JobSessionPanel>(parameters => parameters
+			.Add(panel => panel.Status, JobStatus.Processing)
+			.Add(panel => panel.Messages, new List<JobMessage>())
+			.Add(panel => panel.OnSendFollowUp, _ => Task.FromResult(true))
+			.Add(panel => panel.SendMessageToAgent, _ => Task.FromResult(true)));
+
+		Assert.Empty(cut.FindAll("label[title='Attach files or images']"));
+		Assert.DoesNotContain(context.JSInterop.Invocations, invocation => invocation.Identifier == "vibeSwarmIdeas.registerPasteTarget");
+	}
+
+	[Fact]
+	public void JobSessionPanel_Bunit_ShowsAFollowUpsFilesUnderItsMessage()
+	{
+		using var context = new BunitContext();
+		var messageId = Guid.NewGuid();
+		var imageId = Guid.NewGuid();
+		var logId = Guid.NewGuid();
+
+		var cut = context.Render<JobSessionPanel>(parameters => parameters
+			.Add(panel => panel.Status, JobStatus.Completed)
+			.Add(panel => panel.Messages, new List<JobMessage>
+			{
+				new()
+				{
+					Id = messageId,
+					JobId = Guid.NewGuid(),
+					Role = MessageRole.User,
+					Content = "Fix what the screenshot shows.",
+					CreatedAt = DateTime.UtcNow,
+					Attachments =
+					[
+						new JobMessageAttachment { Id = imageId, JobMessageId = messageId, FileName = "shot.png", ContentType = "image/png", RelativePath = "x/shot.png", SizeBytes = 2048 },
+						new JobMessageAttachment { Id = logId, JobMessageId = messageId, FileName = "build.log", ContentType = "text/plain", RelativePath = "x/build.log", SizeBytes = 12 }
+					]
+				}
+			}));
+
+		var links = cut.FindAll("a[href^='/api/jobs/attachments/']");
+		Assert.Equal(2, links.Count);
+		Assert.Contains(links, link => link.GetAttribute("href") == $"/api/jobs/attachments/{imageId}" && link.QuerySelector("img") != null);
+		Assert.Contains(links, link => link.GetAttribute("href") == $"/api/jobs/attachments/{logId}" && link.TextContent.Contains("build.log"));
+		Assert.Contains("2 KB", cut.Markup);
+	}
+
+	[Fact]
 	public void JobSessionPanel_Bunit_ShowsFollowUpInputForStalledJob()
 	{
 		using var context = new BunitContext();
@@ -1894,10 +2044,10 @@ public sealed class JobSessionPanelTests
 		var cut = context.Render<JobSessionPanel>(parameters => parameters
 			.Add(panel => panel.Status, JobStatus.Stalled)
 			.Add(panel => panel.Messages, new List<JobMessage>())
-			.Add(panel => panel.OnSendFollowUp, async (string prompt) =>
+			.Add(panel => panel.OnSendFollowUp, request =>
 			{
-				followUpPrompt = prompt;
-				await Task.CompletedTask;
+				followUpPrompt = request.FollowUpPrompt;
+				return Task.FromResult(true);
 			}));
 
 		var sendButton = cut.Find("button[title='Send follow-up']");
@@ -1922,10 +2072,10 @@ public sealed class JobSessionPanelTests
 		var cut = context.Render<JobSessionPanel>(parameters => parameters
 			.Add(panel => panel.Status, JobStatus.Failed)
 			.Add(panel => panel.Messages, new List<JobMessage>())
-			.Add(panel => panel.OnSendFollowUp, async (string prompt) =>
+			.Add(panel => panel.OnSendFollowUp, request =>
 			{
-				followUpPrompt = prompt;
-				await Task.CompletedTask;
+				followUpPrompt = request.FollowUpPrompt;
+				return Task.FromResult(true);
 			}));
 
 		var sendButton = cut.Find("button[title='Send follow-up']");
@@ -1955,7 +2105,7 @@ public sealed class JobSessionPanelTests
 			.Add(panel => panel.IsJobActive, true)
 			.Add(panel => panel.Messages, new List<JobMessage>())
 			.Add(panel => panel.DraftFollowUp, _ => Task.FromResult(new FollowUpDraft()))
-			.Add(panel => panel.OnSendFollowUp, (string _) => throw new InvalidOperationException("A running job takes messages, not follow-ups."))
+			.Add(panel => panel.OnSendFollowUp, _ => throw new InvalidOperationException("A running job takes messages, not follow-ups."))
 			.Add(panel => panel.SendMessageToAgent, message =>
 			{
 				sentMessage = message;
@@ -2017,10 +2167,10 @@ public sealed class JobSessionPanelTests
 					CostUsd = 0.0042m
 				});
 			})
-			.Add(panel => panel.OnSendFollowUp, async (string prompt) =>
+			.Add(panel => panel.OnSendFollowUp, request =>
 			{
-				followUpPrompt = prompt;
-				await Task.CompletedTask;
+				followUpPrompt = request.FollowUpPrompt;
+				return Task.FromResult(true);
 			}));
 
 		cut.Find("textarea").Input("mock it");
@@ -2069,7 +2219,7 @@ public sealed class JobSessionPanelTests
 				draftRequests++;
 				return Task.FromResult(new FollowUpDraft { Text = "Proceed." });
 			})
-			.Add(panel => panel.OnSendFollowUp, async (string _) => await Task.CompletedTask));
+			.Add(panel => panel.OnSendFollowUp, _ => Task.FromResult(true)));
 
 		cut.Find("button[title='Write a reply with inference']").Click();
 		cut.FindAll(".dialog-footer button").Single(button => button.TextContent.Trim() == "Cancel").Click();
@@ -2097,10 +2247,10 @@ public sealed class JobSessionPanelTests
 				PromptTokens = 300,
 				CompletionTokens = 3
 			}))
-			.Add(panel => panel.OnSendFollowUp, async (string _) =>
+			.Add(panel => panel.OnSendFollowUp, _ =>
 			{
 				sent = true;
-				await Task.CompletedTask;
+				return Task.FromResult(true);
 			}));
 
 		cut.Find("button[title='Write a reply with inference']").Click();
@@ -2121,7 +2271,7 @@ public sealed class JobSessionPanelTests
 		var cut = context.Render<JobSessionPanel>(parameters => parameters
 			.Add(panel => panel.Status, JobStatus.Completed)
 			.Add(panel => panel.Messages, new List<JobMessage>())
-			.Add(panel => panel.OnSendFollowUp, async (string _) => await Task.CompletedTask));
+			.Add(panel => panel.OnSendFollowUp, _ => Task.FromResult(true)));
 
 		Assert.Single(cut.FindAll("button[title='Send follow-up']"));
 		Assert.Empty(cut.FindAll("button[title='Write a reply with inference']"));
@@ -2212,7 +2362,7 @@ public sealed class JobSessionPanelTests
 		var cut = context.Render<JobSessionPanel>(parameters => parameters
 			.Add(panel => panel.Status, JobStatus.Processing)
 			.Add(panel => panel.Messages, new List<JobMessage>())
-			.Add(panel => panel.OnSendFollowUp, async (string prompt) => await Task.CompletedTask));
+			.Add(panel => panel.OnSendFollowUp, _ => Task.FromResult(true)));
 
 		Assert.Empty(cut.FindAll("button[title='Send follow-up']"));
 	}

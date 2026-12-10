@@ -28,7 +28,7 @@
 			{
 				<GitBranchSelector Branches="@Branches" CurrentBranch="@CurrentBranch" Subtle="true"
 								   CurrentCommitHash="@CurrentCommitHash" IsDisabled="@IsGitOperationInProgress"
-								   OnBranchSelected="OnBranchSelected" />
+								   BusyLabel="@BranchSwitchStatus" OnBranchSelected="OnBranchSelected" />
 			}
 			else if (!string.IsNullOrEmpty(CurrentBranch))
 			{
@@ -142,6 +142,10 @@
 	[Parameter]
 	public EventCallback<string> OnBranchSelected { get; set; }
 
+	/// <summary>"Checking…" or "Switching…" while a branch switch is under way; shown on the branch picker.</summary>
+	[Parameter]
+	public string? BranchSwitchStatus { get; set; }
+
 	[Parameter]
 	public EventCallback OnUncommittedChangesClick { get; set; }
 
@@ -176,7 +180,8 @@
 		: $"{RemoteSyncStatus?.RemoteBranch} has commits this checkout doesn't";
 
 	private string? _currentGitOperation => IsGitOperationInProgress
-		? GitProgressMessage?.Contains("Pruning") == true ? "prune"
+		? !string.IsNullOrEmpty(BranchSwitchStatus) ? "switch"
+		: GitProgressMessage?.Contains("Pruning") == true ? "prune"
 		: GitProgressMessage?.Contains("Fetching") == true ? "refresh"
 		: "sync"
 		: null;

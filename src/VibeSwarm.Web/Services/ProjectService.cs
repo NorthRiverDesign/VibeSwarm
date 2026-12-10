@@ -16,15 +16,18 @@ public class ProjectService : IProjectService
 	private readonly VibeSwarmDbContext _dbContext;
 	private readonly IProjectEnvironmentCredentialService _credentialService;
 	private readonly IVersionControlService _versionControlService;
+	private readonly JobProcessingService? _jobProcessingService;
 
 	public ProjectService(
  		VibeSwarmDbContext dbContext,
 		IProjectEnvironmentCredentialService credentialService,
-		IVersionControlService versionControlService)
+		IVersionControlService versionControlService,
+		JobProcessingService? jobProcessingService = null)
 	{
 		_dbContext = dbContext;
 		_credentialService = credentialService;
 		_versionControlService = versionControlService;
+		_jobProcessingService = jobProcessingService;
 	}
 
 	public async Task<IEnumerable<Project>> GetAllAsync(CancellationToken cancellationToken = default)
@@ -173,6 +176,7 @@ public class ProjectService : IProjectService
 		existing.ReviewModelId = project.ReviewModelId;
 		existing.ReviewReasoningEffort = project.ReviewReasoningEffort;
 		existing.ReviewProfileId = project.ReviewProfileId;
+		existing.DefaultReviewProfileId = project.DefaultReviewProfileId;
 		existing.LeadProviderId = project.LeadProviderId;
 		existing.LeadModelId = project.LeadModelId;
 		existing.LeadReasoningEffort = project.LeadReasoningEffort;
@@ -639,6 +643,7 @@ public class ProjectService : IProjectService
 		var runningJobsByProject = runningJobs
 			.GroupBy(job => job.ProjectId)
 			.ToDictionary(group => group.Key, group => group.First());
+		await JobActivityHeadlines.ApplyAsync(_dbContext, _jobProcessingService, runningJobsByProject.Values.ToList(), cancellationToken);
 
 		return activeProjects
 			.Where(project => runningJobsByProject.ContainsKey(project.Id))
@@ -1028,6 +1033,11 @@ public class ProjectService : IProjectService
 		if (project.ReviewEnabled && Linked(project.ReviewProfileId) is { } reviewer && !ProfileRoles.CanHelpJobs(reviewer))
 		{
 			throw new InvalidOperationException($"Review needs a Claude, Copilot or inference profile, and '{reviewer.Name}' isn't one.");
+		}
+
+		if (Linked(project.DefaultReviewProfileId) is { } jobReviewer && !ProfileRoles.CanHelpJobs(jobReviewer))
+		{
+			throw new InvalidOperationException($"Reviewing jobs needs a Claude, Copilot or inference profile, and '{jobReviewer.Name}' isn't one.");
 		}
 
 		var runners = (project.ProviderSelections ?? []).Select(entry => entry.ProfileId);

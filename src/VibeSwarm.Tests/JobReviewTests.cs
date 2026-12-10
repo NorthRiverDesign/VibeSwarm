@@ -144,6 +144,101 @@ public sealed class JobReviewTests : IDisposable
 		Assert.Equal(JobReviewStatus.Skipped, (await LoadAsync(job.Id)).ReviewStatus);
 	}
 
+	[Fact]
+	public async Task AJobWorkedAlone_IsReviewed_ByTheReviewerItPicked()
+	{
+		var profile = await SeedCodingProfileAsync("Opus reviewer", "claude-opus", "high");
+		var job = await SeedJobAsync(reviewEnabled: false, teamRun: false, reviewProfileId: profile.Id);
+		var consult = new ScriptedConsultService(_ => new ConsultResult { Success = true, Text = "REVIEW_APPROVED", ProviderName = "Claude" });
+
+		var feedback = await CreateService(consult).TryGetReviewFeedbackAsync(job, "/tmp/repo", "abc123", "session-1", canSkipFinalBuild: true, CancellationToken.None);
+
+		Assert.Null(feedback);
+		var request = Assert.Single(consult.Requests);
+		Assert.Equal(new ConsultTarget(profile.ProviderId, null, "claude-opus", "high"), request.Target);
+		Assert.Equal(JobReviewStatus.Approved, (await LoadAsync(job.Id)).ReviewStatus);
+	}
+
+	[Fact]
+	public async Task TheJobsOwnReviewer_TakesThePlaceOfTheProjects()
+	{
+		var profile = await SeedCodingProfileAsync("Opus reviewer", "claude-opus", null);
+		var job = await SeedJobAsync(reviewProfileId: profile.Id);
+		var consult = new ScriptedConsultService(_ => new ConsultResult { Success = true, Text = "REVIEW_APPROVED" });
+
+		await CreateService(consult).TryGetReviewFeedbackAsync(job, "/tmp/repo", "abc123", "session-1", canSkipFinalBuild: true, CancellationToken.None);
+
+		var request = Assert.Single(consult.Requests);
+		Assert.Equal(profile.ProviderId, request.Target.ProviderId);
+		Assert.NotEqual(job.Project!.ReviewProviderId, request.Target.ProviderId);
+	}
+
+	[Fact]
+	public async Task AnInferenceReviewer_ReadsTheDiffAlone()
+	{
+		var inference = new InferenceProvider { Id = Guid.NewGuid(), Name = "Ollama", Endpoint = "http://localhost:11434" };
+		var profileId = Guid.NewGuid();
+		await using (var db = new VibeSwarmDbContext(_dbOptions))
+		{
+			db.InferenceProviders.Add(inference);
+			db.Profiles.Add(new Profile { Id = profileId, Name = "Local reviewer", InferenceProviderId = inference.Id, ModelId = "qwen3" });
+			await db.SaveChangesAsync();
+		}
+
+		var job = await SeedJobAsync(reviewEnabled: false, teamRun: false, reviewProfileId: profileId);
+		var consult = new ScriptedConsultService(_ => new ConsultResult { Success = true, Text = "REVIEW_APPROVED" });
+
+		await CreateService(consult).TryGetReviewFeedbackAsync(job, "/tmp/repo", "abc123", "session-1", canSkipFinalBuild: true, CancellationToken.None);
+
+		var request = Assert.Single(consult.Requests);
+		Assert.Equal(new ConsultTarget(null, inference.Id, "qwen3", null), request.Target);
+	}
+
+	[Fact]
+	public async Task AReviewerProfileThatIsGone_IsSkipped_AndNeverHoldsTheWorkBack()
+	{
+		var job = await SeedJobAsync(reviewEnabled: false, teamRun: false, reviewProfileId: Guid.NewGuid());
+		var consult = new ScriptedConsultService(_ => throw new InvalidOperationException("No review expected"));
+
+		var feedback = await CreateService(consult).TryGetReviewFeedbackAsync(job, "/tmp/repo", "abc123", "session-1", canSkipFinalBuild: true, CancellationToken.None);
+
+		Assert.Null(feedback);
+		Assert.Empty(consult.Requests);
+		var saved = await LoadAsync(job.Id);
+		Assert.Equal(JobReviewStatus.Skipped, saved.ReviewStatus);
+		Assert.Contains("reviewer profile", saved.ReviewNotes);
+	}
+
+	[Fact]
+	public async Task TheReviewer_ReadsWhatTheAgentSaidItLeftUndone()
+	{
+		var profile = await SeedCodingProfileAsync("Opus reviewer", null, null);
+		var job = await SeedJobAsync(reviewEnabled: false, teamRun: false, reviewProfileId: profile.Id);
+		var consult = new ScriptedConsultService(_ => new ConsultResult { Success = true, Text = "ISSUES:\n1. Wire the greeting into the settings page; use the user's display name." });
+
+		var feedback = await CreateService(consult).TryGetReviewFeedbackAsync(job, "/tmp/repo", "abc123", "session-1", canSkipFinalBuild: true, CancellationToken.None,
+			agentReport: "Added the greeting.\nLeft undone: the settings page. Should it use the display name?");
+
+		var request = Assert.Single(consult.Requests);
+		Assert.Contains("# What the agent reported when it finished", request.Prompt);
+		Assert.Contains("Left undone: the settings page", request.Prompt);
+		Assert.Contains("left work undone", request.SystemPrompt);
+		Assert.NotNull(feedback);
+		Assert.Contains("use the user's display name", feedback);
+		Assert.Contains("finishing any work it lists as still to do", feedback);
+	}
+
+	[Fact]
+	public void ReviewPrompt_KeepsTheEndOfALongReport()
+	{
+		var report = new string('x', ReviewPrompts.MaxReportLength) + "\nLeft undone: docs";
+
+		var prompt = ReviewPrompts.BuildReviewPrompt("Goal", plan: null, Diff, canOpenFiles: true, agentReport: report);
+
+		Assert.Contains("Left undone: docs", prompt);
+		Assert.True(prompt.Length < report.Length + 1_000);
+	}
+
 	[Theory]
 	[InlineData("Everything checks out.\nREVIEW_APPROVED", true)]
 	[InlineData("**ISSUES:**\n1. Missing test", false)]
@@ -217,7 +312,18 @@ public sealed class JobReviewTests : IDisposable
 		return new JobProcessingService(scopeFactory, NullLogger<JobProcessingService>.Instance, new DiffVersionControlService(diff), projectEnvironmentCredentialService: new NoCredentials());
 	}
 
-	private async Task<Job> SeedJobAsync(bool reviewEnabled = true, int rounds = 0, string? notes = null)
+	private async Task<Profile> SeedCodingProfileAsync(string name, string? modelId, string? reasoningEffort)
+	{
+		await using var db = new VibeSwarmDbContext(_dbOptions);
+		var provider = new Provider { Id = Guid.NewGuid(), Name = "Claude reviewer", Type = ProviderType.Claude, IsEnabled = true };
+		var profile = new Profile { Id = Guid.NewGuid(), Name = name, ProviderId = provider.Id, ModelId = modelId, ReasoningEffort = reasoningEffort };
+		db.Providers.Add(provider);
+		db.Profiles.Add(profile);
+		await db.SaveChangesAsync();
+		return profile;
+	}
+
+	private async Task<Job> SeedJobAsync(bool reviewEnabled = true, int rounds = 0, string? notes = null, bool teamRun = true, Guid? reviewProfileId = null)
 	{
 		await using var db = new VibeSwarmDbContext(_dbOptions);
 		var project = new Project
@@ -234,7 +340,8 @@ public sealed class JobReviewTests : IDisposable
 			ProjectId = project.Id,
 			Title = "Greeting",
 			GoalPrompt = "Add a greeting",
-			TeamRun = true,
+			TeamRun = teamRun,
+			ReviewProfileId = reviewProfileId,
 			Status = JobStatus.Processing,
 			ReviewRounds = rounds,
 			ReviewNotes = notes

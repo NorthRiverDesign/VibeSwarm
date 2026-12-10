@@ -1072,6 +1072,9 @@ namespace VibeSwarm.Web.Data.Migrations.MySql
                         .HasMaxLength(8000)
                         .HasColumnType("longtext");
 
+                    b.Property<Guid?>("ReviewProfileId")
+                        .HasColumnType("char(36)");
+
                     b.Property<string>("ReviewProviderName")
                         .HasMaxLength(200)
                         .HasColumnType("varchar(200)");
@@ -1274,6 +1277,42 @@ namespace VibeSwarm.Web.Data.Migrations.MySql
                     b.HasIndex("JobId");
 
                     b.ToTable("JobMessages");
+                });
+
+            modelBuilder.Entity("VibeSwarm.Shared.Data.JobMessageAttachment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("ContentType")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<Guid>("JobMessageId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("RelativePath")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JobMessageId");
+
+                    b.ToTable("JobMessageAttachments");
                 });
 
             modelBuilder.Entity("VibeSwarm.Shared.Data.JobPlanningStatistics", b =>
@@ -1742,6 +1781,9 @@ namespace VibeSwarm.Web.Data.Migrations.MySql
                     b.Property<Guid?>("DecisionsProfileId")
                         .HasColumnType("char(36)");
 
+                    b.Property<Guid?>("DefaultReviewProfileId")
+                        .HasColumnType("char(36)");
+
                     b.Property<string>("DefaultTargetBranch")
                         .HasMaxLength(250)
                         .HasColumnType("varchar(250)");
@@ -1812,7 +1854,7 @@ namespace VibeSwarm.Web.Data.Migrations.MySql
                         .HasColumnType("varchar(32)");
 
                     b.Property<string>("Memory")
-                        .HasMaxLength(20000)
+                        .HasMaxLength(30000)
                         .HasColumnType("longtext");
 
                     b.Property<string>("Name")
@@ -2646,6 +2688,17 @@ namespace VibeSwarm.Web.Data.Migrations.MySql
                     b.Navigation("Job");
                 });
 
+            modelBuilder.Entity("VibeSwarm.Shared.Data.JobMessageAttachment", b =>
+                {
+                    b.HasOne("VibeSwarm.Shared.Data.JobMessage", "JobMessage")
+                        .WithMany("Attachments")
+                        .HasForeignKey("JobMessageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("JobMessage");
+                });
+
             modelBuilder.Entity("VibeSwarm.Shared.Data.JobPlanningStatistics", b =>
                 {
                     b.HasOne("VibeSwarm.Shared.Data.Job", "Job")
@@ -2881,6 +2934,11 @@ namespace VibeSwarm.Web.Data.Migrations.MySql
                     b.Navigation("Statistics");
 
                     b.Navigation("Steps");
+                });
+
+            modelBuilder.Entity("VibeSwarm.Shared.Data.JobMessage", b =>
+                {
+                    b.Navigation("Attachments");
                 });
 
             modelBuilder.Entity("VibeSwarm.Shared.Data.JobSchedule", b =>

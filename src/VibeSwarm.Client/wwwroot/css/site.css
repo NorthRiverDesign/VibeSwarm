@@ -56,6 +56,17 @@
 	--vs-header-height: 56px;
 	--vs-tab-bar-height: 50px;
 	--vs-transition: 0.2s ease;
+
+	/* Motion, as a native app moves: a press answers within a frame and eases back on
+	   release, and whatever appears decelerates into place and leaves faster than it came,
+	   so nothing waits on an animation. Every duration drops to 0s under reduced motion. */
+	--vs-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+	--vs-duration-press: 0.06s;
+	--vs-duration-fast: 0.12s;
+	--vs-duration-base: 0.2s;
+	--vs-duration-slow: 0.3s;
+	--vs-press-scale: 0.97;
+
 	--vs-safe-area-top: env(safe-area-inset-top, 0px);
 	--vs-safe-area-bottom: env(safe-area-inset-bottom, 0px);
 	--vs-safe-area-left: env(safe-area-inset-left, 0px);
@@ -211,6 +222,15 @@
 		--vs-header-height: 44px;
 	}
 }
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--vs-duration-press: 0s;
+		--vs-duration-fast: 0s;
+		--vs-duration-base: 0s;
+		--vs-duration-slow: 0s;
+		--vs-press-scale: 1;
+	}
+}
 @media (pointer: coarse) {
 	:root {
 		/* Small buttons and inputs share one set of tokens in Bootstrap 6: grow them to a
@@ -301,6 +321,57 @@
 	.line-clamp-8 {
 		-webkit-line-clamp: 8;
 		line-clamp: 8;
+	}
+
+	/* Motion, Tailwind-style. Name what moves (`transition`, `transition-colors`, …), then
+	   optionally how fast (`duration-fast`, `duration-slow`; base is the default). Every one
+	   draws on the motion tokens (section 1), so reduced motion stills them all. This layer
+	   outranks components, so don't put a transition-* class on a button, menu item or row:
+	   it would replace the component's own transition. */
+	.transition,
+	.transition-colors,
+	.transition-opacity,
+	.transition-transform {
+		transition-duration: var(--vs-duration-base);
+		transition-timing-function: var(--vs-ease-out);
+	}
+	.transition {
+		transition-property:
+			color, background-color, border-color, opacity, box-shadow, transform, translate,
+			scale, rotate;
+	}
+	.transition-colors {
+		transition-property: color, background-color, border-color, text-decoration-color;
+	}
+	.transition-opacity {
+		transition-property: opacity;
+	}
+	.transition-transform {
+		transition-property: transform, translate, scale, rotate;
+	}
+	.duration-fast {
+		transition-duration: var(--vs-duration-fast);
+	}
+	.duration-slow {
+		transition-duration: var(--vs-duration-slow);
+	}
+	/* A pressed state for something tappable that isn't a button (buttons already sink). */
+	.active\:scale-97:active {
+		scale: var(--vs-press-scale);
+	}
+	/* Where an element starts the moment it is inserted, so it eases in instead of popping
+	   in: a row that arrives over SignalR, a panel that opens in place. The element needs a
+	   transition on the property, from a utility above or its component. */
+	@starting-style {
+		.starting\:opacity-0 {
+			opacity: 0;
+		}
+		.starting\:translate-y-1 {
+			translate: 0 0.25rem;
+		}
+		.starting\:-translate-y-1 {
+			translate: 0 -0.25rem;
+		}
 	}
 }
 
@@ -442,9 +513,10 @@ body:has(.app-layout) {
 	height: 44px;
 	transition: opacity var(--vs-transition);
 }
-/* The same press feedback as the tab bar. */
+/* The same press feedback as the tab bar: dim at once, brighten back gently. */
 .mobile-header-icon:active {
 	opacity: 0.6;
+	transition-duration: 0s;
 }
 
 /* Sidebar (desktop only) — markup uses position-fixed d-none lg:d-flex flex-column */
@@ -489,6 +561,7 @@ body:has(.app-layout) {
 }
 .app-tab:active {
 	opacity: 0.6;
+	transition-duration: 0s;
 }
 
 /* Main area — markup uses flex-grow-1 */
@@ -622,6 +695,45 @@ details[open] > summary .details-chevron {
 }
 .details-chevron {
 	transition: transform var(--vs-transition);
+}
+
+/* Presses answer at once, as a native control does, and ease back on release: the
+   pressed tint (and a button's slight sink) arrives within a frame, then settles over the
+   component's usual duration. Buttons keep Bootstrap's transition, and its
+   prefers-reduced-motion guard, with `scale` added to the properties it eases. */
+:is(.btn, .btn-link, .btn-icon, .btn-solid, .btn-outline, .btn-subtle, .btn-text) {
+	--bs-btn-transition-property: color, background-color, border-color, box-shadow, scale;
+	--bs-btn-transition-timing: var(--vs-ease-out);
+}
+:is(.btn, .btn-link, .btn-icon, .btn-solid, .btn-outline, .btn-subtle, .btn-text):active {
+	--bs-btn-transition-duration: var(--vs-duration-press);
+}
+/* Joined buttons would open a seam if one sank; the header icons dim instead (section 3). */
+:is(.btn, .btn-link, .btn-icon, .btn-solid, .btn-outline, .btn-subtle, .btn-text):active:not(
+		:disabled,
+		.disabled,
+		.input-group > *,
+		.btn-group > *,
+		.mobile-header-icon
+	) {
+	scale: var(--vs-press-scale);
+}
+
+/* Rows and menu items light up the moment the pointer or finger reaches them and fade as
+   it moves on, so the highlight tracks the hand without trailing behind it. Rows fade in
+   when they are inserted too (JobRow's `starting:opacity-0`). */
+@media (prefers-reduced-motion: no-preference) {
+	.list-group-item-action,
+	.menu-item {
+		transition-property: background-color, color, opacity;
+		transition-duration: var(--vs-duration-fast);
+		transition-timing-function: var(--vs-ease-out);
+	}
+}
+.list-group-item-action:is(:hover, :active),
+.menu-item:is(:hover, :active, :focus-visible),
+.nav-link:active {
+	transition-duration: 0s;
 }
 
 /* ============================================
@@ -774,6 +886,27 @@ details[open] > summary .details-chevron {
 	}
 }
 
+/* Job Activity view: each new step in the trail and each new headline rises into place, and
+   older steps dim a stage at a time as their opacity utility changes. No fill mode, so once
+   the entrance ends the utility's opacity (and its transition) takes over. */
+.job-activity-line {
+	transition: opacity var(--vs-duration-slow) var(--vs-ease-out);
+	animation: job-activity-rise var(--vs-duration-slow) var(--vs-ease-out);
+}
+.job-activity-headline {
+	font-size: var(--vs-text-heading);
+	animation: job-activity-rise var(--vs-duration-slow) var(--vs-ease-out);
+}
+.job-activity-progress {
+	transition: width var(--vs-duration-slow) var(--vs-ease-out);
+}
+@keyframes job-activity-rise {
+	from {
+		opacity: 0;
+		translate: 0 0.5rem;
+	}
+}
+
 /* ============================================
    8. DIALOGS
    Bootstrap's native <dialog> handles the backdrop, focus trap, scroll lock and
@@ -794,6 +927,30 @@ details[open] > summary .details-chevron {
 }
 .dialog.dialog-sm {
 	--bs-dialog-width: 520px;
+}
+
+/* Dialogs arrive on the shared motion curve, a little quicker than Bootstrap's 0.3s, and
+   leave quicker still, so closing one never holds up the page behind it. From 576px they
+   also settle in from a touch smaller, as a desktop sheet does; phones keep their
+   slide-up sheet (section 11) and the search palette its drop (below). Only the closed
+   state carries the scale: this layer outranks Bootstrap's open state. */
+.dialog:not(.dialog-instant) {
+	--bs-dialog-transition-property: opacity, transform, scale, visibility;
+	--bs-dialog-transition-duration: var(--vs-duration-base);
+	--bs-dialog-transition-timing: var(--vs-ease-out);
+}
+.dialog.hiding:not(.dialog-instant) {
+	--bs-dialog-transition-duration: var(--vs-duration-fast);
+}
+@media (width >= 576px) {
+	.dialog:not(.dialog-instant, .vs-search-dialog):is(:not([open]), .hiding) {
+		scale: 0.97;
+	}
+	@starting-style {
+		.dialog[open]:not(.dialog-instant, .vs-search-dialog) {
+			scale: 0.97;
+		}
+	}
 }
 
 /* Flexbox overflow fix for all dialog children */
@@ -948,6 +1105,40 @@ details[open] > summary .details-chevron {
 	line-height: 1rem;
 	padding: 0 0.25rem;
 	box-shadow: 0 0 0 2px var(--bs-bg-body);
+}
+
+/* Menus open as a desktop app's do: they grow a few pixels out of the control that opened
+   them and settle quickly, then fade straight out when dismissed instead of shrinking back.
+   Bootstrap's zoom is swapped for the standalone scale and translate properties, and only
+   its transition variables change, so its prefers-reduced-motion guard still applies.
+   Bootstrap sets the menu's placement only once it has positioned it, after the opening
+   style is taken, so until then the growth corner and the direction come from the toggle. */
+.menu:not(.menu-panel) {
+	--bs-menu-transition-property: opacity, scale, translate, display;
+	--bs-menu-transition-duration: var(--vs-duration-fast);
+	--bs-menu-transition-timing: var(--vs-ease-out);
+	transform: none;
+}
+.menu.show:not(.menu-panel) {
+	--bs-menu-transition-duration: var(--vs-duration-base);
+}
+[data-bs-toggle="menu"][data-bs-placement$="end"] + .menu:not([data-bs-placement]) {
+	transform-origin: 100% 0;
+}
+[data-bs-toggle="menu"][data-bs-placement^="top"] + .menu:not([data-bs-placement]) {
+	transform-origin: 0 100%;
+}
+[data-bs-toggle="menu"][data-bs-placement="top-end"] + .menu:not([data-bs-placement]) {
+	transform-origin: 100% 100%;
+}
+@starting-style {
+	.menu.show:not(.menu-panel) {
+		scale: 0.96;
+		translate: 0 -0.25rem;
+	}
+	[data-bs-toggle="menu"][data-bs-placement^="top"] + .menu.show:not(.menu-panel) {
+		translate: 0 0.25rem;
+	}
 }
 
 /* Header panels (notifications, queue, user menu) slide a short way into place instead

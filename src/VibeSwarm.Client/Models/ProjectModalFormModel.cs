@@ -57,6 +57,9 @@ public sealed class ProjectModalFormModel : IValidatableObject
 
 	public Guid? ReviewProfileId { get; set; }
 
+	/// <summary>The profile that reviews each new job naming no reviewer (see <see cref="Project.DefaultReviewProfileId"/>).</summary>
+	public Guid? DefaultReviewProfileId { get; set; }
+
 	public Guid? LeadProviderId { get; set; }
 
 	[StringLength(ValidationLimits.ProjectPlanningModelIdMaxLength)]
@@ -167,6 +170,7 @@ public sealed class ProjectModalFormModel : IValidatableObject
 			ReviewModelId = source.ReviewModelId,
 			ReviewReasoningEffort = source.ReviewReasoningEffort,
 			ReviewProfileId = source.ReviewProfileId,
+			DefaultReviewProfileId = source.DefaultReviewProfileId,
 			LeadProviderId = source.LeadProviderId,
 			LeadModelId = source.LeadModelId,
 			LeadReasoningEffort = source.LeadReasoningEffort,
@@ -218,6 +222,7 @@ public sealed class ProjectModalFormModel : IValidatableObject
 			ReviewModelId = string.IsNullOrWhiteSpace(ReviewModelId) ? null : ReviewModelId.Trim(),
 			ReviewReasoningEffort = ReviewProviderId.HasValue ? ProviderCapabilities.NormalizeReasoningEffort(ReviewReasoningEffort) : null,
 			ReviewProfileId = ReviewProfileId,
+			DefaultReviewProfileId = DefaultReviewProfileId,
 			LeadProviderId = LeadProviderId,
 			LeadModelId = string.IsNullOrWhiteSpace(LeadModelId) ? null : LeadModelId.Trim(),
 			LeadReasoningEffort = LeadProviderId.HasValue ? ProviderCapabilities.NormalizeReasoningEffort(LeadReasoningEffort) : null,
