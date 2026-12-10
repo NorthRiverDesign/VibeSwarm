@@ -34,7 +34,7 @@ else
                                 GitProgressMessage="@GitProgressMessage" HasUncommittedChanges="@_hasUncommittedChangesHeader"
                                 UncommittedFilesCount="@_uncommittedFilesCount" RemoteSyncStatus="@_remoteSyncStatus"
                                 OnCreateBranch="ShowCreateBranchModal" OnSync="SyncWithOrigin" IsSyncing="@_isSyncingWithOrigin"
-                                OnRefresh="RefreshBranches" OnBranchSelected="RequestBranchSwitch"
+                                OnRefresh="RefreshBranches" OnBranchSelected="RequestBranchSwitch" BranchSwitchStatus="@BranchSwitchStatus"
                                 OnUncommittedChangesClick="ShowUncommittedChangesModal"
                                 OnEdit="ShowEditProjectModal" OnPruneBranches="PruneRemoteBranches"
                                 ShowMergeBranchAction="@HasMergeBranchTargets" IsMerging="@_isMergingBranch"
@@ -251,8 +251,8 @@ else
 
     @* Branch Switch Confirmation Modal *@
     <BranchSwitchModal @bind-IsVisible="_showBranchSwitchModal" CurrentBranch="@CurrentBranch" TargetBranch="@_targetBranch"
-                       IsChecking="@_isCheckingUncommittedChanges" IsSwitching="@_isSwitchingBranch"
-                       HasUncommittedChanges="@_hasUncommittedChanges" ErrorMessage="@_branchSwitchError" OnSwitch="ConfirmBranchSwitch"
+                       IsSwitching="@_isSwitchingBranch" HasUncommittedChanges="@_hasUncommittedChanges"
+                       ActiveJobCount="@_branchSwitchActiveJobCount" ErrorMessage="@_branchSwitchError" OnSwitch="ConfirmBranchSwitch"
                        OnCancel="CloseBranchSwitchModal" />
 
     @* Merge Branch Modal *@
@@ -367,6 +367,7 @@ else
     private string? _targetBranch { get; set; }
     private bool _isCheckingUncommittedChanges { get; set; }
     private bool _hasUncommittedChanges { get; set; }
+    private int _branchSwitchActiveJobCount { get; set; }
     private bool _isSwitchingBranch { get; set; }
     private string? _branchSwitchError { get; set; }
 

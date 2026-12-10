@@ -171,32 +171,74 @@ public partial class ProjectDetail
         }
     }
 
+    /// <summary>Shown on the branch picker while a switch is checked or under way.</summary>
+    private string? BranchSwitchStatus => _isCheckingUncommittedChanges ? "Checking…"
+        : _isSwitchingBranch ? "Switching…"
+        : null;
+
+    /// <summary>
+    /// Checks the checkout and switches straight away when nothing is at stake. Uncommitted changes, a job using the
+    /// checkout or a check that fails open the switch dialog instead, so the user picks what happens.
+    /// </summary>
     private async Task RequestBranchSwitch(string targetBranch)
     {
-        if (string.IsNullOrEmpty(targetBranch) || targetBranch == CurrentBranch)
+        if (string.IsNullOrEmpty(targetBranch) || targetBranch == CurrentBranch || IsGitOperationInProgress || _isSwitchingBranch)
+            return;
+
+        if (Project == null || string.IsNullOrEmpty(Project.WorkingPath))
             return;
 
         _targetBranch = targetBranch;
-        _showBranchSwitchModal = true;
         _branchSwitchError = null;
-        _isCheckingUncommittedChanges = true;
         _hasUncommittedChanges = false;
+        _branchSwitchActiveJobCount = 0;
+        _isCheckingUncommittedChanges = true;
+        IsGitOperationInProgress = true;
         StateHasChanged();
 
-        if (Project != null && !string.IsNullOrEmpty(Project.WorkingPath))
+        var needsConfirmation = true;
+        try
         {
-            try
-            {
-                _hasUncommittedChanges = await VersionControlService.HasUncommittedChangesAsync(Project.WorkingPath);
-            }
-            catch
-            {
-                _hasUncommittedChanges = false;
-            }
+            // A queued, running or paused job owns the checkout, and switching would reset it under the job.
+            var jobs = await JobService.GetPagedByProjectIdAsync(ProjectId, page: 1, pageSize: 1);
+            _branchSwitchActiveJobCount = jobs.ActiveCount;
+            _hasUncommittedChanges = await VersionControlService.HasUncommittedChangesAsync(Project.WorkingPath);
+            needsConfirmation = _hasUncommittedChanges || _branchSwitchActiveJobCount > 0;
+        }
+        catch (Exception ex)
+        {
+            _branchSwitchError = $"Couldn't check whether it's safe to switch: {ex.Message}";
+        }
+        finally
+        {
+            _isCheckingUncommittedChanges = false;
         }
 
-        _isCheckingUncommittedChanges = false;
-        StateHasChanged();
+        if (needsConfirmation)
+        {
+            IsGitOperationInProgress = false;
+            _showBranchSwitchModal = true;
+            StateHasChanged();
+            return;
+        }
+
+        try
+        {
+            await ConfirmBranchSwitch((false, null));
+
+            // No dialog is open to show a failure in, so it goes to a toast.
+            if (_branchSwitchError != null)
+            {
+                NotificationService.ShowProjectError(Project.Name, _branchSwitchError);
+                _targetBranch = null;
+                _branchSwitchError = null;
+            }
+        }
+        finally
+        {
+            IsGitOperationInProgress = false;
+            StateHasChanged();
+        }
     }
 
     private void CloseBranchSwitchModal()
