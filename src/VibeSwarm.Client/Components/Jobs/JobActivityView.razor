@@ -1,0 +1,59 @@
+@* The simple view of a running job: the last few things the agent did, fading as they age, above
+   one plain line on what it is doing now and, when the job has a plan to measure against, a
+   progress bar. The full transcript stays a tab away. *@
+
+<div class="job-activity d-flex flex-column justify-content-end gap-5 flex-grow-1 p-5 sm:p-7">
+	@if (Snapshot.RecentLines.Count > 0)
+	{
+		<ol class="job-activity-trail list-unstyled d-flex flex-column gap-3 mb-0 min-w-0" aria-label="Recent steps">
+			@for (var index = 0; index < Snapshot.RecentLines.Count; index++)
+			{
+				var line = Snapshot.RecentLines[index];
+				<li @key="line.Key" class="job-activity-line d-flex align-items-center gap-3 min-w-0 small fg-1 @FadeClass(index)">
+					<i class="bi bi-@line.Icon flex-shrink-0" aria-hidden="true"></i>
+					<span class="text-truncate min-w-0">@line.Text</span>
+				</li>
+			}
+		</ol>
+	}
+
+	<div class="d-flex align-items-center gap-5 min-w-0" role="status" aria-live="polite">
+		@if (Snapshot.IsWaitingForUser)
+		{
+			<i class="bi bi-@Snapshot.Icon fs-2xl fg-warning flex-shrink-0" aria-hidden="true"></i>
+		}
+		else
+		{
+			<span class="spinner-border fs-2xl fg-primary flex-shrink-0" aria-hidden="true"></span>
+		}
+		<span @key="Snapshot.Headline" class="job-activity-headline fw-semibold min-w-0 text-break">@Snapshot.Headline</span>
+	</div>
+
+	@if (Snapshot.Progress is { } progress)
+	{
+		<div class="d-flex flex-column gap-3 min-w-0">
+			<div class="progress" role="progressbar" aria-label="Progress" aria-valuenow="@progress.Percent"
+				 aria-valuemin="0" aria-valuemax="100" aria-valuetext="@progress.CountLabel">
+				<div class="progress-bar job-activity-progress bg-data-primary" style="width: @(progress.Percent)%"></div>
+			</div>
+			<div class="d-flex justify-content-between gap-3 small fg-1 min-w-0">
+				<span class="text-truncate min-w-0">@progress.Current</span>
+				<span class="flex-shrink-0 tabular-nums">@progress.CountLabel</span>
+			</div>
+		</div>
+	}
+</div>
+
+@code {
+	[Parameter, EditorRequired]
+	public JobActivitySnapshot Snapshot { get; set; } = default!;
+
+	// The newest line is brightest; each older one fades a step further, the oldest to a quarter.
+	private string? FadeClass(int index) => (Snapshot.RecentLines.Count - 1 - index) switch
+	{
+		0 => null,
+		1 => "opacity-75",
+		2 => "opacity-50",
+		_ => "opacity-25"
+	};
+}

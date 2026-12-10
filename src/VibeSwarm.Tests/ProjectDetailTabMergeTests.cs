@@ -292,7 +292,7 @@ public sealed class ProjectDetailTabMergeTests
 		cut.WaitForAssertion(() => Assert.NotNull(FindBranchMenuItem(cut, "feature")));
 
 		versionControl.UncommittedChangesCheckGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-		FindBranchMenuItem(cut, "feature").Click();
+		ClickBranchMenuItem(cut, "feature");
 
 		// While the check runs, the picker says so and no dialog opens.
 		cut.WaitForAssertion(() => Assert.Contains("Checking…", cut.Markup));
@@ -320,7 +320,7 @@ public sealed class ProjectDetailTabMergeTests
 		var cut = context.Render<ProjectDetail>(parameters => parameters.Add(component => component.ProjectId, TestProject.Id));
 		cut.WaitForAssertion(() => Assert.NotNull(FindBranchMenuItem(cut, "feature")));
 
-		FindBranchMenuItem(cut, "feature").Click();
+		ClickBranchMenuItem(cut, "feature");
 
 		cut.WaitForAssertion(() =>
 		{
@@ -330,9 +330,9 @@ public sealed class ProjectDetailTabMergeTests
 		});
 		Assert.Empty(versionControl.CheckedOutBranches);
 
-		cut.Find("dialog").QuerySelectorAll("button")
+		cut.InvokeAsync(() => cut.Find("dialog").QuerySelectorAll("button")
 			.Single(button => button.TextContent.Contains("Switch Branch", StringComparison.Ordinal))
-			.Click();
+			.Click()).GetAwaiter().GetResult();
 
 		cut.WaitForAssertion(() => Assert.Equal(["feature"], versionControl.CheckedOutBranches));
 	}
@@ -349,7 +349,7 @@ public sealed class ProjectDetailTabMergeTests
 
 		// Queued after the page loaded its jobs, so only a fresh read at tap time sees it.
 		jobService.Jobs.Add(new JobSummary { Id = Guid.NewGuid(), ProjectId = TestProject.Id, Title = "Queued job", GoalPrompt = "Queued job", Status = JobStatus.New, CreatedAt = DateTime.UtcNow });
-		FindBranchMenuItem(cut, "feature").Click();
+		ClickBranchMenuItem(cut, "feature");
 
 		cut.WaitForAssertion(() => Assert.Contains("A job is using this checkout", cut.Find("dialog").TextContent));
 		Assert.Empty(versionControl.CheckedOutBranches);
@@ -366,7 +366,7 @@ public sealed class ProjectDetailTabMergeTests
 
 		versionControl.UncommittedChangesCheckGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 		versionControl.UncommittedChangesCheckGate.SetException(new InvalidOperationException("git status failed"));
-		FindBranchMenuItem(cut, "feature").Click();
+		ClickBranchMenuItem(cut, "feature");
 
 		cut.WaitForAssertion(() => Assert.Contains("Couldn't check whether it's safe to switch", cut.Find("dialog").TextContent));
 		Assert.Empty(versionControl.CheckedOutBranches);
@@ -383,7 +383,7 @@ public sealed class ProjectDetailTabMergeTests
 		var cut = context.Render<ProjectDetail>(parameters => parameters.Add(component => component.ProjectId, TestProject.Id));
 		cut.WaitForAssertion(() => Assert.NotNull(FindBranchMenuItem(cut, "feature")));
 
-		FindBranchMenuItem(cut, "feature").Click();
+		ClickBranchMenuItem(cut, "feature");
 
 		cut.WaitForAssertion(() =>
 		{
@@ -405,6 +405,11 @@ public sealed class ProjectDetailTabMergeTests
 
 	private static AngleSharp.Dom.IElement FindBranchMenuItem(IRenderedComponent<ProjectDetail> cut, string branch) =>
 		cut.FindAll(".git-branch-dropdown button.menu-item").Single(item => item.TextContent.Trim() == branch);
+
+	// Finds and clicks in one turn of the renderer: the page re-rendering in between (it is still
+	// loading, and slower on a busy CPU) would leave the click on a handler that no longer exists.
+	private static void ClickBranchMenuItem(IRenderedComponent<ProjectDetail> cut, string branch) =>
+		cut.InvokeAsync(() => FindBranchMenuItem(cut, branch).Click()).GetAwaiter().GetResult();
 
 	private static JobSummary CreateJob(string title) => new()
 	{

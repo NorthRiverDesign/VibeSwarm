@@ -98,6 +98,10 @@
 	[Parameter]
 	public bool Working { get; set; }
 
+	/// <summary>Hands the page each fresh load of the steps, which measure the job's progress elsewhere on it.</summary>
+	[Parameter]
+	public EventCallback<IReadOnlyList<JobStep>> OnStepsLoaded { get; set; }
+
 	private string _newStep = string.Empty;
 	private string? _error;
 	private bool _busy;
@@ -118,7 +122,7 @@
 			}
 
 			_newStep = string.Empty;
-			_steps = await JobService.GetStepsAsync(JobId);
+			await SetStepsAsync(await JobService.GetStepsAsync(JobId));
 		}
 		catch (Exception ex)
 		{
@@ -136,7 +140,7 @@
 		try
 		{
 			await JobService.SkipStepAsync(JobId, step.Id);
-			_steps = await JobService.GetStepsAsync(JobId);
+			await SetStepsAsync(await JobService.GetStepsAsync(JobId));
 		}
 		catch
 		{
@@ -164,12 +168,18 @@
 		_loaded = (JobId, RefreshKey);
 		try
 		{
-			_steps = await JobService.GetStepsAsync(JobId);
+			await SetStepsAsync(await JobService.GetStepsAsync(JobId));
 		}
 		catch
 		{
 			// The list is an aid; the job page works without it.
 		}
+	}
+
+	private async Task SetStepsAsync(IReadOnlyList<JobStep> steps)
+	{
+		_steps = steps;
+		await OnStepsLoaded.InvokeAsync(steps);
 	}
 
 	private string Progress

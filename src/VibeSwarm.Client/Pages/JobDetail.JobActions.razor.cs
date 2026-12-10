@@ -29,6 +29,7 @@ public partial class JobDetail : ComponentBase
 	private void ResetJobDetailState()
 	{
 		Job = null;
+		_steps = [];
 		_linkedIdea = null;
 		_liveCommand = null;
 		_showGitDiff = true;

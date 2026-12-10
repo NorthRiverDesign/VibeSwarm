@@ -56,7 +56,8 @@ else
 	<JobStatusSection Job="@Job" IsPushed="@_changesPushed" BranchName="@_branchName" />
 
 	<JobStepsSection JobId="@Job.Id" RefreshKey="@_stepsVersion" CanChange="@JobChain.IsOpen(Job.Status)"
-					 Working="@(Job.Status is JobStatus.Started or JobStatus.Planning or JobStatus.Processing)" />
+					 Working="@(Job.Status is JobStatus.Started or JobStatus.Planning or JobStatus.Processing)"
+					 OnStepsLoaded="@(steps => _steps = steps)" />
 
     @* Main Content - Column Layout *@
     <div class="row g-5 lg:g-7">
@@ -181,7 +182,8 @@ else
                              PlanningCommandUsed="@Job.PlanningCommandUsed" ExecutionCommandUsed="@Job.ExecutionCommandUsed"
                              SessionId="@Job.SessionId" LiveOutputLines="@_liveOutput.ToList()"
                              LiveMessages="@_pendingSessionMessages.ToList()" MaxOutputLines="@MaxOutputLines"
-                             CurrentActivity="@Job.CurrentActivity"
+                             CurrentActivity="@Job.CurrentActivity" LastActivityAt="@Job.LastActivityAt"
+                             ShowActivityView="true" Steps="@_steps"
                              QueueStatus="@_queueStatus" CanRunNext="@CanRunNext" OnRunNext="RunNext" IsRunningNext="@IsRunningNext"
                              OnClearLiveOutput="ClearLiveOutput" OnSendFollowUp="ContinueJobWithFollowUp"
                              SendMessageToAgent="SendMessageToAgent"
@@ -237,6 +239,8 @@ else
 	private Guid? _loadedJobId;
 	private bool ShowJobOutcomeSummary => Job != null && Job.Status is JobStatus.Completed or JobStatus.Failed or JobStatus.Cancelled or JobStatus.Stalled;
 	private List<JobChangeSet> _changeSets = new();
+	// The planned steps of a team job, as the steps list last loaded them.
+	private IReadOnlyList<JobStep> _steps = [];
 	private bool ShowChangeSets => _changeSets.Count > 0;
 
     // Toggle states for collapsible sections

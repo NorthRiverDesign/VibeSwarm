@@ -10,14 +10,31 @@
             class="d-flex align-items-center justify-content-between flex-wrap gap-3 border-bottom border-secondary border-30">
             @* Tabs *@
             <ul class="nav nav-underline flex-grow-1 flex-nowrap" role="tablist">
+                @if (HasActivityTab)
+                {
+                    <li class="nav-item" role="presentation">
+                        <button type="button" class="nav-link px-5 sm:px-5 @(ActiveTab == "activity" ? "active" : "")"
+                                @onclick="@(() => SelectTab("activity"))" role="tab" aria-selected="@(ActiveTab == "activity" ? "true" : "false")">
+                            @if (Status == JobStatus.Paused)
+                            {
+                                <i class="bi bi-chat-dots fg-warning"></i>
+                            }
+                            else
+                            {
+                                <span class="live-dot"></span>
+                            }
+                            <span>Activity</span>
+                        </button>
+                    </li>
+                }
                 <li class="nav-item" role="presentation">
-                    <button type="button" class="nav-link px-5 sm:px-5 @(_activeTab == "session" ? "active" : "")"
-                            @onclick="@(() => _activeTab = "session")" role="tab">
+                    <button type="button" class="nav-link px-5 sm:px-5 @(ActiveTab == "session" ? "active" : "")"
+                            @onclick="@(() => SelectTab("session"))" role="tab">
                         @if (IsQueued)
                         {
                             <i class="bi bi-hourglass-split fg-warning"></i>
                         }
-                        else if (IsJobActive)
+                        else if (IsJobActive && !HasActivityTab)
                         {
                             <span class="live-dot me-1"></span>
                         }
@@ -31,8 +48,8 @@
                 @if (!string.IsNullOrEmpty(ConsoleOutput) && !IsJobActive)
                 {
                     <li class="nav-item" role="presentation">
-                        <button type="button" class="nav-link px-5 sm:px-5 @(_activeTab == "console" ? "active" : "")"
-                                @onclick="@(() => _activeTab = "console")" role="tab">
+                        <button type="button" class="nav-link px-5 sm:px-5 @(ActiveTab == "console" ? "active" : "")"
+                                @onclick="@(() => SelectTab("console"))" role="tab">
                             <i class="bi bi-terminal opacity-75"></i>
                             <span class="d-none sm:d-inline">Console Output</span>
                             <span class="sm:d-none">Console</span>
@@ -42,8 +59,8 @@
                 @if (HasCommandTab)
                 {
                     <li class="nav-item" role="presentation">
-                        <button type="button" class="nav-link px-5 sm:px-5 @(_activeTab == "command" ? "active" : "")"
-                                @onclick="@(() => _activeTab = "command")" role="tab">
+                        <button type="button" class="nav-link px-5 sm:px-5 @(ActiveTab == "command" ? "active" : "")"
+                                @onclick="@(() => SelectTab("command"))" role="tab">
                             <i class="bi bi-terminal-fill opacity-75"></i>
                             <span>Command</span>
                         </button>
@@ -62,7 +79,7 @@
     </div>
 
     @* Error Alert - inside the card when job has an error *@
-    @if (!string.IsNullOrEmpty(ErrorMessage) && _activeTab == "session")
+    @if (!string.IsNullOrEmpty(ErrorMessage) && ActiveTab == "session")
     {
         <div class="alert theme-danger m-3 mb-0" role="alert">
             <i class="bi bi-exclamation-triangle-fill flex-shrink-0 mt-1"></i>
@@ -75,7 +92,11 @@
     }
 
     <div class="card-body p-0 flex-grow-1 d-flex flex-column" style="min-height: 300px;">
-        @if (_activeTab == "session")
+        @if (ActiveTab == "activity" && _activitySnapshot is { } activitySnapshot)
+        {
+            <JobActivityView Snapshot="@activitySnapshot" />
+        }
+        else if (ActiveTab == "session")
         {
             <div class="flex-grow-1 p-3 sm:p-5">
                 @if (VisibleMessageCount > 0)
@@ -410,12 +431,12 @@
                 </div>
 			</div>
 		}
-        else if (_activeTab == "console")
+        else if (ActiveTab == "console")
         {
             <pre class="terminal-output overscroll-contain white-space-pre-wrap flex-grow-1 m-0 p-5 overflow-auto rounded-bottom small text-break"
                  style="max-height: 400px;">@ConsoleOutput</pre>
         }
-        else if (_activeTab == "command")
+        else if (ActiveTab == "command")
         {
             <div class="p-5 flex-grow-1 overflow-auto">
                 @if (_commandSteps.Count > 1)
@@ -676,11 +697,31 @@
     [Parameter]
     public EventCallback OnEditQueuedJob { get; set; }
 
+    /// <summary>
+    /// Offers the simple Activity view (the current step, the last few before it, progress when
+    /// known) while the job runs, and opens on it unless the user last picked the full transcript.
+    /// </summary>
+    [Parameter]
+    public bool ShowActivityView { get; set; }
+
+    /// <summary>A team job's planned steps, which give the Activity view its progress bar.</summary>
+    [Parameter]
+    public IReadOnlyList<JobStep> Steps { get; set; } = [];
+
+    /// <summary>When <see cref="CurrentActivity"/> was reported.</summary>
+    [Parameter]
+    public DateTime? LastActivityAt { get; set; }
+
     private const int ToolActivityGroupThreshold = 3;
+
+    // Remembers on this device whether the user follows running jobs in Activity or Messages.
+    private const string RunningViewStorageKey = "vibeswarm.jobRunningView";
 
     private static readonly TimeSpan PasteInteropTimeout = TimeSpan.FromMilliseconds(250);
 
-    private string _activeTab = "session";
+    // The tab the user picked; Activity stands in for Messages only while the job runs.
+    private string _activeTab = "activity";
+    private JobActivitySnapshot? _activitySnapshot;
     private string _followUpPrompt = string.Empty;
     private ElementReference _followUpTextarea;
     private readonly string _followUpFileInputId = $"follow-up-files-{Guid.NewGuid():N}";
@@ -713,6 +754,50 @@
     private IReadOnlyList<IdeaAttachment> _attachmentList = [];
     private IReadOnlyList<CommandStep> _commandSteps = [];
     private string? _displayStateKey;
+
+    private bool HasActivityTab => ShowActivityView && IsJobActive && !IsQueued;
+
+    private string ActiveTab => _activeTab == "activity" && !HasActivityTab ? "session" : _activeTab;
+
+    private void SelectTab(string tab)
+    {
+        // Picking between the two views of a running job is remembered for the next one.
+        if (HasActivityTab && tab is "activity" or "session" && tab != ActiveTab)
+        {
+            _ = SaveRunningViewAsync(tab);
+        }
+
+        _activeTab = tab;
+    }
+
+    private async Task SaveRunningViewAsync(string tab)
+    {
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("localStorage.setItem", RunningViewStorageKey, tab == "session" ? "messages" : "activity");
+        }
+        catch (Exception)
+        {
+            // Storage blocked or the page going away: the choice holds for this visit only.
+        }
+    }
+
+    private async Task LoadRunningViewAsync()
+    {
+        try
+        {
+            var stored = await JSRuntime.InvokeAsync<string?>("localStorage.getItem", RunningViewStorageKey);
+            if (stored == "messages" && _activeTab == "activity")
+            {
+                _activeTab = "session";
+                StateHasChanged();
+            }
+        }
+        catch (Exception)
+        {
+            // No stored choice to honour: the Activity view stays.
+        }
+    }
 
     private bool CanSendFollowUp => (Status is JobStatus.Completed or JobStatus.Stalled or JobStatus.Failed) && OnSendFollowUp != null;
 
@@ -763,15 +848,18 @@
             .ToList();
 
         var displayStateKey = BuildDisplayStateKey();
-        if (string.Equals(_displayStateKey, displayStateKey, StringComparison.Ordinal))
+        if (!string.Equals(_displayStateKey, displayStateKey, StringComparison.Ordinal))
         {
-            return;
+            _displayStateKey = displayStateKey;
+            _displayedMessages = JobSessionDisplayBuilder.BuildDisplayedMessages(Messages, LiveOutputLines, IsJobActive, LiveMessages, RunStartedAt);
+            _displayedEntries = BuildDisplayEntries(_displayedMessages);
+            ApplyFilters();
         }
 
-        _displayStateKey = displayStateKey;
-        _displayedMessages = JobSessionDisplayBuilder.BuildDisplayedMessages(Messages, LiveOutputLines, IsJobActive, LiveMessages, RunStartedAt);
-        _displayedEntries = BuildDisplayEntries(_displayedMessages);
-        ApplyFilters();
+        // The server's notes and the steps change without the transcript, so this is redone each time.
+        _activitySnapshot = HasActivityTab
+            ? JobActivitySummarizer.Summarize(_displayedMessages, Status, RunStartedAt, CurrentActivity, LastActivityAt, Steps)
+            : null;
     }
 
     private void ToggleRoleFilter(MessageRole role)
@@ -875,6 +963,11 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender && ShowActivityView)
+        {
+            await LoadRunningViewAsync();
+        }
+
         await SyncFollowUpPasteTargetAsync();
 
         if (!ShouldAutoScrollSessionOutput())
@@ -904,7 +997,7 @@
     }
 
     private bool ShouldAutoScrollSessionOutput()
-        => _activeTab == "session"
+        => ActiveTab == "session"
             && IsJobActive
             && (_filteredEntries.Any() || HasGoalPrompt);
 

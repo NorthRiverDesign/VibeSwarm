@@ -886,6 +886,27 @@ details[open] > summary .details-chevron {
 	}
 }
 
+/* Job Activity view: each new step in the trail and each new headline rises into place, and
+   older steps dim a stage at a time as their opacity utility changes. No fill mode, so once
+   the entrance ends the utility's opacity (and its transition) takes over. */
+.job-activity-line {
+	transition: opacity var(--vs-duration-slow) var(--vs-ease-out);
+	animation: job-activity-rise var(--vs-duration-slow) var(--vs-ease-out);
+}
+.job-activity-headline {
+	font-size: var(--vs-text-heading);
+	animation: job-activity-rise var(--vs-duration-slow) var(--vs-ease-out);
+}
+.job-activity-progress {
+	transition: width var(--vs-duration-slow) var(--vs-ease-out);
+}
+@keyframes job-activity-rise {
+	from {
+		opacity: 0;
+		translate: 0 0.5rem;
+	}
+}
+
 /* ============================================
    8. DIALOGS
    Bootstrap's native <dialog> handles the backdrop, focus trap, scroll lock and
