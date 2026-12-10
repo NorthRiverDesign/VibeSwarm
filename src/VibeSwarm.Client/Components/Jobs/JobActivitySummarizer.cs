@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using VibeSwarm.Client.Components.Chat;
 using VibeSwarm.Shared.Data;
+using VibeSwarm.Shared.Models;
 using ToolKind = VibeSwarm.Client.Components.Chat.ToolCallFormatter.ToolKind;
 
 namespace VibeSwarm.Client.Components.Jobs;
@@ -214,6 +215,25 @@ public static class JobActivitySummarizer
 		};
 
 		return new JobActivitySnapshot(headline, icon, status == JobStatus.Paused, progress, recent);
+	}
+
+	/// <summary>
+	/// Summarizes a running job from the server's live copy of its output alone, read the way the
+	/// job page reads it, so lists of jobs say the same as its Activity view without the transcript.
+	/// </summary>
+	public static JobActivitySnapshot SummarizeLiveOutput(
+		IEnumerable<JobOutputLine> lines,
+		JobStatus status,
+		DateTime? runStartedAt = null,
+		string? currentActivity = null,
+		DateTime? lastActivityAt = null,
+		IReadOnlyList<JobStep>? steps = null)
+	{
+		var outputLines = lines.Select(line => JobSessionDisplayBuilder.CreateOutputLine(
+			line.IsError ? $"[ERR] {line.Content}" : line.Content,
+			line.Timestamp));
+		var messages = JobSessionDisplayBuilder.BuildDisplayedMessages(null, outputLines, isJobActive: true, runStartedAt: runStartedAt);
+		return Summarize(messages, status, runStartedAt, currentActivity, lastActivityAt, steps);
 	}
 
 	/// <summary>The headline for one message: what a tool call is for, or "Thinking…" for the agent's own words.</summary>

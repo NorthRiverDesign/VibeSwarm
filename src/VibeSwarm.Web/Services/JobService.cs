@@ -336,11 +336,13 @@ public partial class JobService : IJobService
 
     public async Task<IEnumerable<JobSummary>> GetActiveJobsAsync(CancellationToken cancellationToken = default)
     {
-        return await ProjectToSummary(
+        var jobs = await ProjectToSummary(
                 _dbContext.Jobs
                     .Where(j => j.Status == JobStatus.Started || j.Status == JobStatus.Planning || j.Status == JobStatus.Processing || j.Status == JobStatus.New)
                     .OrderByDescending(j => j.StartedAt ?? j.CreatedAt))
             .ToListAsync(cancellationToken);
+        await JobActivityHeadlines.ApplyAsync(_dbContext, _jobProcessingService, jobs, cancellationToken);
+        return jobs;
     }
 
 	public async Task<Job?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)

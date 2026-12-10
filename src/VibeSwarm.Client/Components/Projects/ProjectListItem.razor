@@ -1,4 +1,5 @@
-@* One project in the projects list: its mark, its name and one line saying what it is doing.
+@* One project in the projects list: its mark, its name and one line saying what it is doing
+   (while a job runs, the Activity view's headline: "Running tests…").
    The row is a link to the project page. With OnSync or OnMerge set, a git or GitHub project also
    gets a ⋯ menu beside the link (never inside it, so opening the menu doesn't navigate). *@
 
@@ -52,7 +53,16 @@ else
 				}
 			</span>
 			<span class="d-flex align-items-center gap-3 small fg-1 min-w-0">
-				@if (ActiveJobs.FirstOrDefault() is { } activeJob)
+				@if (RunningJob is { ActivityHeadline: { Length: > 0 } headline } runningJob)
+				{
+					<span class="spinner-border spinner-sm fg-primary flex-shrink-0" role="status" aria-hidden="true"></span>
+					<span class="text-truncate" title="@runningJob.DisplayTitle">@headline</span>
+					@if (!string.IsNullOrEmpty(runningJob.ActivityProgress))
+					{
+						<span class="flex-shrink-0 fg-2 tabular-nums">@runningJob.ActivityProgress</span>
+					}
+				}
+				else if ((RunningJob ?? ActiveJobs.FirstOrDefault()) is { } activeJob)
 				{
 					<span class="spinner-border spinner-sm fg-primary flex-shrink-0" role="status" aria-hidden="true"></span>
 					<span class="text-truncate" title="@activeJob.DisplayTitle">@activeJob.DisplayTitle</span>
@@ -108,6 +118,9 @@ else
 
 	/// <summary>A queued, running or paused job is using the checkout, so syncing would reset it under the job.</summary>
 	[Parameter] public bool SyncBlocked { get; set; }
+
+	// The job actually running, not a newer one queued behind it, says what the project is doing.
+	private JobSummary? RunningJob => ActiveJobs.FirstOrDefault(job => job.Status is JobStatus.Started or JobStatus.Planning or JobStatus.Processing);
 
 	private bool HasMenu => (OnSync.HasDelegate || OnMerge.HasDelegate)
 		&& (!string.IsNullOrEmpty(CurrentBranch) || !string.IsNullOrEmpty(Project.GitHubRepository));

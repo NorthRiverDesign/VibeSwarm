@@ -24,6 +24,10 @@ public sealed class GlobalQueueJobSummary
 	public JobStatus Status { get; set; }
 	public string? ProviderName { get; set; }
 	public string? CurrentActivity { get; set; }
+	/// <inheritdoc cref="JobSummary.ActivityHeadline"/>
+	public string? ActivityHeadline { get; set; }
+	/// <inheritdoc cref="JobSummary.ActivityProgress"/>
+	public string? ActivityProgress { get; set; }
 	public DateTime CreatedAt { get; set; }
 	public DateTime? StartedAt { get; set; }
 }

@@ -307,12 +307,15 @@
 	private static string GetProjectLabel(string? projectName) =>
 		string.IsNullOrWhiteSpace(projectName) ? "Unknown project" : projectName;
 
+	// What the agent is doing reads as the job page's Activity view puts it, with how far
+	// through its plan it is; the server's raw note stands in when there's no headline.
 	private static string GetRunningSubtitle(GlobalQueueJobSummary job)
 	{
-		var activity = !string.IsNullOrWhiteSpace(job.CurrentActivity)
-			? job.CurrentActivity
+		var activity = !string.IsNullOrWhiteSpace(job.ActivityHeadline) ? job.ActivityHeadline
+			: !string.IsNullOrWhiteSpace(job.CurrentActivity) ? job.CurrentActivity
 			: job.Status == JobStatus.Planning ? "Planning…" : "Working…";
-		return $"{GetProjectLabel(job.ProjectName)} · {activity}";
+		var progress = string.IsNullOrEmpty(job.ActivityProgress) ? string.Empty : $" · {job.ActivityProgress}";
+		return $"{GetProjectLabel(job.ProjectName)} · {activity}{progress}";
 	}
 
 	// The reason leads, so a narrow row cuts the project name rather than what the job needs.

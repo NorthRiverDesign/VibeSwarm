@@ -325,6 +325,8 @@
     private AppResumeService? _appResumeService;
     private HubConnection? HubConnection { get; set; }
     private CancellationTokenSource? SignalRCts { get; set; }
+    private static readonly TimeSpan ActivityHeadlineRefreshDelay = TimeSpan.FromSeconds(5);
+    private bool _activityHeadlineRefreshScheduled;
     private bool HasConfiguredProviders => AllProviders.Any();
     private IReadOnlyList<Provider> VisibleProviders => AllProviders
         .Where(provider => provider.IsEnabled)
@@ -770,6 +772,7 @@
             }
 
             runningJob.Job.CurrentActivity = activity;
+            ScheduleActivityHeadlineRefresh();
             await InvokeAsync(StateHasChanged);
         });
 
@@ -786,6 +789,57 @@
 
         await HubConnection.StartAsync(cancellationToken);
         await HubConnection.InvokeAsync("SubscribeToJobList");
+    }
+
+    /// <summary>
+    /// Re-reads the running jobs' Activity headlines, which the server works out from their
+    /// output, a short while after the agents report activity: often enough to follow along,
+    /// rarely enough that activity arriving many times a second costs one light request.
+    /// </summary>
+    private void ScheduleActivityHeadlineRefresh()
+    {
+        if (_activityHeadlineRefreshScheduled || SignalRCts is not { IsCancellationRequested: false } signalRCts)
+        {
+            return;
+        }
+
+        _activityHeadlineRefreshScheduled = true;
+        _ = RefreshActivityHeadlinesAsync(signalRCts.Token);
+    }
+
+    private async Task RefreshActivityHeadlinesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(ActivityHeadlineRefreshDelay, cancellationToken);
+            if (ServiceProvider.GetService<IJobService>() is not { } jobService)
+            {
+                return;
+            }
+
+            var latest = (await jobService.GetActiveJobsAsync(cancellationToken)).ToDictionary(job => job.Id);
+            await InvokeAsync(() =>
+            {
+                foreach (var item in RunningDashboardJobs)
+                {
+                    if (latest.TryGetValue(item.Job.Id, out var job))
+                    {
+                        item.Job.ActivityHeadline = job.ActivityHeadline;
+                        item.Job.ActivityProgress = job.ActivityProgress;
+                    }
+                }
+
+                StateHasChanged();
+            });
+        }
+        catch (Exception)
+        {
+            // Leaving the page or a dropped request: the next activity asks again.
+        }
+        finally
+        {
+            _activityHeadlineRefreshScheduled = false;
+        }
     }
 
     private async Task QueueDashboardRefreshAsync()

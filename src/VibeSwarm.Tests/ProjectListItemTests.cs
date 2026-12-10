@@ -54,6 +54,67 @@ public sealed class ProjectListItemTests
 		Assert.DoesNotContain("Review it and merge when the changes are approved.", html);
 	}
 
+	[Fact]
+	public async Task RenderedProjectListItem_RunningJob_ShowsItsActivityHeadlineAndProgress()
+	{
+		var html = await RenderAsync(
+		[
+			new JobSummary { Id = Guid.NewGuid(), Title = "Queued behind it", Status = JobStatus.New, CreatedAt = DateTime.UtcNow },
+			new JobSummary
+			{
+				Id = Guid.NewGuid(),
+				Title = "Add the activity line",
+				Status = JobStatus.Processing,
+				ActivityHeadline = "Running tests…",
+				ActivityProgress = "Step 2 of 5",
+				CreatedAt = DateTime.UtcNow.AddMinutes(-10),
+				StartedAt = DateTime.UtcNow.AddMinutes(-5)
+			}
+		]);
+
+		Assert.Contains(">Running tests…<", html);
+		Assert.Contains(">Step 2 of 5<", html);
+		Assert.Contains("title=\"Add the activity line\"", html);
+		Assert.DoesNotContain("Queued behind it", html);
+	}
+
+	[Fact]
+	public async Task RenderedProjectListItem_RunningJobWithoutHeadline_ShowsItsTitle()
+	{
+		var html = await RenderAsync(
+		[
+			new JobSummary { Id = Guid.NewGuid(), Title = "Queued behind it", Status = JobStatus.New, CreatedAt = DateTime.UtcNow },
+			new JobSummary { Id = Guid.NewGuid(), Title = "Running elsewhere", Status = JobStatus.Processing, CreatedAt = DateTime.UtcNow.AddMinutes(-10) }
+		]);
+
+		Assert.Contains(">Running elsewhere<", html);
+		Assert.DoesNotContain("Queued behind it", html);
+	}
+
+	private static async Task<string> RenderAsync(List<JobSummary> activeJobs)
+	{
+		var services = new ServiceCollection();
+		services.AddLogging();
+		services.AddSingleton<IErrorBoundaryLogger, NoOpErrorBoundaryLogger>();
+
+		await using var renderer = new HtmlRenderer(services.BuildServiceProvider(), NullLoggerFactory.Instance);
+
+		var html = await renderer.Dispatcher.InvokeAsync(async () =>
+		{
+			var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
+			{
+				[nameof(ProjectListItem.Project)] = new Project { Id = Guid.NewGuid(), Name = "Busy project", IsActive = true },
+				[nameof(ProjectListItem.Stats)] = new ProjectJobStats(),
+				[nameof(ProjectListItem.ActiveJobs)] = activeJobs
+			});
+
+			var output = await renderer.RenderComponentAsync<ProjectListItem>(parameters);
+			return output.ToHtmlString();
+		});
+
+		return System.Net.WebUtility.HtmlDecode(html);
+	}
+
 	private sealed class NoOpErrorBoundaryLogger : IErrorBoundaryLogger
 	{
 		public ValueTask LogErrorAsync(Exception exception)

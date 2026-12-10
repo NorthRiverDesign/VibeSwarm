@@ -2,6 +2,7 @@ using Bunit;
 using VibeSwarm.Client.Components.Jobs;
 using VibeSwarm.Client.Models;
 using VibeSwarm.Shared.Data;
+using VibeSwarm.Shared.Models;
 
 namespace VibeSwarm.Tests;
 
@@ -192,6 +193,35 @@ public sealed class JobActivitySummarizerTests
 
 		Assert.Equal("Running tests…", snapshot.Headline);
 		Assert.Single(snapshot.RecentLines);
+	}
+
+	[Fact]
+	public void SummarizeLiveOutput_ReadsTheServersLinesAsTheJobPageDoes()
+	{
+		var lines = new List<JobOutputLine>
+		{
+			new() { Sequence = 1, Content = "[Assistant] The validator is in place; checking the tests next.", Timestamp = RunStart.AddSeconds(5) },
+			new() { Sequence = 2, Content = "[Tool] bash: npm test", Timestamp = RunStart.AddSeconds(10) }
+		};
+		var steps = new List<JobStep>
+		{
+			new() { Title = "API", Status = JobStepStatus.Done },
+			new() { Title = "UI", Status = JobStepStatus.Running }
+		};
+
+		var snapshot = JobActivitySummarizer.SummarizeLiveOutput(lines, JobStatus.Processing, RunStart, steps: steps);
+
+		Assert.Equal("Running tests…", snapshot.Headline);
+		Assert.Equal("Step 2 of 2", snapshot.Progress?.CountLabel);
+	}
+
+	[Fact]
+	public void SummarizeLiveOutput_BeforeTheAgentSaysAnything_UsesTheServersNote()
+	{
+		var snapshot = JobActivitySummarizer.SummarizeLiveOutput([], JobStatus.Started, RunStart, "Preparing the branch...", RunStart.AddSeconds(1));
+
+		Assert.Equal("Preparing the branch…", snapshot.Headline);
+		Assert.Null(snapshot.Progress);
 	}
 
 	[Fact]

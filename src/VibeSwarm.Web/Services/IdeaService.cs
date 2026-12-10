@@ -24,6 +24,7 @@ public partial class IdeaService : IIdeaService
 	private readonly IInferenceService? _inferenceService;
 	private readonly IJobUpdateService? _jobUpdateService;
 	private readonly ICriticalErrorLogService? _criticalErrorLogService;
+	private readonly JobProcessingService? _jobProcessingService;
 	private readonly ILogger<IdeaService> _logger;
 
 	/// <summary>
@@ -110,7 +111,8 @@ public partial class IdeaService : IIdeaService
 		ILogger<IdeaService> logger,
 		IInferenceService? inferenceService = null,
 		IJobUpdateService? jobUpdateService = null,
-		ICriticalErrorLogService? criticalErrorLogService = null)
+		ICriticalErrorLogService? criticalErrorLogService = null,
+		JobProcessingService? jobProcessingService = null)
 	{
 		_dbContext = dbContext;
 		_jobService = jobService;
@@ -121,6 +123,7 @@ public partial class IdeaService : IIdeaService
 		_inferenceService = inferenceService;
 		_jobUpdateService = jobUpdateService;
 		_criticalErrorLogService = criticalErrorLogService;
+		_jobProcessingService = jobProcessingService;
 	}
 
 	public async Task<IEnumerable<Idea>> GetByProjectIdAsync(Guid projectId, CancellationToken cancellationToken = default)

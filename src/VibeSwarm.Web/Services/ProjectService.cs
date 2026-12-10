@@ -16,15 +16,18 @@ public class ProjectService : IProjectService
 	private readonly VibeSwarmDbContext _dbContext;
 	private readonly IProjectEnvironmentCredentialService _credentialService;
 	private readonly IVersionControlService _versionControlService;
+	private readonly JobProcessingService? _jobProcessingService;
 
 	public ProjectService(
  		VibeSwarmDbContext dbContext,
 		IProjectEnvironmentCredentialService credentialService,
-		IVersionControlService versionControlService)
+		IVersionControlService versionControlService,
+		JobProcessingService? jobProcessingService = null)
 	{
 		_dbContext = dbContext;
 		_credentialService = credentialService;
 		_versionControlService = versionControlService;
+		_jobProcessingService = jobProcessingService;
 	}
 
 	public async Task<IEnumerable<Project>> GetAllAsync(CancellationToken cancellationToken = default)
@@ -640,6 +643,7 @@ public class ProjectService : IProjectService
 		var runningJobsByProject = runningJobs
 			.GroupBy(job => job.ProjectId)
 			.ToDictionary(group => group.Key, group => group.First());
+		await JobActivityHeadlines.ApplyAsync(_dbContext, _jobProcessingService, runningJobsByProject.Values.ToList(), cancellationToken);
 
 		return activeProjects
 			.Where(project => runningJobsByProject.ContainsKey(project.Id))
