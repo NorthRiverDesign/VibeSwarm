@@ -22,6 +22,54 @@ public static class JobScheduleCalculator
 		};
 	}
 
+	/// <summary>
+	/// The times an enabled schedule will run in [<paramref name="fromUtc"/>, <paramref name="toUtc"/>),
+	/// starting at its next run and stepping the way the scheduler does. At most
+	/// <paramref name="maxRuns"/>, since a schedule every five minutes runs 288 times a day.
+	/// </summary>
+	public static IEnumerable<DateTime> GetRunsUtc(JobSchedule schedule, DateTime fromUtc, DateTime toUtc, TimeZoneInfo timeZone, int maxRuns = 10_000)
+	{
+		if (!schedule.IsEnabled)
+		{
+			yield break;
+		}
+
+		fromUtc = NormalizeUtc(fromUtc);
+		toUtc = NormalizeUtc(toUtc);
+		var run = NormalizeUtc(schedule.NextRunAtUtc);
+		if (run < fromUtc)
+		{
+			run = SkipTo(schedule, run, fromUtc, timeZone);
+		}
+
+		for (var count = 0; run < toUtc && count < maxRuns; count++)
+		{
+			yield return run;
+			var next = CalculateNextRunUtc(schedule, run, timeZone);
+			if (next <= run)
+			{
+				yield break;
+			}
+
+			run = next;
+		}
+	}
+
+	/// <summary>The schedule's first run at or after <paramref name="fromUtc"/>, given one before it.</summary>
+	private static DateTime SkipTo(JobSchedule schedule, DateTime runUtc, DateTime fromUtc, TimeZoneInfo timeZone)
+	{
+		if (schedule.Frequency == JobScheduleFrequency.Minutes)
+		{
+			// An interval keeps its phase from the last run, so step whole intervals.
+			var interval = TimeSpan.FromMinutes(Math.Clamp(schedule.IntervalMinutes, 5, 60));
+			var steps = (long)Math.Ceiling((fromUtc - runUtc) / interval);
+			return runUtc + interval * steps;
+		}
+
+		// The other cadences fall on the clock, wherever the last run was.
+		return CalculateNextRunUtc(schedule, fromUtc.AddTicks(-1), timeZone);
+	}
+
 	private static DateTime CalculateNextMinutesRun(JobSchedule schedule, DateTime afterUtc)
 	{
 		var interval = Math.Clamp(schedule.IntervalMinutes, 5, 60);

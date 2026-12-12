@@ -110,6 +110,98 @@ public sealed class JobScheduleServiceTests : IDisposable
 	}
 
 	[Fact]
+	public async Task GetAllAsync_LinksEachScheduleToTheNewestJobItQueued()
+	{
+		await using var dbContext = CreateDbContext();
+		var project = CreateProject();
+		var provider = CreateProvider();
+		dbContext.Projects.Add(project);
+		dbContext.Providers.Add(provider);
+		JobSchedule Hourly(string prompt) => new()
+		{
+			Id = Guid.NewGuid(),
+			ProjectId = project.Id,
+			ProviderId = provider.Id,
+			Prompt = prompt,
+			Frequency = JobScheduleFrequency.Hourly,
+			NextRunAtUtc = DateTime.UtcNow.AddHours(1)
+		};
+		var withRuns = Hourly("check dependencies");
+		var neverRan = Hourly("tidy the docs");
+		dbContext.JobSchedules.AddRange(withRuns, neverRan);
+
+		var firstRun = DateTime.UtcNow.AddHours(-3);
+		Job Run(DateTime scheduledForUtc, JobStatus status) => new()
+		{
+			Id = Guid.NewGuid(),
+			ProjectId = project.Id,
+			ProviderId = provider.Id,
+			GoalPrompt = withRuns.Prompt,
+			Status = status,
+			IsScheduled = true,
+			JobScheduleId = withRuns.Id,
+			ScheduledForUtc = scheduledForUtc,
+			// Created out of order, so the newest run is the one it was scheduled for, not the last row.
+			CreatedAt = firstRun.AddHours(5) - (scheduledForUtc - firstRun)
+		};
+		var newest = Run(firstRun.AddHours(2), JobStatus.Failed);
+		dbContext.Jobs.AddRange(Run(firstRun, JobStatus.Completed), newest, Run(firstRun.AddHours(1), JobStatus.Completed));
+		// A job nobody scheduled never counts.
+		dbContext.Jobs.Add(new Job { Id = Guid.NewGuid(), ProjectId = project.Id, ProviderId = provider.Id, GoalPrompt = "by hand" });
+		await dbContext.SaveChangesAsync();
+		var service = new JobScheduleService(dbContext);
+
+		var schedules = (await service.GetAllAsync()).ToDictionary(schedule => schedule.Id);
+
+		Assert.Equal((newest.Id, JobStatus.Failed), (schedules[withRuns.Id].LastJobId, schedules[withRuns.Id].LastJobStatus));
+		Assert.Equal((null, null), (schedules[neverRan.Id].LastJobId, schedules[neverRan.Id].LastJobStatus));
+
+		// A single schedule, as saving or pausing one returns it, carries the link too.
+		var single = await service.GetByIdAsync(withRuns.Id);
+		Assert.Equal(newest.Id, single?.LastJobId);
+	}
+
+	[Fact]
+	public void GetRunsUtc_ListsEachRunInTheRangeTheWayTheSchedulerStepsThem()
+	{
+		var newYork = DateTimeHelper.ResolveTimeZone("America/New_York");
+		var from = new DateTime(2026, 3, 1, 5, 0, 0, DateTimeKind.Utc);
+		var to = new DateTime(2026, 4, 1, 4, 0, 0, DateTimeKind.Utc);
+
+		// Daily at 9:00 New York time keeps the wall clock across the March 8 change to daylight time.
+		var daily = new JobSchedule { Frequency = JobScheduleFrequency.Daily, HourUtc = 9, NextRunAtUtc = new DateTime(2026, 1, 5, 14, 0, 0, DateTimeKind.Utc) };
+		var dailyRuns = JobScheduleCalculator.GetRunsUtc(daily, from, to, newYork).ToList();
+		Assert.Equal(31, dailyRuns.Count);
+		Assert.Equal(new DateTime(2026, 3, 1, 14, 0, 0, DateTimeKind.Utc), dailyRuns[0]);
+		Assert.Equal(new DateTime(2026, 3, 31, 13, 0, 0, DateTimeKind.Utc), dailyRuns[^1]);
+		Assert.All(dailyRuns, run => Assert.Equal(9, TimeZoneInfo.ConvertTimeFromUtc(run, newYork).Hour));
+
+		// A next run inside the range starts it there.
+		daily.NextRunAtUtc = new DateTime(2026, 3, 20, 13, 0, 0, DateTimeKind.Utc);
+		Assert.Equal(12, JobScheduleCalculator.GetRunsUtc(daily, from, to, newYork).Count());
+
+		var weekly = new JobSchedule { Frequency = JobScheduleFrequency.Weekly, WeeklyDay = DayOfWeek.Monday, HourUtc = 6, NextRunAtUtc = new DateTime(2026, 1, 5, 11, 0, 0, DateTimeKind.Utc) };
+		Assert.Equal([2, 9, 16, 23, 30], JobScheduleCalculator.GetRunsUtc(weekly, from, to, newYork).Select(run => TimeZoneInfo.ConvertTimeFromUtc(run, newYork).Day));
+
+		// Day 31 falls on the last day of a shorter month.
+		var monthly = new JobSchedule { Frequency = JobScheduleFrequency.Monthly, DayOfMonth = 31, HourUtc = 12, NextRunAtUtc = new DateTime(2026, 1, 31, 12, 0, 0, DateTimeKind.Utc) };
+		Assert.Equal(
+			[new DateTime(2026, 1, 31, 12, 0, 0, DateTimeKind.Utc), new DateTime(2026, 2, 28, 12, 0, 0, DateTimeKind.Utc), new DateTime(2026, 3, 31, 12, 0, 0, DateTimeKind.Utc)],
+			JobScheduleCalculator.GetRunsUtc(monthly, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc), TimeZoneInfo.Utc));
+
+		// An interval keeps the phase of its last run, skipped forward to the range.
+		var everyFifteen = new JobSchedule { Frequency = JobScheduleFrequency.Minutes, IntervalMinutes = 15, NextRunAtUtc = new DateTime(2026, 2, 27, 23, 7, 0, DateTimeKind.Utc) };
+		var minuteRuns = JobScheduleCalculator.GetRunsUtc(everyFifteen, from, to, newYork).ToList();
+		Assert.Equal(new DateTime(2026, 3, 1, 5, 7, 0, DateTimeKind.Utc), minuteRuns[0]);
+		Assert.Equal(TimeSpan.FromMinutes(15), minuteRuns[1] - minuteRuns[0]);
+		Assert.Equal(100, JobScheduleCalculator.GetRunsUtc(everyFifteen, from, to, newYork, maxRuns: 100).Count());
+
+		// A paused schedule doesn't run.
+		daily.IsEnabled = false;
+		Assert.Empty(JobScheduleCalculator.GetRunsUtc(daily, from, to, newYork));
+	}
+
+	[Fact]
 	public async Task SetEnabledAsync_RecomputesFutureRunWhenResumingPausedSchedule()
 	{
 		await using var dbContext = CreateDbContext();

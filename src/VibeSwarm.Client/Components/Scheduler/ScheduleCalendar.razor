@@ -1,0 +1,213 @@
+@* A month of upcoming scheduled runs. Each day carries a dot per schedule that runs on it (jobs in
+   the accent, idea generation in violet), and the tapped day lists those schedules below the grid.
+   Runs come from the scheduler's own calculator in the app's time zone; paused schedules don't run,
+   so they don't appear. *@
+@using System.Globalization
+
+<div class="d-flex flex-column gap-5">
+	<section class="d-flex flex-column gap-3" aria-label="Calendar">
+		<SectionHeader Title="@_month.ToString("MMMM yyyy", Culture)">
+			<Actions>
+				@if (_month != CurrentMonth)
+				{
+					<button type="button" class="btn-sm btn-link text-decoration-none px-0" @onclick="ShowToday">Today</button>
+				}
+				<button type="button" class="btn-sm btn-link text-decoration-none" title="Previous month" aria-label="Previous month"
+						disabled="@(_month <= CurrentMonth)" @onclick="() => MoveMonth(-1)">
+					<i class="bi bi-chevron-left"></i>
+				</button>
+				<button type="button" class="btn-sm btn-link text-decoration-none" title="Next month" aria-label="Next month"
+						disabled="@(_month >= CurrentMonth.AddMonths(MonthsAhead))" @onclick="() => MoveMonth(1)">
+					<i class="bi bi-chevron-right"></i>
+				</button>
+			</Actions>
+		</SectionHeader>
+		<div class="list-group rounded-9">
+			<div class="list-group-item py-5">
+				<div class="d-grid grid-cols-7 gap-1 text-center">
+					@foreach (var weekday in WeekdayLetters)
+					{
+						<div class="text-xs fg-2 pb-1" aria-hidden="true">@weekday</div>
+					}
+					@for (var blank = 0; blank < (int)_month.DayOfWeek; blank++)
+					{
+						<div aria-hidden="true"></div>
+					}
+					@for (var date = _month; date < _month.AddMonths(1); date = date.AddDays(1))
+					{
+						var day = date;
+						var runs = _runsByDay.GetValueOrDefault(day) ?? [];
+						<button type="button" @key="day"
+								class="schedule-calendar-day d-flex flex-column align-items-center gap-1 py-3 px-0 border-0 rounded-5 min-w-0 cursor-pointer touch-manipulation @(day < Today ? "fg-2" : null)"
+								aria-pressed="@(day == _selectedDay ? "true" : "false")" aria-label="@DescribeDay(day, runs)"
+								@onclick="() => SelectDay(day)">
+							<span class="tabular-nums @(day == Today ? "fg-primary fw-semibold" : null)">@day.Day</span>
+							<span class="schedule-calendar-dots d-flex justify-content-center gap-1">
+								@foreach (var run in runs.Take(MaxDots))
+								{
+									<span class="schedule-calendar-dot @(IsIdeas(run.Schedule) ? "bg-data-violet" : "bg-data-primary")"></span>
+								}
+							</span>
+						</button>
+					}
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<section class="d-flex flex-column gap-3" aria-label="@_selectedDay.ToString("dddd, MMMM d", Culture)" aria-live="polite">
+		<SectionHeader Title="@DescribeSelectedDay()" />
+		@if (SelectedRuns.Count == 0)
+		{
+			<p class="small fg-1 mb-0 px-1">Nothing scheduled.</p>
+		}
+		else
+		{
+			<div class="list-group rounded-9">
+				@foreach (var run in SelectedRuns)
+				{
+					<ListRow @key="run.Schedule.Id" Icon="@(IsIdeas(run.Schedule) ? "stars" : "calendar-event")"
+							 Title="@ScheduleRow.GetTitle(run.Schedule)" Subtitle="@DescribeRuns(run)" />
+				}
+			</div>
+		}
+	</section>
+</div>
+
+@code {
+	/// <summary>How far ahead the calendar pages, in months.</summary>
+	public const int MonthsAhead = 12;
+
+	private const int MaxDots = 3;
+	private static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("en-US");
+	private static readonly string[] WeekdayLetters = ["S", "M", "T", "W", "T", "F", "S"];
+
+	[Parameter, EditorRequired]
+	public IReadOnlyList<JobSchedule> Schedules { get; set; } = [];
+
+	/// <summary>The zone days and times are read in; the app's zone when not set.</summary>
+	[Parameter]
+	public TimeZoneInfo? TimeZone { get; set; }
+
+	/// <summary>The current time; now when not set.</summary>
+	[Parameter]
+	public DateTime? NowUtc { get; set; }
+
+	private DateOnly _month;
+	private DateOnly _selectedDay;
+	private bool _hasDates;
+	private IReadOnlyList<JobSchedule>? _loadedSchedules;
+	private TimeZoneInfo? _loadedZone;
+	private Dictionary<DateOnly, List<DayRuns>> _runsByDay = [];
+
+	private TimeZoneInfo Zone => TimeZone ?? DateTimeHelper.CurrentTimeZone;
+	private DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(NowUtc ?? DateTime.UtcNow, DateTimeKind.Utc), Zone));
+	private DateOnly CurrentMonth => new(Today.Year, Today.Month, 1);
+	private List<DayRuns> SelectedRuns => _runsByDay.GetValueOrDefault(_selectedDay) ?? [];
+
+	/// <summary>One schedule's runs on one day: how many, and the first and last time.</summary>
+	private sealed record DayRuns(JobSchedule Schedule, int Count, DateTime FirstLocal, DateTime LastLocal);
+
+	protected override void OnParametersSet()
+	{
+		if (!_hasDates)
+		{
+			_month = CurrentMonth;
+			_selectedDay = Today;
+			_hasDates = true;
+		}
+
+		// The page re-renders every minute; the runs only change when the schedules are reloaded.
+		if (!ReferenceEquals(Schedules, _loadedSchedules) || !Zone.Equals(_loadedZone))
+		{
+			LoadMonth();
+		}
+	}
+
+	private void LoadMonth()
+	{
+		var zone = Zone;
+		var monthEnd = _month.AddMonths(1);
+		// A day either side covers every offset, so no run near midnight is missed; runs outside
+		// the month are dropped when they're sorted into days.
+		var fromUtc = DateTime.SpecifyKind(_month.AddDays(-1).ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
+		var toUtc = DateTime.SpecifyKind(monthEnd.AddDays(1).ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
+		var runsByDay = new Dictionary<DateOnly, List<DayRuns>>();
+
+		foreach (var schedule in Schedules.Where(schedule => schedule.IsEnabled))
+		{
+			var days = JobScheduleCalculator.GetRunsUtc(schedule, fromUtc, toUtc, zone)
+				.Select(runUtc => TimeZoneInfo.ConvertTimeFromUtc(runUtc, zone))
+				.GroupBy(runLocal => DateOnly.FromDateTime(runLocal))
+				.Where(group => group.Key >= _month && group.Key < monthEnd);
+			foreach (var day in days)
+			{
+				if (!runsByDay.TryGetValue(day.Key, out var runs))
+				{
+					runs = [];
+					runsByDay[day.Key] = runs;
+				}
+
+				runs.Add(new DayRuns(schedule, day.Count(), day.Min(), day.Max()));
+			}
+		}
+
+		foreach (var runs in runsByDay.Values)
+		{
+			runs.Sort((left, right) => left.FirstLocal.CompareTo(right.FirstLocal));
+		}
+
+		_runsByDay = runsByDay;
+		_loadedSchedules = Schedules;
+		_loadedZone = zone;
+	}
+
+	private void MoveMonth(int months)
+	{
+		var month = _month.AddMonths(months);
+		if (month < CurrentMonth || month > CurrentMonth.AddMonths(MonthsAhead))
+		{
+			return;
+		}
+
+		_month = month;
+		_selectedDay = month == CurrentMonth ? Today : month;
+		LoadMonth();
+	}
+
+	private void ShowToday()
+	{
+		_month = CurrentMonth;
+		_selectedDay = Today;
+		LoadMonth();
+	}
+
+	private void SelectDay(DateOnly day) => _selectedDay = day;
+
+	private static bool IsIdeas(JobSchedule schedule) => schedule.ScheduleType == JobScheduleType.GenerateIdeas;
+
+	private string DescribeSelectedDay()
+		=> _selectedDay == Today ? $"Today, {_selectedDay.ToString("MMMM d", Culture)}" : _selectedDay.ToString("dddd, MMMM d", Culture);
+
+	private static string DescribeDay(DateOnly day, List<DayRuns> runs)
+	{
+		var date = day.ToString("dddd, MMMM d", Culture);
+		var count = runs.Sum(run => run.Count);
+		return count switch
+		{
+			0 => date,
+			1 => $"{date}, 1 scheduled run",
+			_ => $"{date}, {count} scheduled runs"
+		};
+	}
+
+	/// <summary>The project, then the time, or how many runs and the span they cover.</summary>
+	private static string DescribeRuns(DayRuns run)
+	{
+		var project = run.Schedule.Project?.Name ?? "Unknown project";
+		var first = run.FirstLocal.ToString("h:mm tt", Culture);
+		return run.Count == 1
+			? $"{project} · {first}"
+			: $"{project} · {run.Count} runs, {first} – {run.LastLocal.ToString("h:mm tt", Culture)}";
+	}
+}

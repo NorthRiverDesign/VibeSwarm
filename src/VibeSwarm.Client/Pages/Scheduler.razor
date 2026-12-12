@@ -27,6 +27,10 @@ else if (!_schedules.Any())
 else
 {
 	<div class="d-flex flex-column gap-7">
+		@if (_schedules.Any(schedule => schedule.IsEnabled))
+		{
+			<ScheduleCalendar Schedules="_schedules" />
+		}
 		@foreach (var (heading, schedules) in GetGroups())
 		{
 			<section class="d-flex flex-column gap-3" aria-label="@heading">

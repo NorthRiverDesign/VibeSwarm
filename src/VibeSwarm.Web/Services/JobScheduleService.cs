@@ -22,6 +22,7 @@ public class JobScheduleService : IJobScheduleService
 			.ThenBy(schedule => schedule.CreatedAt)
 			.ToListAsync(cancellationToken);
 		await NameProfilesAsync(schedules, cancellationToken);
+		await FindLastJobsAsync(schedules, cancellationToken);
 		return schedules;
 	}
 
@@ -32,6 +33,7 @@ public class JobScheduleService : IJobScheduleService
 		if (schedule != null)
 		{
 			await NameProfilesAsync([schedule], cancellationToken);
+			await FindLastJobsAsync([schedule], cancellationToken);
 		}
 
 		return schedule;
@@ -53,6 +55,52 @@ public class JobScheduleService : IJobScheduleService
 		foreach (var schedule in schedules)
 		{
 			schedule.ProfileName = schedule.ProfileId is Guid id ? names.GetValueOrDefault(id) : null;
+		}
+	}
+
+	/// <summary>
+	/// Fills each schedule's newest job, which the list links to as its last run. Only the job's
+	/// id and status are read: a schedule every few minutes keeps thousands of jobs.
+	/// </summary>
+	private async Task FindLastJobsAsync(IReadOnlyCollection<JobSchedule> schedules, CancellationToken cancellationToken)
+	{
+		var scheduleIds = schedules
+			.Where(schedule => schedule.ScheduleType == JobScheduleType.RunJob)
+			.Select(schedule => schedule.Id)
+			.ToList();
+		if (scheduleIds.Count == 0)
+		{
+			return;
+		}
+
+		var lastJobIds = await _dbContext.JobSchedules
+			.AsNoTracking()
+			.Where(schedule => scheduleIds.Contains(schedule.Id))
+			.Select(schedule => new
+			{
+				schedule.Id,
+				LastJobId = _dbContext.Jobs
+					.Where(job => job.JobScheduleId == schedule.Id)
+					.OrderByDescending(job => job.ScheduledForUtc)
+					.ThenByDescending(job => job.CreatedAt)
+					.Select(job => (Guid?)job.Id)
+					.FirstOrDefault()
+			})
+			.ToDictionaryAsync(row => row.Id, row => row.LastJobId, cancellationToken);
+
+		var jobIds = lastJobIds.Values.OfType<Guid>().ToList();
+		var statuses = jobIds.Count == 0
+			? []
+			: await _dbContext.Jobs
+				.AsNoTracking()
+				.Where(job => jobIds.Contains(job.Id))
+				.Select(job => new { job.Id, job.Status })
+				.ToDictionaryAsync(job => job.Id, job => job.Status, cancellationToken);
+
+		foreach (var schedule in schedules)
+		{
+			schedule.LastJobId = lastJobIds.GetValueOrDefault(schedule.Id);
+			schedule.LastJobStatus = schedule.LastJobId is Guid jobId && statuses.TryGetValue(jobId, out var status) ? status : null;
 		}
 	}
 

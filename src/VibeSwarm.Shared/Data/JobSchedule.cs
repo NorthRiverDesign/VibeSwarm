@@ -79,6 +79,14 @@ public class JobSchedule : IValidatableObject
 	[StringLength(ValidationLimits.JobScheduleLastErrorMaxLength)]
 	public string? LastError { get; set; }
 
+	/// <summary>The newest job this schedule queued, for linking to its last run. Filled in when a schedule is read; not stored.</summary>
+	[System.ComponentModel.DataAnnotations.Schema.NotMapped]
+	public Guid? LastJobId { get; set; }
+
+	/// <summary>The status of <see cref="LastJobId"/>. Filled in when a schedule is read; not stored.</summary>
+	[System.ComponentModel.DataAnnotations.Schema.NotMapped]
+	public JobStatus? LastJobStatus { get; set; }
+
 	public ICollection<Job> Jobs { get; set; } = new List<Job>();
 
 	public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)

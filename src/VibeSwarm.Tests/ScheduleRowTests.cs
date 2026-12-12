@@ -37,6 +37,31 @@ public sealed class ScheduleRowTests
 	}
 
 	[Fact]
+	public void LastRun_LinksToTheJobItQueued()
+	{
+		using var context = new BunitContext();
+		var lastRunAtUtc = DateTime.UtcNow.AddHours(-3);
+		var schedule = CreateJobSchedule();
+		schedule.LastRunAtUtc = lastRunAtUtc;
+		schedule.LastJobId = Guid.NewGuid();
+		schedule.LastJobStatus = JobStatus.Failed;
+
+		var cut = context.Render<ScheduleRow>(parameters => parameters.Add(component => component.Schedule, schedule));
+		cut.Find("button[aria-expanded]").Click();
+
+		var link = cut.Find($"a[href='/jobs/view/{schedule.LastJobId}']");
+		Assert.Equal($"{lastRunAtUtc.FormatRelativeToNow()} · Failed", link.TextContent.Trim());
+
+		// Without a job to open (idea runs queue none) the last run is plain text.
+		schedule.LastJobId = null;
+		schedule.LastJobStatus = null;
+		cut.Render(parameters => parameters.Add(component => component.Schedule, schedule));
+
+		Assert.Empty(cut.FindAll("a[href^='/jobs/view/']"));
+		Assert.Contains(lastRunAtUtc.FormatRelativeToNow(), cut.Markup);
+	}
+
+	[Fact]
 	public void IdeaSchedule_NamesTheInferenceProvider()
 	{
 		using var context = new BunitContext();

@@ -1,6 +1,6 @@
 @* One schedule as a grouped-list row: what it runs, for which project and when next. A failed last
    run replaces the second line; a job it started shows as Running. Opens in place for the full
-   cadence and the pause, edit and delete actions. *@
+   cadence, a link to the job it last queued, and the pause, edit and delete actions. *@
 
 <ListRow Icon="@(IsIdeas ? "stars" : "calendar-event")"
 		 IconClass="@(Schedule.IsEnabled ? "fg-primary" : "fg-2")"
@@ -47,7 +47,16 @@
 			{
 				<div class="d-flex justify-content-between gap-5">
 					<dt class="fw-normal fg-1 flex-shrink-0">Last run</dt>
-					<dd class="mb-0 text-end" title="@lastRun.FormatDateTimeShort()">@lastRun.FormatRelativeToNow()</dd>
+					<dd class="mb-0 text-end" title="@lastRun.FormatDateTimeShort()">
+						@if (Schedule.LastJobId is Guid lastJobId)
+						{
+							<a href="@($"/jobs/view/{lastJobId}")">@DescribeLastRun(lastRun)</a>
+						}
+						else
+						{
+							@lastRun.FormatRelativeToNow()
+						}
+					</dd>
 				</div>
 			}
 		</dl>
@@ -147,6 +156,12 @@
 			_ => $"Daily at {time}"
 		};
 	}
+
+	/// <summary>When the last run was and, for a job, how it went.</summary>
+	private string DescribeLastRun(DateTime lastRunUtc)
+		=> Schedule.LastJobStatus is JobStatus status
+			? $"{lastRunUtc.FormatRelativeToNow()} · {TemplateFacts.StatusLabel(status)}"
+			: lastRunUtc.FormatRelativeToNow();
 
 	private static string FormatNextRun(DateTime nextRunUtc)
 	{
