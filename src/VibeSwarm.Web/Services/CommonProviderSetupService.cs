@@ -329,7 +329,7 @@ public class CommonProviderSetupService(
 				Command: isWindows
 					? "winget install --id GitHub.Copilot -e --accept-source-agreements --accept-package-agreements"
 					: "curl -fsSL https://gh.io/copilot-install | bash",
-				VersionArguments: "--binary-version"),
+				VersionArguments: CopilotProvider.VersionArguments),
 			ProviderType.OpenCode => new InstallSpec(
 				ExecutableName: isWindows ? "opencode.exe" : "opencode",
 				Label: isWindows ? "npm installer" : "Official installer",

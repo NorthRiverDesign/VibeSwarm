@@ -533,6 +533,17 @@ public sealed class ProviderCliArgsTests
     }
 
     [Fact]
+    public void Claude_ResumesSessionsAcrossSignInChanges()
+    {
+        // Claude Code 2.1.341+ stops 'claude -p --resume' when the session began on another
+        // sign-in or API key. Follow-ups and steering resume the stored session unattended,
+        // so the job must keep the pre-2.1.341 behaviour.
+        var provider = new ClaudeProvider(CreateConfig(ProviderType.Claude));
+
+        Assert.Equal("1", provider.BaseEnvironmentVariables!["CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG"]);
+    }
+
+    [Fact]
     public void Claude_TurnsSubprocessEnvScrubbingOff_SoJobsCanActuallyWriteCode()
     {
         // Measured on Claude Code 2.1.277: with CLAUDE_CODE_SUBPROCESS_ENV_SCRUB set, the
@@ -687,10 +698,21 @@ public sealed class ProviderCliArgsTests
 	[Theory]
 	[InlineData("Copilot binary version: 1.0.91", "1.0.91")]
 	[InlineData("GitHub Copilot CLI 1.0.91.", "1.0.91")]
+	[InlineData("GitHub Copilot CLI 1.0.125.\nRun 'copilot update' to check for updates.", "1.0.125")]
 	[InlineData("v0.0.418-beta.1", "0.0.418")]
 	public void Copilot_ParseCliVersion_ReadsWhatTheBinaryPrints(string output, string expected)
 	{
 		Assert.Equal(Version.Parse(expected), CopilotProvider.ParseCliVersion(output));
+	}
+
+	[Fact]
+	public void Copilot_ReadsItsVersionWithAFlagEveryReleaseAccepts()
+	{
+		// Copilot 1.0.122 removed --binary-version ("error: unexpected argument"), which left the
+		// version unknown and dropped every version-gated flag. Connection tests, detection,
+		// quick setup and the per-run version check must all use --version.
+		Assert.Equal("--version", CopilotProvider.VersionArguments);
+		Assert.Equal("--version", VibeSwarm.Web.Services.CommonProviderSetupService.GetInstallSpec(ProviderType.Copilot).VersionArguments);
 	}
 
 	[Fact]

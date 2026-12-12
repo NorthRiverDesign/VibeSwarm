@@ -24,7 +24,7 @@ public sealed class ProviderCliDetectionServiceTests : IDisposable
 	}
 
 	[Fact]
-	public async Task DetectAsync_CopilotUsesBinaryVersionAndEnhancedUserPath()
+	public async Task DetectAsync_CopilotUsesVersionAndEnhancedUserPath()
 	{
 		string executablePath;
 		string searchPath;
@@ -34,8 +34,9 @@ public sealed class ProviderCliDetectionServiceTests : IDisposable
 			executablePath = Path.Combine(_binDirectory, "copilot.bat");
 			await File.WriteAllTextAsync(executablePath, """
 				@echo off
-				if "%1"=="--binary-version" (
-					echo copilot 1.2.3
+				if "%1"=="--version" (
+					echo GitHub Copilot CLI 1.2.3.
+					echo Run 'copilot update' to check for updates.
 					exit /b 0
 				)
 				echo wrong args: %1 1>&2
@@ -50,8 +51,9 @@ public sealed class ProviderCliDetectionServiceTests : IDisposable
 			executablePath = Path.Combine(localBinDirectory, "copilot");
 			await File.WriteAllTextAsync(executablePath, """
 				#!/bin/sh
-				if [ "$1" = "--binary-version" ]; then
-					echo "copilot 1.2.3"
+				if [ "$1" = "--version" ]; then
+					echo "GitHub Copilot CLI 1.2.3."
+					echo "Run 'copilot update' to check for updates."
 					exit 0
 				fi
 				echo "wrong args: $1" >&2
@@ -64,12 +66,12 @@ public sealed class ProviderCliDetectionServiceTests : IDisposable
 		var result = await _service.DetectAsync(
 			ProviderType.Copilot,
 			"copilot",
-			"--binary-version",
+			CopilotProvider.VersionArguments,
 			homeDirectory: _homeDirectory,
 			searchPath: searchPath);
 
 		Assert.True(result.IsInstalled);
-		Assert.Equal("copilot 1.2.3", result.Version);
+		Assert.Equal("GitHub Copilot CLI 1.2.3.", result.Version);
 		Assert.Equal(executablePath, result.ResolvedExecutablePath);
 	}
 

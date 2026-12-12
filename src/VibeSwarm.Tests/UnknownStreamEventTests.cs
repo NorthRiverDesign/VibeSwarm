@@ -39,10 +39,15 @@ public sealed class UnknownStreamEventTests
 		Assert.Null(result.ErrorMessage);
 	}
 
-	[Fact]
-	public void CopilotFeedbackNudgeEvent_AddsNothingToTheRun()
+	[Theory]
+	// Copilot CLI 1.0.121 adds session.feedback_nudge to its session events.
+	[InlineData("session.feedback_nudge")]
+	// 1.0.125 adds these three (experimental). The first shares the assistant. prefix.
+	[InlineData("assistant.service_tier_wait")]
+	[InlineData("session.service_tier_changed")]
+	[InlineData("next_action_prediction.changed")]
+	public void CopilotNewSessionEvents_AddNothingToTheRun(string eventType)
 	{
-		// Copilot CLI 1.0.121 adds session.feedback_nudge to its session events.
 		var provider = new CopilotProvider(new Provider
 		{
 			Id = Guid.NewGuid(),
@@ -54,7 +59,7 @@ public sealed class UnknownStreamEventTests
 		var currentMessage = new StringBuilder();
 
 		var evt = CopilotProvider.ParseStreamEvent(
-			"""{"type":"session.feedback_nudge","data":{},"ephemeral":true,"id":"f1","timestamp":"2026-12-04T10:00:00.000Z","parentId":null}""");
+			$$"""{"type":"{{eventType}}","data":{},"ephemeral":true,"id":"f1","timestamp":"2026-12-12T10:00:00.000Z","parentId":null}""");
 		Assert.NotNull(evt);
 		provider.ProcessStreamEvent(evt, result, currentMessage, null, []);
 

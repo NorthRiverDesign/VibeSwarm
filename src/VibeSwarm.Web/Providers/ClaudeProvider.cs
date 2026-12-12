@@ -95,7 +95,13 @@ public class ClaudeProvider : CliProviderBase
             ["ENABLE_CLAUDEAI_MCP_SERVERS"] = "false",
             // Auto-memory lives in ~/.claude/projects/<path>/memory, the same folder the user's
             // own sessions in that checkout use. Jobs get project memory from VibeSwarm instead.
-            ["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"
+            ["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1",
+            // Since 2.1.341 'claude -p --resume' refuses a session that began on another
+            // sign-in or API key ("Nothing was sent: the profile in use is now signed in to a
+            // different ... account"). Follow-ups and steering resume the job's stored session,
+            // so signing in again as someone else, or changing the provider's API key, would
+            // fail them. This keeps the earlier behaviour: continue on the current sign-in.
+            ["CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG"] = "1"
         };
 
         // Subprocess env scrubbing (v2.1.83/2.1.114) is switched off deliberately, and set

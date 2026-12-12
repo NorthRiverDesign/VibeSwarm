@@ -19,14 +19,14 @@ public static partial class ProviderVersionReference
 	/// <summary>
 	/// Date the provider integrations were last checked against live CLI releases.
 	/// </summary>
-	public static readonly DateOnly LastReviewed = new(2026, 12, 5);
+	public static readonly DateOnly LastReviewed = new(2026, 12, 12);
 
 	private static readonly Dictionary<ProviderType, ProviderVersionTarget> Targets = new()
 	{
 		[ProviderType.Claude] = new ProviderVersionTarget(
 			ProviderType.Claude,
 			Executable: "claude",
-			VerifiedAgainst: new Version(2, 1, 337),
+			VerifiedAgainst: new Version(2, 1, 346),
 			MinimumSupported: new Version(2, 0, 0),
 			DocumentationUrl: "https://code.claude.com/docs/en/cli-reference",
 			Notes: "Usage limits arrive as 'rate_limit_event' stream-json messages carrying "
@@ -47,12 +47,18 @@ public static partial class ProviderVersionReference
 				+ "as several values (repeating --tools still launches on 2.1.337), so --tools takes one comma-separated value. "
 				+ "2.1.337 ends -p runs with is_error true and exit 1 when auto mode couldn't check an action "
 				+ "(CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR=1 opts out). Jobs run bypassPermissions (nothing sets "
-				+ "another mode), so it doesn't arise; the result's is_error branch would report it as a system error."),
+				+ "another mode), so it doesn't arise; the result's is_error branch would report it as a system error. "
+				+ "Since 2.1.341 'claude -p' won't resume a session begun on another sign-in or API key "
+				+ "('Nothing was sent: the profile in use is now signed in to a different ... account'); jobs set "
+				+ "CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1 (older CLIs ignore it) so follow-ups and steering continue on "
+				+ "the current sign-in. 2.1.346's binary still carries every flag VibeSwarm passes (a job launched "
+				+ "on it with --effort, --mcp-config, --strict-mcp-config and --exclude-dynamic-system-prompt-sections), "
+				+ "and its -p exits 1 when a skill or custom command can't build its prompt."),
 
 		[ProviderType.Copilot] = new ProviderVersionTarget(
 			ProviderType.Copilot,
 			Executable: "copilot",
-			VerifiedAgainst: new Version(1, 0, 121),
+			VerifiedAgainst: new Version(1, 0, 125),
 			MinimumSupported: new Version(1, 0, 0),
 			DocumentationUrl: "https://docs.github.com/en/copilot/how-tos/copilot-cli",
 			Notes: "Billing is moving from premium requests to GitHub AI Credits (--max-ai-credits). "
@@ -78,12 +84,18 @@ public static partial class ProviderVersionReference
 				+ "every flag VibeSwarm emits, adds session.feedback_nudge (ignored) and the repeatable "
 				+ "--extension-preload and --blind flags (unused), and reports SDK protocol 4 to "
 				+ "Microsoft.Copilot.SDK 2.0.8. 'copilot -p' now exits 130/143 on Ctrl+C/SIGTERM at start-up "
-				+ "and asks the model once for a summary when its final answer is empty."),
+				+ "and asks the model once for a summary when its final answer is empty. 1.0.122 removed "
+				+ "--binary-version (exit 1, 'unexpected argument'), which left the version unknown and dropped every "
+				+ "version-gated flag, so the version is read with --version ('GitHub Copilot CLI 1.0.125.'). 1.0.125 "
+				+ "parses every other flag VibeSwarm passes, still reports SDK protocol 4 (Microsoft.Copilot.SDK 2.0.12 "
+				+ "pings, reads auth, lists models and reads quota against it), and adds the experimental "
+				+ "assistant.service_tier_wait, session.service_tier_changed and next_action_prediction.changed "
+				+ "events (ignored) and 'copilot sessions list --json' (unused)."),
 
 		[ProviderType.OpenCode] = new ProviderVersionTarget(
 			ProviderType.OpenCode,
 			Executable: "opencode",
-			VerifiedAgainst: new Version(2, 4, 5),
+			VerifiedAgainst: new Version(2, 5, 1),
 			MinimumSupported: new Version(1, 0, 0),
 			DocumentationUrl: "https://opencode.ai/docs/cli",
 			Notes: "Bring-your-own-model harness with no first-party quota. Reasoning effort maps to "
@@ -103,6 +115,9 @@ public static partial class ProviderVersionReference
 				+ "2.4.5 keeps run's flags and adds --archived (a session that stays out of session lists; "
 				+ "unused) and, with no model named and none configured, runs on the most recent session's "
 				+ "model. Since 2.4.3 run uses the process's working directory, not PWD. "
+				+ "2.5.1 keeps run's flags, and a model it can't route still ends with the same provider.no-route "
+				+ "error event. 2.4.6 added the provider.go-access error type; per the 2.5.1 release notes, a Claude "
+				+ "Agent plan limit now ends the run as a quota error with its reset time instead of retrying. "
 				+ "Neither has a 'session show' command. 1.x (latest 1.19.6, same run flags as 1.19.0) "
 				+ "stays supported. Metering depends entirely on the configured "
 				+ "model provider, so locally hosted open-source models are unmetered."),
