@@ -254,6 +254,8 @@ public class ClaudeProvider : CliProviderBase
             CurrentEnvironmentVariables["MCP_CONNECTION_NONBLOCKING"] = "true";
         }
 
+        var workspaceTrust = EnsureWorkspaceTrust(effectiveWorkingDir);
+
         var fullCommand = FormatCommandForDisplay(execPath, args);
 
         using var process = CreateCliProcess(execPath, args, effectiveWorkingDir);
@@ -290,6 +292,7 @@ public class ClaudeProvider : CliProviderBase
         result.ProcessId = process.Id;
         result.CommandUsed = fullCommand;
         ReportProcessStarted(process.Id, progress, fullCommand);
+        ReportWorkspaceTrust(workspaceTrust, progress);
 
         using var initMonitorCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var initializationMonitorTask = CreateInitializationMonitorAsync(
@@ -448,6 +451,41 @@ public class ClaudeProvider : CliProviderBase
     /// Builds the CLI argument list for Claude Code execution.
     /// Internal for unit testing — validates only supported flags are emitted.
     /// </summary>
+    /// <summary>
+    /// Records Claude Code's workspace trust for the checkout. In -p mode the CLI never asks, and
+    /// in a folder nobody trusted interactively it keeps hooks and project settings env off and
+    /// ignores settings committed under .claude/. Jobs already approve every tool, so trust adds
+    /// nothing they couldn't do; with a narrower permission mode it is left alone. The config file
+    /// comes from the child's environment (CLAUDE_CONFIG_DIR, then HOME). Internal for unit testing.
+    /// </summary>
+    internal ClaudeWorkspaceTrust.Result? EnsureWorkspaceTrust(string workingDirectory)
+    {
+        if (!string.Equals(CurrentPermissionMode ?? "bypassPermissions", "bypassPermissions", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var configFilePath = ClaudeWorkspaceTrust.ResolveConfigFilePath(GetEffectiveEnvironmentVariables());
+        return configFilePath == null ? null : ClaudeWorkspaceTrust.EnsureTrusted(configFilePath, workingDirectory);
+    }
+
+    private static void ReportWorkspaceTrust(ClaudeWorkspaceTrust.Result? trust, IProgress<ExecutionProgress>? progress)
+    {
+        var line = trust?.Outcome switch
+        {
+            ClaudeWorkspaceTrust.Outcome.Trusted =>
+                $"[System] Trusted {trust.Value.TrustKey} in Claude Code ({trust.Value.ConfigFilePath}) so its hooks and project settings load.",
+            ClaudeWorkspaceTrust.Outcome.LockBusy or ClaudeWorkspaceTrust.Outcome.Failed =>
+                $"[System] Could not record Claude Code workspace trust for {trust.Value.TrustKey ?? "the working directory"}: {trust.Value.Detail}. The run continues untrusted.",
+            _ => null
+        };
+
+        if (line != null)
+        {
+            progress?.Report(new ExecutionProgress { OutputLine = line, IsStreaming = true });
+        }
+    }
+
     internal List<string> BuildCliArgs(string prompt, string? sessionId, string? workingDirectory = null)
     {
         var args = new List<string>

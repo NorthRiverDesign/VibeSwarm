@@ -53,7 +53,11 @@ public static partial class ProviderVersionReference
 				+ "CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1 (older CLIs ignore it) so follow-ups and steering continue on "
 				+ "the current sign-in. 2.1.346's binary still carries every flag VibeSwarm passes (a job launched "
 				+ "on it with --effort, --mcp-config, --strict-mcp-config and --exclude-dynamic-system-prompt-sections), "
-				+ "and its -p exits 1 when a skill or custom command can't build its prompt."),
+				+ "and its -p exits 1 when a skill or custom command can't build its prompt. -p never asks for "
+				+ "workspace trust: in a folder without a record it ignores git-tracked .claude settings and keeps hooks "
+				+ "and project settings env off, and a trusted parent folder doesn't count. Jobs set "
+				+ "projects[<real git root>].hasTrustDialogAccepted in ~/.claude.json (linked worktrees use the main "
+				+ "checkout) under the CLI's own .claude.json.lock directory (ClaudeWorkspaceTrust)."),
 
 		[ProviderType.Copilot] = new ProviderVersionTarget(
 			ProviderType.Copilot,
