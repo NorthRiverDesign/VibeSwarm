@@ -319,6 +319,29 @@ public sealed class MobileShellCssTests
 	}
 
 	[Fact]
+	public void JobSessionTabs_PinUnderTheJobNavigationBarOnPhones()
+	{
+		// Phones scroll a job's transcript with the page, so its Activity and Messages tabs pin
+		// right under the job's navigation bar, which is always the height they pin under.
+		var css = ReadSiteCss();
+		var phones = Regex.Match(css, @"@media \(width < 1024px\)\s*\{\s*\.job-session-tabs\s*\{(?<body>[^}]*)\}");
+
+		Assert.True(phones.Success);
+		Assert.Matches(new Regex(@"position:\s*sticky;"), phones.Groups["body"].Value);
+		Assert.Matches(new Regex(@"top:\s*var\(--vs-job-nav-height\);"), phones.Groups["body"].Value);
+		// Below the bar's own z-index, so the bar's menus open over the pinned tabs.
+		Assert.Matches(new Regex(@"z-index:\s*calc\(var\(--bs-z-sticky\) - 1\);"), phones.Groups["body"].Value);
+		Assert.Matches(new Regex(@"\.job-nav-bar\s*\{[^}]*min-height:\s*var\(--vs-job-nav-height\);"), css);
+		Assert.Matches(new Regex(@"@media \(pointer: coarse\)\s*\{\s*:root\s*\{[^}]*--vs-job-nav-height:"), css);
+
+		// sticky-top in markup would beat the rule above and pin the tabs behind the bar.
+		var panel = File.ReadAllText(GetRepositoryPath("src", "VibeSwarm.Client", "Components", "Jobs", "JobSessionPanel.razor"));
+		var header = Regex.Match(panel, @"<div class=""(?<classes>card-header\b[^""]*)""");
+		Assert.Contains("job-session-tabs", header.Groups["classes"].Value);
+		Assert.DoesNotContain("sticky", header.Groups["classes"].Value.Replace("job-session-tabs", string.Empty));
+	}
+
+	[Fact]
 	public void MainContent_KeepsItsDesktopWidthCap()
 	{
 		// Bootstrap 6 utilities sit in a later cascade layer than site.css's components, so a

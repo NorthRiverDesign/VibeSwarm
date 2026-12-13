@@ -5,11 +5,12 @@
 @implements IAsyncDisposable
 
 <div class="card d-flex flex-column">
-    <div class="card-header p-0">
-        <div
-            class="d-flex align-items-center justify-content-between flex-wrap gap-3 border-bottom border-secondary border-30">
-            @* Tabs *@
-            <ul class="nav nav-underline flex-grow-1 flex-nowrap" role="tablist">
+    @* Pins under the job's navigation bar on phones, where the transcript scrolls with the page *@
+    <div class="card-header job-session-tabs p-0">
+        <div class="d-flex align-items-center gap-3 border-bottom border-secondary border-30">
+            @* Tabs: the two ways to follow the job. Console output, the command and Clear sit
+               behind ⋯ so the row fits a phone. *@
+            <ul class="nav nav-underline flex-grow-1 flex-nowrap min-w-0" role="tablist">
                 @if (HasActivityTab)
                 {
                     <li class="nav-item" role="presentation">
@@ -45,36 +46,47 @@
                         <span>Messages</span>
                     </button>
                 </li>
-                @if (!string.IsNullOrEmpty(ConsoleOutput) && !IsJobActive)
-                {
-                    <li class="nav-item" role="presentation">
-                        <button type="button" class="nav-link px-5 sm:px-5 @(ActiveTab == "console" ? "active" : "")"
-                                @onclick="@(() => SelectTab("console"))" role="tab">
-                            <i class="bi bi-terminal opacity-75"></i>
-                            <span class="d-none sm:d-inline">Console Output</span>
-                            <span class="sm:d-none">Console</span>
-                        </button>
-                    </li>
-                }
-                @if (HasCommandTab)
-                {
-                    <li class="nav-item" role="presentation">
-                        <button type="button" class="nav-link px-5 sm:px-5 @(ActiveTab == "command" ? "active" : "")"
-                                @onclick="@(() => SelectTab("command"))" role="tab">
-                            <i class="bi bi-terminal-fill opacity-75"></i>
-                            <span>Command</span>
-                        </button>
-                    </li>
-                }
             </ul>
-            @* Actions *@
-            <div class="d-flex align-items-center gap-1 px-3">
-                @if (IsJobActive && LiveOutputLines.Any())
-                {
-                    <ActionButton Icon="trash" Text="Clear" Size="ActionButton.ButtonSize.Small" HideTextOnMobile="true"
-                                  OnClick="OnClearLiveOutput" />
-                }
-            </div>
+            @if (HasMoreMenu)
+            {
+                @* Underlined like a tab while it holds the view on show *@
+                <div class="nav nav-underline flex-shrink-0">
+                    <button type="button" class="nav-link px-5 @(IsMoreViewActive ? "active" : "")"
+                            data-bs-toggle="menu" data-bs-placement="bottom-end" aria-expanded="false"
+                            title="More views and actions" aria-label="More views and actions">
+                        <i class="bi bi-three-dots"></i>
+                    </button>
+                    <div class="menu">
+                        @if (HasConsoleTab)
+                        {
+                            <button type="button" class="menu-item @(ActiveTab == "console" ? "active" : null)"
+                                    aria-current="@(ActiveTab == "console" ? "true" : null)" @onclick="@(() => SelectTab("console"))">
+                                <i class="bi @(ActiveTab == "console" ? "bi-check-lg" : "bi-terminal")"></i>
+                                <span>Console output</span>
+                            </button>
+                        }
+                        @if (HasCommandTab)
+                        {
+                            <button type="button" class="menu-item @(ActiveTab == "command" ? "active" : null)"
+                                    aria-current="@(ActiveTab == "command" ? "true" : null)" @onclick="@(() => SelectTab("command"))">
+                                <i class="bi @(ActiveTab == "command" ? "bi-check-lg" : "bi-terminal-fill")"></i>
+                                <span>Command</span>
+                            </button>
+                        }
+                        @if (CanClearLiveOutput)
+                        {
+                            @if (HasConsoleTab || HasCommandTab)
+                            {
+                                <hr class="menu-divider">
+                            }
+                            <button type="button" class="menu-item" @onclick="OnClearLiveOutput">
+                                <i class="bi bi-trash"></i>
+                                <span>Clear live output</span>
+                            </button>
+                        }
+                    </div>
+                </div>
+            }
         </div>
     </div>
 
@@ -808,6 +820,15 @@
         : Status is JobStatus.Stalled or JobStatus.Failed ? "Describe what to try next..." : "Add follow-up instructions...";
 
     private bool HasCommandTab => _commandSteps.Count > 0 || !string.IsNullOrWhiteSpace(CommandUsed);
+
+    private bool HasConsoleTab => !string.IsNullOrEmpty(ConsoleOutput) && !IsJobActive;
+
+    private bool CanClearLiveOutput => IsJobActive && LiveOutputLines.Any();
+
+    // Console output, the command and Clear share one ⋯ menu beside the tabs.
+    private bool HasMoreMenu => HasConsoleTab || HasCommandTab || CanClearLiveOutput;
+
+    private bool IsMoreViewActive => ActiveTab is "console" or "command";
 
     private bool HasGoalPrompt => !string.IsNullOrWhiteSpace(GoalPrompt);
 
