@@ -20,7 +20,7 @@ public class AgentDetectionService
 	[
 		("Claude Code", "claude", "--version", ProviderType.Claude),
 		("OpenCode", "opencode", "--version", ProviderType.OpenCode),
-		("GitHub Copilot", "copilot", "--binary-version", ProviderType.Copilot),
+		("GitHub Copilot", "copilot", CopilotProvider.VersionArguments, ProviderType.Copilot),
 	];
 
 	public AgentDetectionService(

@@ -267,6 +267,10 @@
 	.tabular-nums {
 		font-variant-numeric: tabular-nums;
 	}
+	/* Bootstrap stops at grid-cols-6; a week needs seven. */
+	.grid-cols-7 {
+		grid-template-columns: repeat(7, minmax(0, 1fr));
+	}
 	/* Chart and meter fills from the data palette (section 1), which keeps 3:1 against
 	   every surface; bg-success and friends are button fills and can fall short. */
 	.bg-data-primary {
@@ -1672,6 +1676,33 @@ small, .small {
 	.dashboard-chart-slot:hover .dashboard-chart-bar {
 		filter: brightness(1.08);
 	}
+}
+
+/* Scheduler calendar: a day lights up under the finger and stays tinted while it's the one
+   listed below the grid. The dot row keeps its height on empty days so the weeks line up. */
+.schedule-calendar-day {
+	background-color: transparent;
+	color: inherit;
+}
+@media (hover: hover) {
+	.schedule-calendar-day:hover {
+		background-color: var(--bs-list-group-action-hover-bg);
+	}
+}
+.schedule-calendar-day:active {
+	background-color: var(--bs-list-group-action-active-bg);
+}
+.schedule-calendar-day[aria-pressed="true"] {
+	background-color: var(--bs-primary-bg-subtle);
+}
+.schedule-calendar-dots {
+	min-height: 6px;
+}
+.schedule-calendar-dot {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	flex: none;
 }
 
 } /* @layer custom */

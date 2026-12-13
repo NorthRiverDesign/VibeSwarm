@@ -224,8 +224,18 @@ public static class PlatformHelper
 		}
 	}
 
-	public static bool TryKillProcessTree(int processId, Action<string>? logger = null)
+	/// <summary>
+	/// Stops a process and everything it started. On Unix it asks first (SIGTERM, so a CLI can save
+	/// its session and stop its own children), waits <paramref name="gracePeriod"/> (default 3s),
+	/// then SIGKILLs what is left. Returns true once the process has exited.
+	/// </summary>
+	public static bool TryKillProcessTree(int processId, Action<string>? logger = null, TimeSpan? gracePeriod = null)
 	{
+		if (processId <= 1 || processId == Environment.ProcessId)
+		{
+			return false;
+		}
+
 		try
 		{
 			var process = Process.GetProcessById(processId);
@@ -259,37 +269,7 @@ public static class PlatformHelper
 			}
 			else
 			{
-				// On Unix, use kill with process group or pkill
-				try
-				{
-					// First try to kill the process group
-					var killInfo = new ProcessStartInfo
-					{
-						FileName = "/bin/kill",
-						Arguments = $"-TERM -{processId}",  // Negative PID kills the process group
-						UseShellExecute = false,
-						CreateNoWindow = true
-					};
-
-					using var killProcess = Process.Start(killInfo);
-					killProcess?.WaitForExit(2000);
-
-					// If still running, send SIGKILL
-					if (!process.HasExited)
-					{
-						killInfo.Arguments = $"-KILL -{processId}";
-						using var forceKillProcess = Process.Start(killInfo);
-						forceKillProcess?.WaitForExit(2000);
-					}
-
-					logger?.Invoke($"Sent kill signal to process group {processId}");
-				}
-				catch
-				{
-					// Fall back to .NET Kill method
-					process.Kill(entireProcessTree: true);
-					logger?.Invoke($"Used .NET Kill() for process {processId}");
-				}
+				KillUnixProcessTree(process, gracePeriod ?? DefaultKillGracePeriod, logger);
 			}
 
 			// Wait a bit and verify the process is gone
@@ -315,6 +295,201 @@ public static class PlatformHelper
 			return false;
 		}
 	}
+
+	private static readonly TimeSpan DefaultKillGracePeriod = TimeSpan.FromSeconds(3);
+
+	/// <summary>
+	/// Unix half of <see cref="TryKillProcessTree"/>. Process.Start doesn't give a child a process
+	/// group of its own: a CLI shares the service's group, so "kill -TERM -&lt;pid&gt;" reaches nobody
+	/// (and procps 4 still exits 0 without "--"). The tree is read from /proc instead and every
+	/// member signalled by PID. A descendant leading its own group (a shell running a background
+	/// command) has that group signalled too, which reaches members whose parent already exited.
+	/// Without /proc (macOS) only the process is asked, and .NET's tree kill does the rest.
+	/// </summary>
+	private static void KillUnixProcessTree(Process process, TimeSpan gracePeriod, Action<string>? logger)
+	{
+		var tree = SnapshotProcessTree(process.Id);
+		var ownGroup = ReadProcessStat(Environment.ProcessId)?.ProcessGroupId;
+		var groups = tree
+			.Where(p => p.ProcessGroupId == p.ProcessId && p.ProcessGroupId > 1 && p.ProcessGroupId != ownGroup)
+			.Select(p => p.ProcessGroupId)
+			.ToList();
+		var processIds = tree.Count > 0 ? tree.Select(p => p.ProcessId).ToList() : [process.Id];
+
+		SendSignal("TERM", processIds, groups);
+		logger?.Invoke($"Sent SIGTERM to process {process.Id} and {processIds.Count - 1} descendant(s)");
+
+		var deadline = DateTime.UtcNow + gracePeriod;
+		while (DateTime.UtcNow < deadline && (!process.HasExited || tree.Any(IsStillRunning)))
+		{
+			Thread.Sleep(100);
+		}
+
+		var survivors = tree.Where(IsStillRunning).Select(p => p.ProcessId).ToList();
+		if (survivors.Count > 0 || groups.Count > 0)
+		{
+			SendSignal("KILL", survivors, groups);
+		}
+
+		if (!process.HasExited)
+		{
+			process.Kill(entireProcessTree: true);
+		}
+
+		if (survivors.Count > 0)
+		{
+			logger?.Invoke($"Sent SIGKILL to {survivors.Count} process(es) left after {gracePeriod.TotalSeconds:0.#}s");
+		}
+	}
+
+	/// <summary>Signals PIDs and process groups with one POSIX kill: "kill -s TERM -- 123 -456".</summary>
+	private static void SendSignal(string signal, IReadOnlyCollection<int> processIds, IReadOnlyCollection<int> processGroupIds)
+	{
+		if (processIds.Count == 0 && processGroupIds.Count == 0)
+		{
+			return;
+		}
+
+		var startInfo = new ProcessStartInfo(File.Exists("/bin/kill") ? "/bin/kill" : "kill")
+		{
+			UseShellExecute = false,
+			CreateNoWindow = true,
+			RedirectStandardOutput = true,
+			RedirectStandardError = true,
+		};
+		startInfo.ArgumentList.Add("-s");
+		startInfo.ArgumentList.Add(signal);
+		startInfo.ArgumentList.Add("--");
+		foreach (var processId in processIds)
+		{
+			startInfo.ArgumentList.Add(processId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+		}
+		foreach (var processGroupId in processGroupIds)
+		{
+			startInfo.ArgumentList.Add((-processGroupId).ToString(System.Globalization.CultureInfo.InvariantCulture));
+		}
+
+		try
+		{
+			using var kill = Process.Start(startInfo);
+			if (kill == null)
+			{
+				return;
+			}
+
+			// Some targets may be gone already; kill reports them and signals the rest.
+			kill.StandardOutput.ReadToEnd();
+			kill.StandardError.ReadToEnd();
+			kill.WaitForExit(2000);
+		}
+		catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+		{
+		}
+	}
+
+	internal readonly record struct UnixProcessStat(int ProcessId, int ParentProcessId, int ProcessGroupId, char State, ulong StartTime);
+
+	/// <summary>The process and all its descendants, read from /proc; empty without /proc.</summary>
+	internal static List<UnixProcessStat> SnapshotProcessTree(int rootProcessId)
+	{
+		if (ReadProcessStat(rootProcessId) is not { } root)
+		{
+			return [];
+		}
+
+		var childrenByParent = new Dictionary<int, List<UnixProcessStat>>();
+		IEnumerable<string> entries;
+		try
+		{
+			entries = Directory.EnumerateDirectories("/proc");
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		{
+			return [root];
+		}
+
+		foreach (var entry in entries)
+		{
+			if (!int.TryParse(Path.GetFileName(entry), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var processId)
+				|| ReadProcessStat(processId) is not { } stat)
+			{
+				continue;
+			}
+
+			if (!childrenByParent.TryGetValue(stat.ParentProcessId, out var siblings))
+			{
+				childrenByParent[stat.ParentProcessId] = siblings = [];
+			}
+			siblings.Add(stat);
+		}
+
+		var tree = new List<UnixProcessStat> { root };
+		var seen = new HashSet<int> { root.ProcessId };
+		for (var i = 0; i < tree.Count; i++)
+		{
+			if (!childrenByParent.TryGetValue(tree[i].ProcessId, out var children))
+			{
+				continue;
+			}
+
+			foreach (var child in children)
+			{
+				if (seen.Add(child.ProcessId))
+				{
+					tree.Add(child);
+				}
+			}
+		}
+
+		return tree;
+	}
+
+	internal static UnixProcessStat? ReadProcessStat(int processId)
+	{
+		try
+		{
+			return ParseProcessStat(File.ReadAllText($"/proc/{processId}/stat"));
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		{
+			return null;
+		}
+	}
+
+	/// <summary>
+	/// Parses /proc/&lt;pid&gt;/stat. The command name sits in parentheses and may itself hold spaces
+	/// and parentheses, so fields are counted from the last ')'.
+	/// </summary>
+	internal static UnixProcessStat? ParseProcessStat(string stat)
+	{
+		var open = stat.IndexOf('(');
+		var close = stat.LastIndexOf(')');
+		if (open <= 0 || close < open || close + 2 > stat.Length)
+		{
+			return null;
+		}
+
+		// After the name: state(3) ppid(4) pgrp(5) ... starttime(22), so starttime is index 19.
+		var fields = stat[(close + 2)..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+		var invariant = System.Globalization.CultureInfo.InvariantCulture;
+		if (fields.Length < 20
+			|| fields[0].Length != 1
+			|| !int.TryParse(stat.AsSpan(0, open).Trim(), System.Globalization.NumberStyles.None, invariant, out var processId)
+			|| !int.TryParse(fields[1], System.Globalization.NumberStyles.None, invariant, out var parentProcessId)
+			|| !int.TryParse(fields[2], System.Globalization.NumberStyles.None, invariant, out var processGroupId)
+			|| !ulong.TryParse(fields[19], System.Globalization.NumberStyles.None, invariant, out var startTime))
+		{
+			return null;
+		}
+
+		return new UnixProcessStat(processId, parentProcessId, processGroupId, fields[0][0], startTime);
+	}
+
+	/// <summary>Running and still the same process: a reused PID has another start time; a zombie has exited.</summary>
+	private static bool IsStillRunning(UnixProcessStat snapshot) =>
+		ReadProcessStat(snapshot.ProcessId) is { } current
+			&& current.StartTime == snapshot.StartTime
+			&& current.State is not ('Z' or 'X');
 
 	public static string EscapeArgument(string argument)
 	{

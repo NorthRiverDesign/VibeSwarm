@@ -16,6 +16,14 @@ namespace VibeSwarm.Shared.Providers;
 public class CopilotProvider : CliProviderBase
 {
     private const string DefaultExecutable = "copilot";
+
+    /// <summary>
+    /// Reads the CLI version ("GitHub Copilot CLI 1.0.125."). Every version-gated flag depends
+    /// on it. 1.0.122 removed the old --binary-version flag: it now exits 1 with "unexpected
+    /// argument", which left the version unknown and silently dropped JSON output, session ids
+    /// and reasoning effort. --version works on every release.
+    /// </summary>
+    internal const string VersionArguments = "--version";
     private static readonly Version JsonOutputVersion = new(0, 0, 422);
     private static readonly Version BashEnvFlagVersion = new(0, 0, 418);
     private static readonly Version ReasoningEffortVersion = new(1, 0, 4);
@@ -111,10 +119,10 @@ public class CopilotProvider : CliProviderBase
     {
         try
         {
-            var connected = await TestCliConnectionAsync(GetExecutablePath(), "GitHub Copilot", "--binary-version", cancellationToken);
+            var connected = await TestCliConnectionAsync(GetExecutablePath(), "GitHub Copilot", VersionArguments, cancellationToken);
             if (connected && _cachedCliVersion == null)
             {
-                var versionString = await GetCliVersionAsync(GetExecutablePath(), "--binary-version", cancellationToken);
+                var versionString = await GetCliVersionAsync(GetExecutablePath(), VersionArguments, cancellationToken);
                 _cachedCliVersion = ParseCliVersion(versionString);
             }
             return connected;
@@ -128,7 +136,8 @@ public class CopilotProvider : CliProviderBase
 
     /// <summary>
     /// Parses a Copilot CLI version string into a <see cref="Version"/>. Accepts a bare version
-    /// ("0.0.418", "v0.0.418-beta.1") and the binary's own output ("Copilot binary version: 1.0.91").
+    /// ("0.0.418", "v0.0.418-beta.1"), --version output ("GitHub Copilot CLI 1.0.125.") and the
+    /// removed --binary-version output ("Copilot binary version: 1.0.91").
     /// Returns null if no version is found.
     /// </summary>
     internal static Version? ParseCliVersion(string? versionString)
@@ -150,7 +159,7 @@ public class CopilotProvider : CliProviderBase
             return;
         }
 
-        var versionString = await GetCliVersionAsync(GetExecutablePath(), "--binary-version", cancellationToken);
+        var versionString = await GetCliVersionAsync(GetExecutablePath(), VersionArguments, cancellationToken);
         _cachedCliVersion = ParseCliVersion(versionString);
     }
 
@@ -1776,7 +1785,7 @@ public class CopilotProvider : CliProviderBase
 
         try
         {
-            info.Version = await GetCliVersionAsync(GetExecutablePath(), "--binary-version", cancellationToken);
+            info.Version = await GetCliVersionAsync(GetExecutablePath(), VersionArguments, cancellationToken);
 
             // Prefer CLI-based model discovery (includes all models the CLI actually supports)
             var cliModels = await TryGetAvailableModelsFromCliAsync(cancellationToken);

@@ -51,6 +51,8 @@ public sealed class SchedulerPageTests
 			Assert.Contains("justify-content-between gap-3 mb-7", html);
 			Assert.Contains(">Active<", html);
 			Assert.Contains("list-group rounded-9", html);
+			Assert.Contains("aria-label=\"Calendar\"", html);
+			Assert.Contains("grid-cols-7", html);
 			Assert.Contains("Repo", html);
 			Assert.Contains($"next {nextRunAtUtc.FormatRelativeToNow()}", html);
 			Assert.Contains("aria-expanded=\"false\"", html);
