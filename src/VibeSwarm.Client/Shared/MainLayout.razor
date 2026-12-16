@@ -62,8 +62,12 @@
                 <span>Jobs</span>
             </NavLink>
 
-            @* Grouped so the twelve destinations read as three short lists rather than one long one. *@
+            @* Grouped so the thirteen destinations read as three short lists rather than one long one. *@
             <div class="vs-nav-heading text-eyebrow">Automate</div>
+            <NavLink class="nav-link" href="/swarm">
+                <i class="bi bi-hexagon"></i>
+                <span>Swarm</span>
+            </NavLink>
             <NavLink class="nav-link" href="/scheduler">
                 <i class="bi bi-calendar3"></i>
                 <span>Scheduler</span>
@@ -373,7 +377,7 @@
         || CurrentPagePath.StartsWith(path + "/", StringComparison.OrdinalIgnoreCase));
 
     private static readonly string[] MoreTabPaths =
-        ["/more", "/scheduler", "/skills", "/templates", "/providers", "/inference", "/profiles", "/users", "/settings"];
+        ["/more", "/swarm", "/scheduler", "/skills", "/templates", "/providers", "/inference", "/profiles", "/users", "/settings"];
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

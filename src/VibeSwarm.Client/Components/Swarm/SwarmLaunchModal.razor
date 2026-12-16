@@ -1,0 +1,335 @@
+@inject ISwarmService SwarmService
+@inject IProfileService ProfileService
+@inject NotificationService NotificationService
+
+@* Starts a swarm: a goal (or none, to keep improving), the projects, and the budget that keeps
+   usage in check. Defaults are modest, so one tap on Start is a sensible swarm. *@
+
+<ModalDialog IsVisible="IsVisible" IsVisibleChanged="IsVisibleChanged" Title="Start a swarm" Icon="hexagon"
+			 OnClose="CloseAsync">
+	<ChildContent>
+		<div class="d-flex flex-column gap-7">
+			<div class="d-flex flex-column gap-1">
+				<label for="swarm-goal" class="form-label fw-medium mb-0">What should it accomplish?</label>
+				<textarea id="swarm-goal" class="form-control textarea-autogrow" rows="3" maxlength="@SwarmLimits.GoalMaxLength"
+						  placeholder="Finish the onboarding flow and polish it. Leave empty to keep improving: features with polish between."
+						  @bind="_request.Goal" @bind:event="oninput"></textarea>
+				<span class="form-text">
+					Each project's provider plans small steps toward it once the approved ideas run out, and the swarm stops when there's nothing left to do for it.
+				</span>
+			</div>
+
+			<section class="d-flex flex-column gap-3" aria-label="Choose projects">
+				<SectionHeader Title="Projects">
+					<Actions>
+						@if (Selectable.Count > 1)
+						{
+							<button type="button" class="btn-sm btn-link text-decoration-none px-0" @onclick="ToggleAll">
+								@(_selected.Count == Selectable.Count ? "None" : "All")
+							</button>
+						}
+					</Actions>
+				</SectionHeader>
+				@if (Projects.Count == 0)
+				{
+					<p class="small fg-1 mb-0 px-1">Add a project first.</p>
+				}
+				else
+				{
+					<div class="list-group rounded-9">
+						@foreach (var project in Projects)
+						{
+							var blocked = GetBlockedReason(project);
+							var id = $"swarm-project-{project.ProjectId:N}";
+							<div @key="project.ProjectId" class="list-group-item">
+								<div class="form-field mb-0">
+									<input class="check" type="checkbox" id="@id" checked="@_selected.Contains(project.ProjectId)"
+										   disabled="@(blocked != null)" @onchange="e => Toggle(project.ProjectId, e.Value is true)" />
+									<label for="@id" class="d-flex flex-column min-w-0">
+										<span class="fw-medium text-truncate">@project.Name</span>
+										<span class="small @(blocked != null ? "fg-2" : "fg-1")">@(blocked ?? DescribeWork(project))</span>
+									</label>
+								</div>
+							</div>
+						}
+					</div>
+				}
+			</section>
+
+			<section class="d-flex flex-column gap-3" aria-label="Budget">
+				<SectionHeader Title="Budget" />
+				<div class="list-group rounded-9">
+					<div class="list-group-item d-flex align-items-center gap-5">
+						<i class="bi bi-people fg-primary flex-shrink-0"></i>
+						<label for="swarm-agents" class="flex-grow-1 min-w-0 fw-medium">Agents per project</label>
+						<select id="swarm-agents" class="form-control w-auto min-w-0" @bind="_request.AgentsPerProject">
+							@for (var count = SwarmLimits.MinAgentsPerProject; count <= SwarmLimits.MaxAgentsPerProject; count++)
+							{
+								<option value="@count">@count</option>
+							}
+						</select>
+					</div>
+					<div class="list-group-item d-flex align-items-center gap-5">
+						<i class="bi bi-flag fg-primary flex-shrink-0"></i>
+						<label for="swarm-max-agents" class="flex-grow-1 min-w-0 fw-medium">Stop after</label>
+						<select id="swarm-max-agents" class="form-control w-auto min-w-0" @bind="_request.MaxAgents">
+							@foreach (var count in BudgetChoices)
+							{
+								<option value="@count">@count agents</option>
+							}
+						</select>
+					</div>
+					<div class="list-group-item d-flex align-items-center gap-5">
+						<i class="bi bi-speedometer2 fg-primary flex-shrink-0"></i>
+						<label for="swarm-ceiling" class="flex-grow-1 min-w-0 fw-medium">Usage ceiling</label>
+						<select id="swarm-ceiling" class="form-control w-auto min-w-0" value="@(_request.UsageCeilingPercent?.ToString() ?? "")" @onchange="OnCeilingChanged">
+							@foreach (var percent in CeilingChoices)
+							{
+								<option value="@percent">@percent%</option>
+							}
+							<option value="">None</option>
+						</select>
+					</div>
+					<div class="list-group-item d-flex align-items-center gap-5">
+						<i class="bi bi-shield-exclamation fg-primary flex-shrink-0"></i>
+						<label for="swarm-failures" class="flex-grow-1 min-w-0 fw-medium">Failures in a row</label>
+						<select id="swarm-failures" class="form-control w-auto min-w-0" @bind="_request.MaxConsecutiveFailures">
+							@foreach (var count in new[] { 1, 2, 3, 5, 8 })
+							{
+								<option value="@count">@count</option>
+							}
+						</select>
+					</div>
+				</div>
+			</section>
+
+			<section class="d-flex flex-column gap-3" aria-label="Work">
+				<SectionHeader Title="Work" />
+				<div class="list-group rounded-9">
+					<div class="list-group-item d-flex align-items-center gap-5">
+						<i class="bi bi-lightbulb fg-primary flex-shrink-0"></i>
+						<label for="swarm-refill" class="flex-grow-1 min-w-0 fw-medium">When ideas run out</label>
+						<select id="swarm-refill" class="form-control w-auto min-w-0" @bind="_request.Refill">
+							<option value="@SwarmRefillMode.ProviderPlans">Plan more</option>
+							<option value="@SwarmRefillMode.LeadSuggests">Ask the Lead</option>
+							<option value="@SwarmRefillMode.BacklogOnly">Finish</option>
+						</select>
+					</div>
+					<div class="list-group-item d-flex align-items-center gap-5">
+						<i class="bi bi-stars fg-primary flex-shrink-0"></i>
+						<label for="swarm-polish" class="flex-grow-1 min-w-0 fw-medium">Polish</label>
+						<select id="swarm-polish" class="form-control w-auto min-w-0" @bind="_request.PolishEvery">
+							@foreach (var every in new[] { 2, 3, 5, 8 })
+							{
+								<option value="@every">Every @every changes</option>
+							}
+							<option value="0">Never</option>
+						</select>
+					</div>
+					<div class="list-group-item d-flex align-items-center gap-5">
+						<i class="bi bi-terminal fg-primary flex-shrink-0"></i>
+						<label for="swarm-profile" class="flex-grow-1 min-w-0 fw-medium">Built by</label>
+						<ProfilePicker Id="swarm-profile" Bare="true" SelectClass="form-control w-auto min-w-0"
+									   Profiles="_profiles" Allowed="ProfileRoles.CanBuild" SelectedProfileId="_request.ProfileId"
+									   EmptyLabel="Project default" OnSelected="profile => _request.ProfileId = profile?.Id" />
+					</div>
+				</div>
+				<p class="form-text mb-0 px-1">@RefillNote</p>
+			</section>
+
+			<p class="small fg-1 mb-0 px-1">@Summary</p>
+		</div>
+	</ChildContent>
+	<FooterContent>
+		<ActionButton Text="Cancel" OnClick="CloseAsync" Disabled="_isStarting" />
+		<ActionButton Text="Start swarm" Icon="play-fill" Style="ActionButton.ButtonStyle.Primary"
+					  OnClick="StartAsync" IsLoading="_isStarting" Disabled="@(_isStarting || _selected.Count == 0)" />
+	</FooterContent>
+</ModalDialog>
+
+@code {
+	private static readonly int[] BudgetChoices = [4, 8, 12, 20, 40, 80, 200];
+	private static readonly int[] CeilingChoices = [50, 60, 70, 80, 90];
+
+	[Parameter]
+	public bool IsVisible { get; set; }
+
+	[Parameter]
+	public EventCallback<bool> IsVisibleChanged { get; set; }
+
+	[Parameter]
+	public IReadOnlyList<FleetProject> Projects { get; set; } = [];
+
+	/// <summary>Projects ticked when the sheet opens; all that have work, when empty.</summary>
+	[Parameter]
+	public IReadOnlyCollection<Guid> PreselectedProjectIds { get; set; } = [];
+
+	/// <summary>An earlier swarm whose goal and budget the sheet starts from, for Run again.</summary>
+	[Parameter]
+	public SwarmRun? CopyFrom { get; set; }
+
+	/// <summary>How many jobs the queue runs at once, for the summary.</summary>
+	[Parameter]
+	public int MaxConcurrentJobs { get; set; }
+
+	[Parameter]
+	public EventCallback<SwarmRun> OnStarted { get; set; }
+
+	private SwarmRunRequest _request = new();
+	private readonly HashSet<Guid> _selected = [];
+	private IReadOnlyList<Profile> _profiles = [];
+	private bool _profilesLoaded;
+	private bool _isStarting;
+	private bool _wasVisible;
+
+	private List<FleetProject> Selectable => Projects.Where(p => GetBlockedReason(p) == null).ToList();
+
+	protected override async Task OnParametersSetAsync()
+	{
+		if (IsVisible && !_wasVisible)
+		{
+			_request = CopyFrom is { } from
+				? new SwarmRunRequest
+				{
+					Goal = from.Goal,
+					AgentsPerProject = from.AgentsPerProject,
+					MaxAgents = BudgetChoices.Contains(from.MaxAgents) ? from.MaxAgents : SwarmLimits.DefaultMaxAgents,
+					UsageCeilingPercent = from.UsageCeilingPercent,
+					MaxConsecutiveFailures = from.MaxConsecutiveFailures,
+					Refill = from.Refill,
+					PolishEvery = from.PolishEvery,
+					ProfileId = from.ProfileId
+				}
+				: new SwarmRunRequest();
+			_selected.Clear();
+			var preselected = PreselectedProjectIds.Count > 0
+				? Selectable.Where(p => PreselectedProjectIds.Contains(p.ProjectId))
+				: Selectable.Where(p => p.ReadyIdeas > 0);
+			foreach (var project in preselected)
+			{
+				_selected.Add(project.ProjectId);
+			}
+
+			if (!_profilesLoaded)
+			{
+				try
+				{
+					_profiles = (await ProfileService.GetAllAsync()).ToList();
+					_profilesLoaded = true;
+				}
+				catch (Exception ex)
+				{
+					NotificationService.ShowError($"Couldn't load profiles: {ex.Message}");
+				}
+			}
+		}
+
+		_wasVisible = IsVisible;
+	}
+
+	internal static string? GetBlockedReason(FleetProject project) =>
+		project.SwarmRunId.HasValue ? "Already in a running swarm"
+		: project.AutoPilotActive ? "Auto-pilot is running here"
+		: project.IdeasProcessingActive ? "Working through its ideas one at a time"
+		: null;
+
+	private static string DescribeWork(FleetProject project)
+	{
+		var parts = new List<string> { project.ReadyIdeas == 1 ? "1 idea ready" : $"{project.ReadyIdeas} ideas ready" };
+		if (project.Suggestions > 0)
+		{
+			parts.Add($"{project.Suggestions} to approve");
+		}
+
+		if (project.RunningJobs + project.QueuedJobs > 0)
+		{
+			parts.Add($"{project.RunningJobs + project.QueuedJobs} jobs going");
+		}
+
+		return string.Join(" · ", parts);
+	}
+
+	private string RefillNote => _request.Refill switch
+	{
+		SwarmRefillMode.ProviderPlans => "When the approved ideas run out, each project's coding provider plans the next few changes, on your subscription rather than API credits. They run without asking.",
+		SwarmRefillMode.LeadSuggests => "When the approved ideas run out, each project's Lead suggests more. They wait here for your approval.",
+		_ => "The swarm finishes once the approved ideas are done."
+	};
+
+	internal string Summary
+	{
+		get
+		{
+			if (_selected.Count == 0)
+			{
+				return "Choose at least one project.";
+			}
+
+			var atOnce = _selected.Count * _request.AgentsPerProject;
+			var queueNote = MaxConcurrentJobs > 0 && atOnce > MaxConcurrentJobs
+				? $" The queue runs {MaxConcurrentJobs} jobs at a time, so the rest wait their turn."
+				: "";
+			var ceiling = _request.UsageCeilingPercent is int percent
+				? $" It holds new agents while a provider's limit is above {percent}%,"
+				: " It waits out provider limits,";
+			return $"Up to {atOnce} agent{(atOnce == 1 ? "" : "s")} at once across {_selected.Count} project{(_selected.Count == 1 ? "" : "s")}, {_request.MaxAgents} in all.{queueNote}{ceiling} and stops after {_request.MaxConsecutiveFailures} failure{(_request.MaxConsecutiveFailures == 1 ? "" : "s")} in a row.";
+		}
+	}
+
+	private void Toggle(Guid projectId, bool selected)
+	{
+		if (selected)
+		{
+			_selected.Add(projectId);
+		}
+		else
+		{
+			_selected.Remove(projectId);
+		}
+	}
+
+	private void ToggleAll()
+	{
+		if (_selected.Count == Selectable.Count)
+		{
+			_selected.Clear();
+			return;
+		}
+
+		foreach (var project in Selectable)
+		{
+			_selected.Add(project.ProjectId);
+		}
+	}
+
+	private void OnCeilingChanged(ChangeEventArgs e) =>
+		_request.UsageCeilingPercent = int.TryParse(e.Value?.ToString(), out var percent) ? percent : null;
+
+	private async Task StartAsync()
+	{
+		if (_selected.Count == 0 || _isStarting)
+		{
+			return;
+		}
+
+		_isStarting = true;
+		try
+		{
+			_request.ProjectIds = Projects.Where(p => _selected.Contains(p.ProjectId)).Select(p => p.ProjectId).ToList();
+			var run = await SwarmService.StartAsync(_request);
+			NotificationService.ShowSuccess($"Swarm started: {run.Name}");
+			await IsVisibleChanged.InvokeAsync(false);
+			await OnStarted.InvokeAsync(run);
+		}
+		catch (Exception ex)
+		{
+			NotificationService.ShowError(ex.Message, "Couldn't start the swarm");
+		}
+		finally
+		{
+			_isStarting = false;
+		}
+	}
+
+	private Task CloseAsync() => IsVisibleChanged.InvokeAsync(false);
+}

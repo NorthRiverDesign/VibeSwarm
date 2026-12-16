@@ -2398,6 +2398,195 @@ namespace VibeSwarm.Web.Data.Migrations.Sqlite
                     b.ToTable("Skills");
                 });
 
+            modelBuilder.Entity("VibeSwarm.Shared.Data.SwarmRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("AgentsFailed")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AgentsPerProject")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AgentsStarted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AgentsSucceeded")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ConsecutiveFailures")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("CostUsd")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Goal")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("InputTokens")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("MaxAgents")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("MaxConsecutiveFailures")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("OutputTokens")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PolishEvery")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PremiumRequests")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("ProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Refill")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("StatusMessage")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("StopReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("UsageCeilingPercent")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProfileId");
+
+                    b.HasIndex("Status");
+
+                    b.ToTable("SwarmRuns");
+                });
+
+            modelBuilder.Entity("VibeSwarm.Shared.Data.SwarmRunAgent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("IdeaId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsPolish")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("JobId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("SwarmRunId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JobId");
+
+                    b.HasIndex("ProjectId");
+
+                    b.HasIndex("SwarmRunId", "Outcome");
+
+                    b.ToTable("SwarmRunAgents");
+                });
+
+            modelBuilder.Entity("VibeSwarm.Shared.Data.SwarmRunProject", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("AgentGroupId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ChangesSincePolish")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsDone")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("LastPlannedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("LeadAskedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("PlanFailures")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PlanMisses")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PlanningRounds")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("SwarmRunId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId");
+
+                    b.HasIndex("SwarmRunId", "ProjectId")
+                        .IsUnique();
+
+                    b.ToTable("SwarmRunProjects");
+                });
+
             modelBuilder.Entity("VibeSwarm.Shared.Providers.Provider", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2900,6 +3089,51 @@ namespace VibeSwarm.Web.Data.Migrations.Sqlite
                         .OnDelete(DeleteBehavior.Cascade);
                 });
 
+            modelBuilder.Entity("VibeSwarm.Shared.Data.SwarmRun", b =>
+                {
+                    b.HasOne("VibeSwarm.Shared.Data.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("VibeSwarm.Shared.Data.SwarmRunAgent", b =>
+                {
+                    b.HasOne("VibeSwarm.Shared.Data.Job", null)
+                        .WithMany()
+                        .HasForeignKey("JobId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("VibeSwarm.Shared.Data.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("VibeSwarm.Shared.Data.SwarmRun", null)
+                        .WithMany("Agents")
+                        .HasForeignKey("SwarmRunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("VibeSwarm.Shared.Data.SwarmRunProject", b =>
+                {
+                    b.HasOne("VibeSwarm.Shared.Data.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("VibeSwarm.Shared.Data.SwarmRun", null)
+                        .WithMany("Projects")
+                        .HasForeignKey("SwarmRunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Project");
+                });
+
             modelBuilder.Entity("VibeSwarm.Shared.Data.Idea", b =>
                 {
                     b.Navigation("Attachments");
@@ -2953,6 +3187,13 @@ namespace VibeSwarm.Web.Data.Migrations.Sqlite
                     b.Navigation("Links");
 
                     b.Navigation("ProviderSelections");
+                });
+
+            modelBuilder.Entity("VibeSwarm.Shared.Data.SwarmRun", b =>
+                {
+                    b.Navigation("Agents");
+
+                    b.Navigation("Projects");
                 });
 
             modelBuilder.Entity("VibeSwarm.Shared.Providers.Provider", b =>

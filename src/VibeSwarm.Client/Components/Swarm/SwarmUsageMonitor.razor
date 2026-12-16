@@ -1,0 +1,90 @@
+@using System.Globalization
+
+@* Live usage of every metered provider: its fullest limit window, the swarm's ceiling on it, what
+   one agent lately takes of it, and how many more agents fit before the ceiling. *@
+
+<section class="d-flex flex-column gap-3" aria-label="Usage">
+	<SectionHeader Title="Usage" />
+	@if (Lines.Count == 0)
+	{
+		<p class="small fg-1 mb-0 px-1">
+			No provider has reported its limits yet. They show here, live, once one does.
+		</p>
+	}
+	else
+	{
+		<div class="list-group rounded-9">
+			@foreach (var line in Lines)
+			{
+				<div @key="line.ProviderId" class="list-group-item d-flex flex-column gap-3" data-provider="@line.ProviderName">
+					<div class="d-flex align-items-baseline gap-3 min-w-0">
+						<span class="fw-medium text-truncate me-auto">@line.ProviderName</span>
+						<span class="small fg-1 flex-shrink-0">@line.WindowLabel</span>
+						<span class="fw-semibold tabular-nums flex-shrink-0 @UsageMeter.GetTextColorClass(line.PercentUsed)">@line.PercentUsed%</span>
+					</div>
+					<div class="position-relative">
+						<div class="progress progress-sm" role="progressbar" aria-valuenow="@line.PercentUsed" aria-valuemin="0" aria-valuemax="100"
+							 aria-label="@($"{line.ProviderName} {line.WindowLabel} usage")">
+							<div class="progress-bar @UsageMeter.GetProgressBarClass(line.PercentUsed)" style="width: @(line.PercentUsed)%"></div>
+						</div>
+						@if (CeilingPercent is int ceiling && ceiling < 100)
+						{
+							<span class="swarm-meter-ceiling position-absolute top-0 bottom-0 pe-none" style="inset-inline-start: @(ceiling.ToString(CultureInfo.InvariantCulture))%"
+								  title="@($"Swarms hold new agents above {ceiling}%")" aria-hidden="true"></span>
+						}
+					</div>
+					<span class="small fg-1">@Describe(line)</span>
+				</div>
+			}
+		</div>
+	}
+</section>
+
+@code {
+	[Parameter]
+	public IReadOnlyList<SwarmUsageLine> Lines { get; set; } = [];
+
+	/// <summary>The lowest ceiling among active swarms, drawn on each meter.</summary>
+	[Parameter]
+	public int? CeilingPercent { get; set; }
+
+	[Parameter]
+	public DateTime? NowUtc { get; set; }
+
+	internal string Describe(SwarmUsageLine line)
+	{
+		var now = NowUtc ?? DateTime.UtcNow;
+		var parts = new List<string>();
+		if (line.IsLimitReached)
+		{
+			parts.Add("Limit reached");
+		}
+
+		if (line.AgentsWorking > 0)
+		{
+			parts.Add($"{line.AgentsWorking} swarm agent{(line.AgentsWorking == 1 ? "" : "s")} on it");
+		}
+
+		if (line.PercentPerAgent is int perAgent && perAgent > 0)
+		{
+			parts.Add($"≈{perAgent}% per agent");
+			if (CeilingPercent is int ceiling && !line.IsLimitReached)
+			{
+				var room = Math.Max(0, (ceiling - line.PercentUsed) / perAgent);
+				parts.Add(room == 0 ? $"no room under {ceiling}%" : $"room for ≈{room} more under {ceiling}%");
+			}
+		}
+
+		if (line.ResetsAt is DateTime reset && reset > now)
+		{
+			parts.Add($"resets {reset.FormatRelativeToNow(now)}");
+		}
+
+		if (line.UpdatedAt is DateTime updated)
+		{
+			parts.Add($"read {updated.FormatRelativeToNow(now)}");
+		}
+
+		return string.Join(" · ", parts);
+	}
+}

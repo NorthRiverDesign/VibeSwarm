@@ -84,6 +84,7 @@ public partial class IdeaService
 				ReasoningEffort = spellsOutExecution ? await ResolveJobReasoningAsync(idea.ProjectId, defaultProvider.Id, cancellationToken) : null,
 				AttachedFilesJson = attachmentPaths.Count > 0 ? JsonSerializer.Serialize(attachmentPaths) : null,
 				IterationLoopId = options?.IterationLoopId,
+				SwarmId = options?.SwarmId,
 				CommitModeOverride = options?.CommitModeOverride,
 				Status = JobStatus.New
 			};

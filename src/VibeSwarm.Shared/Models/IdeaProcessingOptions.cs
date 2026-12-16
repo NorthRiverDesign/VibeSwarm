@@ -25,6 +25,10 @@ public sealed class IdeaProcessingOptions
 	[JsonIgnore]
 	public Guid? IterationLoopId { get; set; }
 
+	/// <summary>Swarm id for the job, so agents of one swarm in one project work side by side.</summary>
+	[JsonIgnore]
+	public Guid? SwarmId { get; set; }
+
 	/// <summary>Replaces the project's commit mode for the job. Set on the server only.</summary>
 	[JsonIgnore]
 	public AutoCommitMode? CommitModeOverride { get; set; }

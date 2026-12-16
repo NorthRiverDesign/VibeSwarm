@@ -64,6 +64,9 @@ public static class DataServiceExtensions
 		services.AddScoped<IProviderUsageService, ProviderUsageService>();
 		services.AddScoped<IAutoPilotService, AutoPilotService>();
 		services.AddScoped<AutoPilotService>();
+		services.AddSingleton<SwarmPlanningQueue>();
+		services.AddScoped<SwarmService>();
+		services.AddScoped<ISwarmService>(sp => sp.GetRequiredService<SwarmService>());
 		services.AddScoped<IProjectReleaseService, ProjectReleaseService>();
 		services.AddScoped<IDatabaseService, DatabaseService>();
 		services.AddScoped<ICommonProviderSetupService, CommonProviderSetupService>();

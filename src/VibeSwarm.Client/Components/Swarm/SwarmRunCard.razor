@@ -1,0 +1,225 @@
+@using System.Globalization
+
+@* One active swarm: what it is after, how far through its budget it is, what it has used, where
+   each project stands and which agents are working. Stop is always one tap away; while the swarm
+   finishes its working agents, a second tap cancels them too. *@
+
+<article class="list-group rounded-9" aria-label="@Run.Name" data-run="@Run.Id">
+	<div class="list-group-item d-flex flex-column gap-3 py-5">
+		<div class="d-flex align-items-center gap-3 min-w-0">
+			@if (Run.Status == SwarmRunStatus.Running)
+			{
+				<span class="live-dot flex-shrink-0"></span>
+			}
+			else
+			{
+				<i class="bi @(Run.Status == SwarmRunStatus.Paused ? "bi-pause-circle" : "bi-stop-circle") fg-2 flex-shrink-0"></i>
+			}
+			<h3 class="mb-0 min-w-0 text-break me-auto">@Heading</h3>
+			<span class="small fw-semibold flex-shrink-0 @StatusClass">@StatusText</span>
+		</div>
+		@if (GoalLine is { } goal)
+		{
+			<p class="small fg-1 mb-0 text-break">@goal</p>
+		}
+
+		<div class="swarm-run-bar d-flex rounded-pill overflow-hidden bg-3" role="img" aria-label="@ProgressLabel">
+			@if (Run.AgentsSucceeded > 0)
+			{
+				<span class="bg-data-success" style="width: @Percent(Run.AgentsSucceeded)"></span>
+			}
+			@if (Run.AgentsFailed > 0)
+			{
+				<span class="bg-data-danger" style="width: @Percent(Run.AgentsFailed)"></span>
+			}
+			@if (Run.AgentsWorking > 0)
+			{
+				<span class="bg-data-info" style="width: @Percent(Run.AgentsWorking)"></span>
+			}
+		</div>
+		<div class="d-flex flex-column gap-1">
+			<span class="small tabular-nums">@ProgressLabel</span>
+			<span class="small fg-1 tabular-nums">@ConsumptionLabel</span>
+		</div>
+
+		@if (!string.IsNullOrWhiteSpace(Run.StatusMessage))
+		{
+			<p class="small fg-emphasis-warning mb-0"><i class="bi bi-hourglass-split me-1"></i>@Run.StatusMessage</p>
+		}
+		@if (Run.Status == SwarmRunStatus.Stopping && !string.IsNullOrWhiteSpace(Run.StopReason))
+		{
+			<p class="small fg-1 mb-0">@Run.StopReason Finishing the agents still working.</p>
+		}
+	</div>
+
+	@foreach (var project in Run.Projects.OrderBy(p => p.ProjectName))
+	{
+		<ListRow @key="project.Id" Icon="@(project.IsDone ? "check-circle" : "folder")" IconClass="@(project.IsDone ? "fg-success" : "fg-primary")"
+				 Title="@(project.ProjectName ?? "Project")" Href="@($"/projects/{project.ProjectId}")"
+				 Subtitle="@DescribeProject(project)" />
+	}
+
+	@foreach (var agent in WorkingAgents)
+	{
+		<ListRow @key="agent.Id" Icon="@(agent.IsPolish ? "stars" : "cpu")" IconClass="fg-1" Title="@agent.Title"
+				 Subtitle="@DescribeAgent(agent)"
+				 Href="@(agent.JobId is Guid jobId ? $"/jobs/view/{jobId}" : null)" />
+	}
+
+	<div class="list-group-item d-flex flex-wrap align-items-center gap-3 py-5">
+		@if (Run.Status == SwarmRunStatus.Running)
+		{
+			<button type="button" class="btn-outline theme-secondary" disabled="@IsBusy" @onclick="() => OnPause.InvokeAsync(Run)">
+				<i class="bi bi-pause-fill"></i>Pause
+			</button>
+		}
+		else if (Run.Status == SwarmRunStatus.Paused)
+		{
+			<button type="button" class="btn-outline theme-secondary" disabled="@IsBusy" @onclick="() => OnResume.InvokeAsync(Run)">
+				<i class="bi bi-play-fill"></i>Resume
+			</button>
+		}
+
+		@if (Run.Status == SwarmRunStatus.Stopping)
+		{
+			<button type="button" class="btn-solid theme-danger ms-auto" disabled="@(IsBusy || Run.AgentsWorking == 0)" @onclick="() => OnStop.InvokeAsync((Run, true))">
+				<i class="bi bi-x-octagon-fill"></i>Cancel working agents
+			</button>
+		}
+		else
+		{
+			<button type="button" class="btn-solid theme-danger ms-auto" disabled="@IsBusy" @onclick="() => OnStop.InvokeAsync((Run, false))">
+				<i class="bi bi-stop-fill"></i>Stop
+			</button>
+		}
+	</div>
+</article>
+
+@code {
+	[Parameter, EditorRequired]
+	public SwarmRun Run { get; set; } = default!;
+
+	[Parameter]
+	public bool IsBusy { get; set; }
+
+	[Parameter]
+	public EventCallback<SwarmRun> OnPause { get; set; }
+
+	[Parameter]
+	public EventCallback<SwarmRun> OnResume { get; set; }
+
+	/// <summary>The swarm, and whether to cancel its working agents too.</summary>
+	[Parameter]
+	public EventCallback<(SwarmRun Run, bool Now)> OnStop { get; set; }
+
+	/// <summary>Goals up to this long serve as the heading themselves rather than repeating under it.</summary>
+	private const int GoalAsHeadingMaxLength = 140;
+
+	/// <summary>The swarm's name, or its whole goal when the name is just the goal's opening and the goal is short.</summary>
+	private string Heading => IsNameFromGoal && Run.Goal!.Length <= GoalAsHeadingMaxLength ? Run.Goal : Run.Name;
+
+	private string? GoalLine => string.IsNullOrWhiteSpace(Run.Goal) || Heading == Run.Goal || Run.Goal == Run.Name ? null : Run.Goal;
+
+	private bool IsNameFromGoal => !string.IsNullOrWhiteSpace(Run.Goal)
+		&& Run.Goal.StartsWith(Run.Name.TrimEnd('…'), StringComparison.Ordinal);
+
+	private IEnumerable<SwarmRunAgent> WorkingAgents => Run.Agents.Where(a => a.Outcome == SwarmAgentOutcome.Working);
+
+	private string StatusText => Run.Status switch
+	{
+		SwarmRunStatus.Running when !string.IsNullOrWhiteSpace(Run.StatusMessage) => "Waiting",
+		SwarmRunStatus.Running => "Running",
+		SwarmRunStatus.Paused => "Paused",
+		SwarmRunStatus.Stopping => "Stopping",
+		_ => Run.Status.ToString()
+	};
+
+	private string StatusClass => Run.Status switch
+	{
+		SwarmRunStatus.Running when !string.IsNullOrWhiteSpace(Run.StatusMessage) => "fg-emphasis-warning",
+		SwarmRunStatus.Running => "fg-success",
+		SwarmRunStatus.Stopping => "fg-danger",
+		_ => "fg-1"
+	};
+
+	internal string ProgressLabel
+	{
+		get
+		{
+			var parts = new List<string> { $"{Run.AgentsSucceeded} landed" };
+			if (Run.AgentsFailed > 0)
+			{
+				parts.Add($"{Run.AgentsFailed} failed");
+			}
+
+			parts.Add($"{Run.AgentsWorking} working");
+			parts.Add($"{Run.AgentsStarted} of {Run.MaxAgents} agents used");
+			return string.Join(" · ", parts);
+		}
+	}
+
+	internal string ConsumptionLabel
+	{
+		get
+		{
+			if (Run.InputTokens == 0 && Run.OutputTokens == 0 && Run.CostUsd == 0 && Run.PremiumRequests == 0)
+			{
+				return "Usage shows here as each agent finishes.";
+			}
+
+			var parts = new List<string>
+			{
+				$"{FormatTokens(Run.InputTokens)} in, {FormatTokens(Run.OutputTokens)} out tokens"
+			};
+			if (Run.PremiumRequests > 0)
+			{
+				parts.Add($"{Run.PremiumRequests} premium request{(Run.PremiumRequests == 1 ? "" : "s")}");
+			}
+
+			if (Run.CostUsd > 0)
+			{
+				parts.Add($"{TokenHelper.FormatCost(Run.CostUsd)} at API prices");
+			}
+
+			return string.Join(" · ", parts);
+		}
+	}
+
+	private string Percent(int count) =>
+		(Math.Clamp(count * 100.0 / Math.Max(1, Run.MaxAgents), 0, 100)).ToString("0.##", CultureInfo.InvariantCulture) + "%";
+
+	private string DescribeProject(SwarmRunProject project)
+	{
+		if (!string.IsNullOrWhiteSpace(project.Note))
+		{
+			return project.Note;
+		}
+
+		var agents = Run.Agents.Where(a => a.ProjectId == project.ProjectId).ToList();
+		var working = agents.Count(a => a.Outcome == SwarmAgentOutcome.Working);
+		var landed = agents.Count(a => a.Outcome == SwarmAgentOutcome.Succeeded);
+		return working > 0 || landed > 0
+			? $"{working} working · {landed} landed"
+			: "Waiting for its first agent";
+	}
+
+	private static string DescribeAgent(SwarmRunAgent agent)
+	{
+		var state = agent.JobStatus switch
+		{
+			JobStatus.New or JobStatus.Pending => "Queued",
+			JobStatus.Paused => "Waiting for your answer",
+			JobStatus.Stalled => "Stalled",
+			null => "Starting",
+			_ => agent.IsPolish ? "Polishing" : "Working"
+		};
+		return string.IsNullOrWhiteSpace(agent.ProjectName) ? state : $"{agent.ProjectName} · {state}";
+	}
+
+	private static string FormatTokens(long tokens) => tokens switch
+	{
+		>= 1_000_000 => (tokens / 1_000_000.0).ToString("0.#", CultureInfo.InvariantCulture) + "M",
+		>= 1_000 => (tokens / 1_000.0).ToString("0.#", CultureInfo.InvariantCulture) + "K",
+		_ => tokens.ToString(CultureInfo.InvariantCulture)
+	};
+}
