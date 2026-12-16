@@ -396,8 +396,19 @@ public sealed partial class SwarmService
 			return Truncate($"Planning kept failing, so the swarm stopped. {failed.Note}", SwarmLimits.MessageMaxLength);
 		}
 
-		return run.Refill == SwarmRefillMode.ProviderPlans && !string.IsNullOrWhiteSpace(run.Goal)
-			? "The goal looks met: planning found nothing left to do for it."
+		// Planning, not the refill setting, decides: a project with no Lead plans with its provider too.
+		var plannedOut = run.Projects.Any(rp => rp.PlanMisses >= SwarmLimits.MaxPlanMisses);
+		if (plannedOut && !string.IsNullOrWhiteSpace(run.Goal))
+		{
+			return "The goal looks met: planning found nothing left to do for it.";
+		}
+
+		// Finishing without one agent is a surprise, so say why while the projects' notes still hold it.
+		var note = run.AgentsStarted == 0
+			? run.Projects.Select(rp => rp.Note).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n))
+			: null;
+		return note != null
+			? Truncate($"Finished without starting an agent. {note}", SwarmLimits.MessageMaxLength)
 			: "Ran out of work: every project's backlog is done.";
 	}
 
@@ -407,51 +418,18 @@ public sealed partial class SwarmService
 		switch (run.Refill)
 		{
 			case SwarmRefillMode.ProviderPlans:
-				if (_planning.IsPlanning(rp.Id))
-				{
-					rp.Note = "Planning the next changes...";
-					return;
-				}
-
-				if (rp.PlanMisses >= SwarmLimits.MaxPlanMisses)
-				{
-					if (working == 0)
-					{
-						rp.IsDone = true;
-						rp.Note = string.IsNullOrWhiteSpace(run.Goal)
-							? "Planning found nothing new to do here."
-							: "The goal looks met here: planning found nothing left to do for it.";
-					}
-
-					return;
-				}
-
-				if (rp.PlanFailures >= SwarmLimits.MaxPlanFailures)
-				{
-					if (working == 0)
-					{
-						// The note already holds the provider's error.
-						rp.IsDone = true;
-					}
-
-					return;
-				}
-
-				if ((rp.PlanMisses > 0 || rp.PlanFailures > 0) && rp.LastPlannedAt is DateTime last && now - last < PlanRetryDelay)
-				{
-					return;
-				}
-
-				await StartPlanningAsync(run, rp, executor, cancellationToken);
+				await PlanMoreAsync(run, rp, working, executor, now, cancellationToken);
 				return;
 
 			case SwarmRefillMode.LeadSuggests:
-				if (!hasLead || _lead == null)
+				// With no Lead to ask, or once asking it failed, the project's coding provider plans
+				// toward the goal instead, so the swarm doesn't end before it starts.
+				if (!hasLead || _lead == null || rp.LastPlannedAt != null || _planning.IsPlanning(rp.Id))
 				{
-					if (working == 0)
+					await PlanMoreAsync(run, rp, working, executor, now, cancellationToken);
+					if (!hasLead && _planning.IsPlanning(rp.Id))
 					{
-						rp.IsDone = true;
-						rp.Note = "Backlog done. This project has no Lead to suggest more.";
+						rp.Note = "No Lead here, so its coding provider is planning the next changes...";
 					}
 
 					return;
@@ -461,7 +439,18 @@ public sealed partial class SwarmService
 				{
 					var asked = await _lead.TryStartReviewForSwarmAsync(rp.ProjectId, cancellationToken);
 					rp.LeadAskedAt = now;
-					rp.Note = asked ? "Asked the Lead for more ideas." : "Couldn't ask the Lead for more ideas.";
+					if (!asked)
+					{
+						await PlanMoreAsync(run, rp, working, executor, now, cancellationToken);
+						if (_planning.IsPlanning(rp.Id))
+						{
+							rp.Note = "Couldn't ask the Lead, so the coding provider is planning the next changes...";
+						}
+
+						return;
+					}
+
+					rp.Note = "Asked the Lead for more ideas.";
 					return;
 				}
 
@@ -498,6 +487,47 @@ public sealed partial class SwarmService
 
 				return;
 		}
+	}
+
+	/// <summary>Has the project's coding provider plan the next changes, or calls the project done once planning finds nothing more.</summary>
+	private async Task PlanMoreAsync(SwarmRun run, SwarmRunProject rp, int working, (Guid ProviderId, string? ModelId) executor, DateTime now, CancellationToken cancellationToken)
+	{
+		if (_planning.IsPlanning(rp.Id))
+		{
+			rp.Note = "Planning the next changes...";
+			return;
+		}
+
+		if (rp.PlanMisses >= SwarmLimits.MaxPlanMisses)
+		{
+			if (working == 0)
+			{
+				rp.IsDone = true;
+				rp.Note = string.IsNullOrWhiteSpace(run.Goal)
+					? "Planning found nothing new to do here."
+					: "The goal looks met here: planning found nothing left to do for it.";
+			}
+
+			return;
+		}
+
+		if (rp.PlanFailures >= SwarmLimits.MaxPlanFailures)
+		{
+			if (working == 0)
+			{
+				// The note already holds the provider's error.
+				rp.IsDone = true;
+			}
+
+			return;
+		}
+
+		if ((rp.PlanMisses > 0 || rp.PlanFailures > 0) && rp.LastPlannedAt is DateTime last && now - last < PlanRetryDelay)
+		{
+			return;
+		}
+
+		await StartPlanningAsync(run, rp, executor, cancellationToken);
 	}
 
 	private async Task StartIdeaAgentAsync(SwarmRun run, SwarmRunProject rp, Guid ideaId, string description, CancellationToken cancellationToken)

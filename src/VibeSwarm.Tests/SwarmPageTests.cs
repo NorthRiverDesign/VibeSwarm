@@ -106,6 +106,29 @@ public sealed class SwarmPageTests
 	}
 
 	[Fact]
+	public void Launch_SaysWhatEachRefillChoiceDoes_ForTheChosenProjects()
+	{
+		var led = new FleetProject { ProjectId = Guid.NewGuid(), Name = "Led", ReadyIdeas = 1, LeadConfigured = true };
+		var leadless = new FleetProject { ProjectId = Guid.NewGuid(), Name = "TradeNugget" };
+		var service = new FakeSwarmService(new SwarmOverview { Projects = [led, leadless] });
+		using var context = CreateContext(service);
+
+		var cut = context.Render<SwarmLaunchModal>(parameters => parameters
+			.Add(p => p.IsVisible, true)
+			.Add(p => p.Projects, service.Current.Projects));
+
+		cut.Find($"#swarm-project-{leadless.ProjectId:N}").Change(true);
+		cut.Find("#swarm-refill").Change(nameof(SwarmRefillMode.LeadSuggests));
+		Assert.Contains("TradeNugget has no Lead, so its coding provider plans the next changes instead", cut.Markup);
+		Assert.Contains("Projects without a Lead plan small steps toward it", cut.Markup);
+
+		cut.Find($"#swarm-project-{led.ProjectId:N}").Change(false);
+		cut.Find("#swarm-refill").Change(nameof(SwarmRefillMode.BacklogOnly));
+		Assert.Contains("The chosen projects have none, so it would end at once: choose Plan more.", cut.Markup);
+		Assert.Contains("Choose Plan more to work toward a goal.", cut.Markup);
+	}
+
+	[Fact]
 	public void FleetAdvice_ReadsEachStateAsOneLine()
 	{
 		var now = DateTime.UtcNow;

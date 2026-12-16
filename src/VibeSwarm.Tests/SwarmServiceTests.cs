@@ -217,6 +217,78 @@ public sealed class SwarmServiceTests : IDisposable
 	}
 
 	[Fact]
+	public async Task Tick_AskTheLead_WithNoLead_PlansTowardTheGoalWithTheProvider_InsteadOfFinishing()
+	{
+		using var h = await CreateHarnessAsync();
+		_plans.Batches.Enqueue(["Planned A", "Planned B"]);
+		var run = await h.Service.StartAsync(Request(h.Project.Id, r => { r.Goal = "Pick better stocks"; r.AgentsPerProject = 2; r.Refill = SwarmRefillMode.LeadSuggests; }));
+
+		// No ideas and no Lead: the first tick plans with the provider rather than calling the backlog done.
+		await h.TickAsync(run.Id);
+		Assert.Equal(SwarmRunStatus.Running, (await h.ReloadAsync(run.Id)).Status);
+		await h.WaitForPlanningAsync(run);
+		var request = Assert.Single(_plans.Requests);
+		Assert.Equal(h.Provider.Id, request.ProviderId);
+		Assert.Equal("Pick better stocks", request.Focus);
+
+		await h.TickAsync(run.Id);
+		Assert.Equal(2, await h.Db.Jobs.CountAsync());
+
+		await h.FinishJobsAsync(JobStatus.Completed);
+		for (var round = 0; round < SwarmLimits.MaxPlanMisses; round++)
+		{
+			await h.TickAsync(run.Id);
+			await h.WaitForPlanningAsync(run);
+			await h.Db.SwarmRunProjects.Where(p => p.SwarmRunId == run.Id)
+				.ExecuteUpdateAsync(s => s.SetProperty(p => p.LastPlannedAt, DateTime.UtcNow.AddHours(-1)));
+		}
+
+		await h.TickAsync(run.Id);
+		var done = await h.ReloadAsync(run.Id);
+		Assert.Equal(SwarmRunStatus.Completed, done.Status);
+		Assert.Contains("goal looks met", done.StopReason);
+	}
+
+	[Fact]
+	public async Task Tick_AskTheLead_WhenTheLeadCantBeAsked_PlansWithTheProvider_AndKeepsPlanning()
+	{
+		using var h = await CreateHarnessAsync();
+		await h.Db.Projects.Where(p => p.Id == h.Project.Id).ExecuteUpdateAsync(s => s.SetProperty(p => p.LeadProviderId, h.Provider.Id));
+		h.Lead = new FakeSwarmLead { Starts = false };
+		_plans.Batches.Enqueue(["Planned A"]);
+		_plans.Batches.Enqueue(["Planned B"]);
+		var run = await h.Service.StartAsync(Request(h.Project.Id, r => { r.Goal = "Pick better stocks"; r.Refill = SwarmRefillMode.LeadSuggests; }));
+
+		await h.TickAsync(run.Id);
+		await h.WaitForPlanningAsync(run);
+		Assert.Equal(1, h.Lead.Asked);
+		Assert.Single(_plans.Requests);
+
+		await h.TickAsync(run.Id);
+		await h.FinishJobsAsync(JobStatus.Completed);
+
+		// The Lead was asked once; once it couldn't be, the provider keeps planning for the rest of the run.
+		await h.TickAsync(run.Id);
+		await h.WaitForPlanningAsync(run);
+		Assert.Equal(1, h.Lead.Asked);
+		Assert.Equal(2, _plans.Requests.Count);
+		Assert.Equal(SwarmRunStatus.Running, (await h.ReloadAsync(run.Id)).Status);
+	}
+
+	[Fact]
+	public async Task Tick_SaysWhy_WhenASwarmFinishesWithoutStartingAnAgent()
+	{
+		using var h = await CreateHarnessAsync();
+		var run = await h.Service.StartAsync(Request(h.Project.Id));
+
+		await h.TickAsync(run.Id);
+
+		var done = await h.ReloadAsync(run.Id);
+		Assert.Equal(SwarmRunStatus.Completed, done.Status);
+		Assert.Equal("Finished without starting an agent. Backlog done.", done.StopReason);
+	}
+
+	[Fact]
 	public async Task Tick_AdoptsAnAgentJobThatHasNoRow()
 	{
 		using var h = await CreateHarnessAsync();
@@ -384,8 +456,9 @@ public sealed class SwarmServiceTests : IDisposable
 		public Project Project { get; set; } = default!;
 		public FakeSwarmIdeaService Ideas { get; } = ideas;
 		public FakeSwarmJobService Jobs { get; } = new(db);
+		public FakeSwarmLead? Lead { get; set; }
 
-		public SwarmService Service => new(Db, Ideas, Jobs, new NoUsageService(), queue, NullLogger<SwarmService>.Instance);
+		public SwarmService Service => new(Db, Ideas, Jobs, new NoUsageService(), queue, NullLogger<SwarmService>.Instance, Lead);
 
 		public async Task<Project> AddProjectAsync(string name)
 		{
@@ -533,6 +606,22 @@ public sealed class SwarmServiceTests : IDisposable
 			await db.SaveChangesAsync(cancellationToken);
 			return new SuggestIdeasResult { Success = true, Stage = SuggestIdeasStage.Success, Ideas = created };
 		}
+	}
+
+	private sealed class FakeSwarmLead : ILeadAutomation
+	{
+		public bool Starts { get; init; } = true;
+		public int Asked { get; private set; }
+
+		public Task<bool> TryStartReviewForAutoPilotAsync(Guid projectId, CancellationToken cancellationToken) => Task.FromResult(false);
+
+		public Task<bool> TryStartReviewForSwarmAsync(Guid projectId, CancellationToken cancellationToken)
+		{
+			Asked++;
+			return Task.FromResult(Starts);
+		}
+
+		public Task NudgeOwnerAsync(Project project, string title, string body, CancellationToken cancellationToken) => Task.CompletedTask;
 	}
 
 	private sealed class FakeSwarmJobService(VibeSwarmDbContext db) : FakeJobServiceBase

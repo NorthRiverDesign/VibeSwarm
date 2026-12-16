@@ -14,9 +14,7 @@
 				<textarea id="swarm-goal" class="form-control textarea-autogrow" rows="3" maxlength="@SwarmLimits.GoalMaxLength"
 						  placeholder="Finish the onboarding flow and polish it. Leave empty to keep improving: features with polish between."
 						  @bind="_request.Goal" @bind:event="oninput"></textarea>
-				<span class="form-text">
-					Each project's provider plans small steps toward it once the approved ideas run out, and the swarm stops when there's nothing left to do for it.
-				</span>
+				<span class="form-text">@GoalNote</span>
 			</div>
 
 			<section class="d-flex flex-column gap-3" aria-label="Choose projects">
@@ -249,12 +247,45 @@
 		return string.Join(" · ", parts);
 	}
 
-	private string RefillNote => _request.Refill switch
+	private List<FleetProject> SelectedProjects => Projects.Where(p => _selected.Contains(p.ProjectId)).ToList();
+
+	internal string GoalNote => _request.Refill switch
 	{
-		SwarmRefillMode.ProviderPlans => "When the approved ideas run out, each project's coding provider plans the next few changes, on your subscription rather than API credits. They run without asking.",
-		SwarmRefillMode.LeadSuggests => "When the approved ideas run out, each project's Lead suggests more. They wait here for your approval.",
-		_ => "The swarm finishes once the approved ideas are done."
+		SwarmRefillMode.ProviderPlans => "Each project's provider plans small steps toward it once the approved ideas run out, and the swarm stops when there's nothing left to do for it.",
+		SwarmRefillMode.LeadSuggests => "Projects without a Lead plan small steps toward it once the approved ideas run out. A Lead suggests ideas of its own.",
+		_ => "Finish works only through the approved ideas. Choose Plan more to work toward a goal."
 	};
+
+	internal string RefillNote
+	{
+		get
+		{
+			switch (_request.Refill)
+			{
+				case SwarmRefillMode.ProviderPlans:
+					return "When the approved ideas run out, each project's coding provider plans the next few changes, on your subscription rather than API credits. They run without asking.";
+
+				case SwarmRefillMode.LeadSuggests:
+					var leadless = SelectedProjects.Where(p => !p.LeadConfigured).Select(p => p.Name).ToList();
+					var note = "When the approved ideas run out, each project's Lead suggests more. They wait here for your approval.";
+					return leadless.Count switch
+					{
+						0 => note,
+						1 => $"{note} {leadless[0]} has no Lead, so its coding provider plans the next changes instead, and those run without asking.",
+						_ => $"{note} {JoinNames(leadless)} have no Lead, so their coding providers plan the next changes instead, and those run without asking."
+					};
+
+				default:
+					var selected = SelectedProjects;
+					return selected.Count > 0 && selected.All(p => p.ReadyIdeas == 0)
+						? "The swarm finishes once the approved ideas are done. The chosen projects have none, so it would end at once: choose Plan more."
+						: "The swarm finishes once the approved ideas are done.";
+			}
+		}
+	}
+
+	private static string JoinNames(IReadOnlyList<string> names) =>
+		names.Count <= 2 ? string.Join(" and ", names) : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
 
 	internal string Summary
 	{
