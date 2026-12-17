@@ -2546,6 +2546,45 @@ namespace VibeSwarm.Web.Data.Migrations.MySql
                     b.ToTable("SwarmRunAgents");
                 });
 
+            modelBuilder.Entity("VibeSwarm.Shared.Data.SwarmRunEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Detail")
+                        .HasMaxLength(2000)
+                        .HasColumnType("longtext");
+
+                    b.Property<Guid?>("JobId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("SwarmRunId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SwarmRunId", "CreatedAt");
+
+                    b.ToTable("SwarmRunEvents");
+                });
+
             modelBuilder.Entity("VibeSwarm.Shared.Data.SwarmRunProject", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3121,6 +3160,15 @@ namespace VibeSwarm.Web.Data.Migrations.MySql
 
                     b.HasOne("VibeSwarm.Shared.Data.SwarmRun", null)
                         .WithMany("Agents")
+                        .HasForeignKey("SwarmRunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("VibeSwarm.Shared.Data.SwarmRunEvent", b =>
+                {
+                    b.HasOne("VibeSwarm.Shared.Data.SwarmRun", null)
+                        .WithMany()
                         .HasForeignKey("SwarmRunId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

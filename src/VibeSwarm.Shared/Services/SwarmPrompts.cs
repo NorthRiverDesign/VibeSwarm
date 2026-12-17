@@ -18,17 +18,31 @@ public static class SwarmPrompts
 	private const int MaxContextLength = 3800;
 	private const int MaxRecentWorkItems = 20;
 	private const int MaxGoalInPolish = 400;
+	private const int MaxGoalInBrief = 600;
+	private const int MaxBriefItems = 8;
+	private const int MaxInFlightItems = 8;
+	private const int MaxBriefTitleLength = 160;
 
 	/// <summary>What a planning round looks for when the swarm has no goal: features most often, polish between.</summary>
 	public static string GetFocusArea(int round) => AutoPilotPrompts.GetFocusArea(round);
 
-	public static string BuildPlanningContext(string? goal, int round, int agentsAtOnce, IReadOnlyList<AutoPilotWorkItem> recentWork)
+	/// <param name="inFlight">What the swarm's agents are building in this project right now.</param>
+	public static string BuildPlanningContext(string? goal, int round, int agentsAtOnce, IReadOnlyList<AutoPilotWorkItem> recentWork, IReadOnlyList<string>? inFlight = null)
 	{
 		var sb = new StringBuilder();
 		sb.AppendLine(agentsAtOnce > 1
-			? $"This plans work for an unattended swarm: up to {agentsAtOnce} coding agents build these ideas at the same time, each in its own copy of the repository, and their commits are combined afterwards. Make every idea independent of the others and keep them in different files where you can."
+			? $"This plans work for an unattended swarm: up to {agentsAtOnce} coding agents build these ideas at the same time, each in its own copy of the repository, and their commits are combined afterwards. Split the work by area and keep every idea independent of the others: give each one its own files or module, and never two ideas that change the same function, class or screen."
 			: "This plans work for an unattended coding agent that builds each idea and commits it before the next one starts.");
-		sb.AppendLine("Keep each idea small enough for one session, specific enough to act on, and worth doing. Mix building with finishing: when recent work left rough edges, include fixing them.");
+		sb.AppendLine("Keep each idea small enough for one session, specific enough to act on, and worth doing. Name the part of the code each idea changes. Mix building with finishing: when recent work left rough edges, include fixing them.");
+
+		if (inFlight is { Count: > 0 })
+		{
+			sb.AppendLine("Agents are building these right now. Don't suggest them again, and keep every new idea out of the code they change, so the work combines cleanly:");
+			foreach (var title in inFlight.Take(MaxInFlightItems))
+			{
+				sb.AppendLine($"- {Clip(title, MaxBriefTitleLength)}");
+			}
+		}
 
 		if (string.IsNullOrWhiteSpace(goal))
 		{
@@ -56,6 +70,44 @@ public static class SwarmPrompts
 		}
 
 		return sb.ToString().TrimEnd();
+	}
+
+	/// <summary>
+	/// What an agent is told about the swarm it works in: the goal, what its teammates in the
+	/// project are building right now, and what already landed. Agents work in separate copies of
+	/// the repository and their commits are combined, so it asks each to stay in its lane.
+	/// </summary>
+	public static string BuildAgentBrief(string? goal, IReadOnlyList<string> teammates, IReadOnlyList<string> landed)
+	{
+		var sb = new StringBuilder("## Working in a swarm").AppendLine();
+		sb.AppendLine(string.IsNullOrWhiteSpace(goal)
+			? "You are one agent in a swarm improving this project."
+			: $"You are one agent in a swarm working toward this goal: {Clip(goal.Trim(), MaxGoalInBrief)}");
+		sb.AppendLine("Other agents may work in this project at the same time, each in its own copy of the repository. When you finish, VibeSwarm commits your work and combines it with theirs, so edits to the same lines conflict.");
+
+		if (teammates.Count > 0)
+		{
+			sb.AppendLine().AppendLine("Teammates working right now. Leave their part to them:");
+			foreach (var title in teammates.Take(MaxBriefItems))
+			{
+				sb.AppendLine($"- {Clip(title, MaxBriefTitleLength)}");
+			}
+		}
+
+		if (landed.Count > 0)
+		{
+			sb.AppendLine().AppendLine("Already landed in this swarm and in your copy. Build on it; don't redo it:");
+			foreach (var title in landed.Take(MaxBriefItems))
+			{
+				sb.AppendLine($"- {Clip(title, MaxBriefTitleLength)}");
+			}
+		}
+
+		sb.AppendLine().Append(
+			"Do only your idea, and keep the diff tight: no unrelated refactoring, renaming, reformatting or reordering in shared files. " +
+			"Put new code in new functions or files where that fits the codebase. If your idea needs a teammate's unfinished part, " +
+			"write yours so it fits theirs and leave theirs to them. Fill the details your idea leaves open in the way that best serves the goal.");
+		return sb.ToString();
 	}
 
 	public static string BuildPolishTitle(int changeCount) =>
@@ -92,5 +144,11 @@ public static class SwarmPrompts
 
 		var goalPrompt = sb.Append(footer).ToString();
 		return goalPrompt.Length <= MaxPolishGoalLength ? goalPrompt : goalPrompt[..MaxPolishGoalLength];
+	}
+
+	private static string Clip(string text, int maxLength)
+	{
+		var line = string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+		return line.Length <= maxLength ? line : line[..(maxLength - 1)].TrimEnd() + "…";
 	}
 }

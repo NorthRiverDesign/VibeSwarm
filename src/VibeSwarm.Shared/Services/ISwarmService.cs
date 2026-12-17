@@ -13,6 +13,9 @@ public interface ISwarmService
 
 	Task<SwarmRun?> GetAsync(Guid runId, CancellationToken cancellationToken = default);
 
+	/// <summary>The run page: every agent with what it did, what comes next, and the run's log.</summary>
+	Task<SwarmRunDetail?> GetDetailAsync(Guid runId, CancellationToken cancellationToken = default);
+
 	Task<SwarmRun> StartAsync(SwarmRunRequest request, CancellationToken cancellationToken = default);
 
 	/// <summary>Starts no new agents until resumed. Agents already working finish.</summary>

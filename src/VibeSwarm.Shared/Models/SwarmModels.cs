@@ -47,6 +47,32 @@ public sealed class SwarmOverview
 	public int MaxConcurrentJobs { get; set; }
 }
 
+/// <summary>
+/// Everything one swarm's page shows: the run with every agent and what it did, the ideas it takes
+/// next (or left unbuilt), and its log of decisions.
+/// </summary>
+public sealed class SwarmRunDetail
+{
+	public SwarmRun Run { get; set; } = new();
+
+	/// <summary>
+	/// Approved ideas in the run's projects that no agent has taken yet, in the order the swarm takes
+	/// them. Once the run has finished, the ones it left in the backlog.
+	/// </summary>
+	public List<SwarmQueuedIdea> UpNext { get; set; } = [];
+
+	/// <summary>The run's log, newest first. Rebuilt from its agents for a run older than the log.</summary>
+	public List<SwarmRunEvent> Events { get; set; } = [];
+}
+
+public sealed class SwarmQueuedIdea
+{
+	public Guid IdeaId { get; set; }
+	public Guid ProjectId { get; set; }
+	public string? ProjectName { get; set; }
+	public string Title { get; set; } = string.Empty;
+}
+
 /// <summary>One project as the fleet overview sees it.</summary>
 public sealed class FleetProject
 {

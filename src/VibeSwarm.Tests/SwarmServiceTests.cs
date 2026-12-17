@@ -12,25 +12,36 @@ namespace VibeSwarm.Tests;
 
 public sealed class SwarmServiceTests : IDisposable
 {
-	private readonly SqliteConnection _connection;
+	/// <summary>
+	/// A database file of the test's own, opened on a connection per scope: planning rounds write
+	/// from their own scope while a tick runs, and one connection shared between threads isn't safe.
+	/// </summary>
+	private readonly string _databasePath = Path.Combine(Path.GetTempPath(), $"vibeswarm-swarm-tests-{Guid.NewGuid():N}.db");
 	private readonly ServiceProvider _root;
 	private readonly PlanScript _plans = new();
 
 	public SwarmServiceTests()
 	{
-		_connection = new SqliteConnection("Data Source=:memory:");
-		_connection.Open();
+		var connectionString = new SqliteConnectionStringBuilder
+		{
+			DataSource = _databasePath,
+			Pooling = false,
+			DefaultTimeout = 30
+		}.ToString();
 
 		var services = new ServiceCollection();
 		services.AddLogging();
-		services.AddDbContext<VibeSwarmDbContext>(options => options.UseSqlite(_connection));
+		services.AddDbContext<VibeSwarmDbContext>(options => options.UseSqlite(connectionString));
 		services.AddSingleton(_plans);
 		services.AddScoped<IIdeaService>(sp => new FakeSwarmIdeaService(sp.GetRequiredService<VibeSwarmDbContext>(), sp.GetRequiredService<PlanScript>()));
 		services.AddSingleton<SwarmPlanningQueue>();
 		_root = services.BuildServiceProvider();
 
 		using var scope = _root.CreateScope();
-		scope.ServiceProvider.GetRequiredService<VibeSwarmDbContext>().Database.EnsureCreated();
+		var db = scope.ServiceProvider.GetRequiredService<VibeSwarmDbContext>();
+		db.Database.EnsureCreated();
+		// Readers don't block the writer, as with the real databases.
+		db.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL;");
 	}
 
 	[Fact]
@@ -423,6 +434,179 @@ public sealed class SwarmServiceTests : IDisposable
 		Assert.Equal(2, SwarmService.CountTrailingFailures(agents));
 	}
 
+	[Fact]
+	public async Task Tick_BriefsEachAgentOnTheGoal_ItsTeammates_AndWhatLanded()
+	{
+		using var h = await CreateHarnessAsync();
+		await h.AddIdeasAsync(h.Project.Id, "Add volume filter", "Rank by relative strength");
+		var run = await h.Service.StartAsync(Request(h.Project.Id, r => { r.Goal = "Pick better stocks"; r.AgentsPerProject = 2; }));
+
+		await h.TickAsync(run.Id);
+
+		// Started in the same tick, each knows about the other.
+		var first = h.Ideas.Briefs["Add volume filter"]!;
+		Assert.Contains("Pick better stocks", first);
+		Assert.Contains("Teammates working right now", first);
+		Assert.Contains("- Rank by relative strength", first);
+		var second = h.Ideas.Briefs["Rank by relative strength"]!;
+		Assert.Contains("Teammates working right now", second);
+		Assert.Contains("- Add volume filter", second);
+
+		await h.FinishJobsAsync(JobStatus.Completed);
+		await h.AddIdeasAsync(h.Project.Id, "Add sector caps");
+		await h.TickAsync(run.Id);
+
+		var third = h.Ideas.Briefs["Add sector caps"]!;
+		Assert.Contains("Already landed in this swarm", third);
+		Assert.Contains("- Rank by relative strength", third);
+		Assert.DoesNotContain("Teammates", third);
+	}
+
+	[Fact]
+	public async Task Tick_PlansAroundWhatAgentsAreBuilding_AndNoMoreThanTheBudgetLeaves()
+	{
+		using var h = await CreateHarnessAsync();
+		await h.AddIdeasAsync(h.Project.Id, "Add volume filter");
+		_plans.Batches.Enqueue(["Add sector caps"]);
+		var run = await h.Service.StartAsync(Request(h.Project.Id, r => { r.Goal = "Pick better stocks"; r.AgentsPerProject = 2; r.MaxAgents = 2; r.Refill = SwarmRefillMode.ProviderPlans; }));
+
+		// The first tick starts the backlog's idea; the next plans more beside it.
+		await h.TickAsync(run.Id);
+		await h.TickAsync(run.Id);
+		await h.WaitForPlanningAsync(run);
+
+		var request = Assert.Single(_plans.Requests);
+		Assert.Equal(1, request.IdeaCount);
+		Assert.Contains("building these right now", request.AdditionalContext);
+		Assert.Contains("- Add volume filter", request.AdditionalContext);
+
+		var log = await h.Db.SwarmRunEvents.AsNoTracking().Where(e => e.SwarmRunId == run.Id).ToListAsync();
+		Assert.Contains(log, e => e.Kind == SwarmEventKind.Started);
+		Assert.Contains(log, e => e.Kind == SwarmEventKind.AgentStarted && e.Message == "Add volume filter" && e.JobId != null);
+		Assert.Contains(log, e => e.Kind == SwarmEventKind.Planning && e.Message.Contains("clear of the 1 being built now"));
+		var planned = Assert.Single(log, e => e.Kind == SwarmEventKind.Planned);
+		Assert.Contains("- Add sector caps", planned.Detail);
+	}
+
+	[Fact]
+	public async Task Tick_KeepsAnAgentWorking_UntilTheMergeOfItsOverlappingWorkEnds()
+	{
+		using var h = await CreateHarnessAsync();
+		await h.AddIdeasAsync(h.Project.Id, "Add volume filter");
+		var run = await h.Service.StartAsync(Request(h.Project.Id));
+		await h.TickAsync(run.Id);
+
+		var member = await h.Db.Jobs.SingleAsync();
+		member.Status = JobStatus.Completed;
+		member.CompletedAt = DateTime.UtcNow;
+		member.ChangedFilesCount = 3;
+		member.SessionSummary = "Add a volume filter to the screener";
+		var merge = new Job
+		{
+			ProjectId = h.Project.Id,
+			ProviderId = h.Provider.Id,
+			Title = "Merge an agent's work",
+			GoalPrompt = "Merge",
+			MergeFromBranch = $"vibeswarm/swarm/{member.Id.ToString("N")[..8]}-20261216211804",
+			ParentJobId = member.Id,
+			Status = JobStatus.New
+		};
+		h.Db.Jobs.Add(merge);
+		h.Db.ProviderUsageRecords.Add(new ProviderUsageRecord { ProviderId = h.Provider.Id, JobId = merge.Id, CostUsd = 0.5m });
+		await h.Db.SaveChangesAsync();
+
+		await h.TickAsync(run.Id);
+
+		var merging = await h.ReloadAsync(run.Id);
+		Assert.Equal(SwarmRunStatus.Running, merging.Status);
+		Assert.Equal(0, merging.AgentsSucceeded);
+		Assert.Equal(0.5m, merging.CostUsd);
+		Assert.Equal(SwarmAgentOutcome.Working, (await h.Db.SwarmRunAgents.AsNoTracking().SingleAsync()).Outcome);
+		Assert.Contains("Merging", (await h.Db.SwarmRunProjects.AsNoTracking().SingleAsync()).Note);
+		var detail = await h.Service.GetDetailAsync(run.Id);
+		Assert.Equal(merge.Id, Assert.Single(detail!.Run.Agents).MergeJobId);
+		Assert.Contains(detail.Events, e => e.Kind == SwarmEventKind.Overlapped && e.JobId == merge.Id);
+
+		// Another tick while the merge runs doesn't log the overlap again.
+		await h.TickAsync(run.Id);
+		Assert.Equal(1, await h.Db.SwarmRunEvents.CountAsync(e => e.Kind == SwarmEventKind.Overlapped));
+
+		await h.Db.Jobs.Where(j => j.Id == merge.Id).ExecuteUpdateAsync(s => s
+			.SetProperty(j => j.Status, JobStatus.Completed)
+			.SetProperty(j => j.CompletedAt, DateTime.UtcNow));
+		await h.TickAsync(run.Id);
+
+		var finished = await h.ReloadAsync(run.Id);
+		Assert.Equal(SwarmRunStatus.Completed, finished.Status);
+		Assert.Equal(1, finished.AgentsSucceeded);
+		var log = await h.Db.SwarmRunEvents.AsNoTracking().Where(e => e.SwarmRunId == run.Id).ToListAsync();
+		var landed = Assert.Single(log, e => e.Kind == SwarmEventKind.Landed);
+		Assert.Equal("Add a volume filter to the screener", landed.Message);
+		Assert.Contains("Merged in", landed.Detail);
+		Assert.Contains(log, e => e.Kind == SwarmEventKind.Finished && e.Message.StartsWith("1 landed", StringComparison.Ordinal));
+	}
+
+	[Fact]
+	public async Task GetDetail_ListsWhatComesNext_AndWhatEachAgentDid()
+	{
+		using var h = await CreateHarnessAsync();
+		await h.AddIdeasAsync(h.Project.Id, "One", "Two", "Three");
+		var run = await h.Service.StartAsync(Request(h.Project.Id, r => r.AgentsPerProject = 1));
+		await h.TickAsync(run.Id);
+		await h.Db.Jobs.ExecuteUpdateAsync(s => s
+			.SetProperty(j => j.Status, JobStatus.Processing)
+			.SetProperty(j => j.StartedAt, DateTime.UtcNow)
+			.SetProperty(j => j.CurrentActivity, "Running tests"));
+
+		var detail = await h.Service.GetDetailAsync(run.Id);
+
+		Assert.NotNull(detail);
+		Assert.Equal(["Two", "Three"], detail.UpNext.Select(i => i.Title));
+		Assert.All(detail.UpNext, i => Assert.Equal(h.Project.Name, i.ProjectName));
+		var agent = Assert.Single(detail.Run.Agents);
+		Assert.Equal(JobStatus.Processing, agent.JobStatus);
+		Assert.Equal("Running tests", agent.Activity);
+		Assert.Equal(SwarmEventKind.AgentStarted, detail.Events[0].Kind);
+		Assert.Equal(SwarmEventKind.Started, detail.Events[^1].Kind);
+		Assert.Null(await h.Service.GetDetailAsync(Guid.NewGuid()));
+	}
+
+	[Fact]
+	public async Task GetDetail_TellsTheStoryOfARunOlderThanTheLog_FromItsAgents()
+	{
+		using var h = await CreateHarnessAsync();
+		var started = DateTime.UtcNow.AddHours(-2);
+		var memberId = Guid.NewGuid();
+		h.Db.Jobs.Add(new Job { Id = memberId, ProjectId = h.Project.Id, ProviderId = h.Provider.Id, Title = "Add filter", GoalPrompt = "Add filter", Status = JobStatus.Completed, SessionSummary = "Add a volume filter", ChangedFilesCount = 3, CreatedAt = started });
+		var mergeId = Guid.NewGuid();
+		h.Db.Jobs.Add(new Job { Id = mergeId, ProjectId = h.Project.Id, ProviderId = h.Provider.Id, Title = "Merge", GoalPrompt = "Merge", Status = JobStatus.Completed, MergeFromBranch = $"vibeswarm/swarm/{memberId.ToString("N")[..8]}-20261216211804", CreatedAt = started.AddMinutes(5) });
+		var run = new SwarmRun
+		{
+			Name = "Old swarm",
+			Status = SwarmRunStatus.Completed,
+			CreatedAt = started,
+			FinishedAt = started.AddMinutes(13),
+			AgentsStarted = 1,
+			AgentsSucceeded = 1,
+			StopReason = "Used its budget of 1 agents.",
+			Projects = [new SwarmRunProject { ProjectId = h.Project.Id }],
+			Agents = [new SwarmRunAgent { ProjectId = h.Project.Id, JobId = memberId, Title = "Add filter", Outcome = SwarmAgentOutcome.Succeeded, StartedAt = started, FinishedAt = started.AddMinutes(4) }]
+		};
+		h.Db.SwarmRuns.Add(run);
+		await h.Db.SaveChangesAsync();
+		h.Db.ChangeTracker.Clear();
+
+		var detail = await h.Service.GetDetailAsync(run.Id);
+
+		Assert.NotNull(detail);
+		Assert.Equal(mergeId, Assert.Single(detail.Run.Agents).MergeJobId);
+		Assert.Equal(
+			[SwarmEventKind.Finished, SwarmEventKind.Landed, SwarmEventKind.Overlapped, SwarmEventKind.AgentStarted, SwarmEventKind.Started],
+			detail.Events.Select(e => e.Kind));
+		Assert.Contains(detail.Events, e => e.Kind == SwarmEventKind.Landed && e.Message == "Add a volume filter");
+		Assert.Contains(detail.Events, e => e.Kind == SwarmEventKind.Finished && e.Message.Contains("Used its budget"));
+	}
+
 	private static SwarmRunRequest Request(Guid projectId, Action<SwarmRunRequest>? configure = null)
 	{
 		var request = new SwarmRunRequest { ProjectIds = [projectId], PolishEvery = 0, Refill = SwarmRefillMode.BacklogOnly };
@@ -446,7 +630,16 @@ public sealed class SwarmServiceTests : IDisposable
 	public void Dispose()
 	{
 		_root.Dispose();
-		_connection.Dispose();
+		foreach (var path in new[] { _databasePath, _databasePath + "-wal", _databasePath + "-shm" })
+		{
+			try
+			{
+				File.Delete(path);
+			}
+			catch (IOException)
+			{
+			}
+		}
 	}
 
 	private sealed class Harness(IServiceScope scope, VibeSwarmDbContext db, Provider provider, SwarmPlanningQueue queue, FakeSwarmIdeaService ideas) : IDisposable
@@ -559,6 +752,9 @@ public sealed class SwarmServiceTests : IDisposable
 	{
 		public List<Guid> Converted { get; } = [];
 
+		/// <summary>The brief each converted idea's job was given, by idea description.</summary>
+		public Dictionary<string, string?> Briefs { get; } = [];
+
 		public override async Task<Job?> ConvertToJobAsync(Guid ideaId, IdeaProcessingOptions? options = null, CancellationToken cancellationToken = default)
 		{
 			var idea = await db.Ideas.FirstAsync(i => i.Id == ideaId, cancellationToken);
@@ -578,6 +774,7 @@ public sealed class SwarmServiceTests : IDisposable
 			idea.IsProcessing = true;
 			await db.SaveChangesAsync(cancellationToken);
 			Converted.Add(ideaId);
+			Briefs[idea.Description] = options?.PromptAppendix;
 			return job;
 		}
 

@@ -212,9 +212,100 @@ public class SwarmRunAgent
 	[NotMapped]
 	public string? ProjectName { get; set; }
 
-	/// <summary>For status responses: where a working agent's job stands, such as queued or running.</summary>
+	/// <summary>For status responses: where the agent's job stands, such as queued or running.</summary>
 	[NotMapped]
 	public JobStatus? JobStatus { get; set; }
+
+	/// <summary>For status responses: what a running agent is doing right now, such as "Running tests…".</summary>
+	[NotMapped]
+	public string? Activity { get; set; }
+
+	/// <summary>For status responses: how far through its steps a running agent is, such as "3 of 5".</summary>
+	[NotMapped]
+	public string? ActivityProgress { get; set; }
+
+	/// <summary>For the run page: when the agent's job started running, as opposed to being queued.</summary>
+	[NotMapped]
+	public DateTime? JobStartedAt { get; set; }
+
+	/// <summary>For the run page: the agent's own one-line summary of what it changed.</summary>
+	[NotMapped]
+	public string? Summary { get; set; }
+
+	[NotMapped]
+	public string? CommitHash { get; set; }
+
+	[NotMapped]
+	public int? ChangedFiles { get; set; }
+
+	/// <summary>For the run page: why the job failed, or what it noted, such as work kept on a branch.</summary>
+	[NotMapped]
+	public string? Notice { get; set; }
+
+	/// <summary>
+	/// The job merging this agent's work in, when it overlapped work another agent landed first.
+	/// The agent counts as working until that merge ends, and its outcome is the merge's.
+	/// </summary>
+	[NotMapped]
+	public Guid? MergeJobId { get; set; }
+
+	[NotMapped]
+	public JobStatus? MergeJobStatus { get; set; }
+}
+
+public enum SwarmEventKind
+{
+	Started = 0,
+	Planning = 1,
+	Planned = 2,
+	PlannedNothing = 3,
+	PlanFailed = 4,
+	LeadAsked = 5,
+	AgentStarted = 6,
+	PolishStarted = 7,
+	Landed = 8,
+	Failed = 9,
+	NoChange = 10,
+	Interrupted = 11,
+
+	/// <summary>An agent's work overlapped work that landed first; a merge job combines the two.</summary>
+	Overlapped = 12,
+	Waiting = 13,
+	Paused = 14,
+	Resumed = 15,
+	Stopping = 16,
+	Finished = 17
+}
+
+/// <summary>
+/// One step in a swarm's log: a decision it made (planned these changes, gave this idea to an
+/// agent, held new agents for usage) or something that happened to its agents (landed, failed,
+/// overlapped another agent's work). The run page reads it as the swarm's story.
+/// </summary>
+public class SwarmRunEvent
+{
+	public Guid Id { get; set; } = Guid.NewGuid();
+	public Guid SwarmRunId { get; set; }
+
+	/// <summary>The project it happened in, if it concerns one.</summary>
+	public Guid? ProjectId { get; set; }
+
+	/// <summary>The job it concerns, if any, so the log links to it.</summary>
+	public Guid? JobId { get; set; }
+
+	public SwarmEventKind Kind { get; set; }
+
+	[StringLength(SwarmLimits.MessageMaxLength)]
+	public string Message { get; set; } = string.Empty;
+
+	/// <summary>More lines, such as the titles of the changes a planning round came up with.</summary>
+	[StringLength(SwarmLimits.EventDetailMaxLength)]
+	public string? Detail { get; set; }
+
+	public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+	[NotMapped]
+	public string? ProjectName { get; set; }
 }
 
 public static class SwarmLimits
@@ -223,6 +314,10 @@ public static class SwarmLimits
 	public const int MessageMaxLength = 500;
 	public const int TitleMaxLength = 300;
 	public const int GoalMaxLength = 2000;
+	public const int EventDetailMaxLength = 2000;
+
+	/// <summary>Log entries the run page shows, newest first.</summary>
+	public const int MaxEventsShown = 200;
 
 	public const int MinPolishEvery = 0;
 	public const int MaxPolishEvery = 20;

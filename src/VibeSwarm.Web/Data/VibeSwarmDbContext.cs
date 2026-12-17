@@ -59,6 +59,7 @@ public class VibeSwarmDbContext : IdentityDbContext<ApplicationUser, IdentityRol
 	public DbSet<SwarmRun> SwarmRuns { get; set; }
 	public DbSet<SwarmRunProject> SwarmRunProjects { get; set; }
 	public DbSet<SwarmRunAgent> SwarmRunAgents { get; set; }
+	public DbSet<SwarmRunEvent> SwarmRunEvents { get; set; }
 	public DbSet<PushSubscription> PushSubscriptions { get; set; }
 
 	protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -665,6 +666,20 @@ public class VibeSwarmDbContext : IdentityDbContext<ApplicationUser, IdentityRol
 				.OnDelete(DeleteBehavior.SetNull);
 			entity.HasIndex(e => new { e.SwarmRunId, e.Outcome });
 			entity.HasIndex(e => e.JobId);
+		});
+
+		modelBuilder.Entity<SwarmRunEvent>(entity =>
+		{
+			entity.HasKey(e => e.Id);
+			entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(20);
+			entity.Property(e => e.Message).HasMaxLength(SwarmLimits.MessageMaxLength);
+			entity.Property(e => e.Detail).HasMaxLength(SwarmLimits.EventDetailMaxLength);
+			// No navigation from the run: its rows ride along on every status poll, the log doesn't.
+			entity.HasOne<SwarmRun>()
+				.WithMany()
+				.HasForeignKey(e => e.SwarmRunId)
+				.OnDelete(DeleteBehavior.Cascade);
+			entity.HasIndex(e => new { e.SwarmRunId, e.CreatedAt });
 		});
 
 		modelBuilder.Entity<PushSubscription>(entity =>

@@ -113,19 +113,7 @@ else
 					{
 						<ListRow @key="run.Id" Icon="@(run.Status == SwarmRunStatus.Completed ? "check-circle" : "stop-circle")"
 								 IconClass="@(run.Status == SwarmRunStatus.Completed ? "fg-success" : "fg-2")"
-								 Title="@run.Name" Subtitle="@DescribeRecent(run)">
-							<p class="small mb-0">@(run.StopReason ?? "Finished.")</p>
-							@if (!string.IsNullOrWhiteSpace(run.Goal) && run.Goal != run.Name)
-							{
-								<p class="small fg-1 mb-0 text-break">@run.Goal</p>
-							}
-							<p class="small fg-1 mb-0">@string.Join(", ", run.Projects.Select(p => p.ProjectName))</p>
-							<div>
-								<button type="button" class="btn-outline theme-secondary" @onclick="() => OpenLaunch(null, run)">
-									<i class="bi bi-arrow-repeat"></i>Run again
-								</button>
-							</div>
-						</ListRow>
+								 Title="@run.Name" Subtitle="@DescribeRecent(run)" Href="@($"/swarm/{run.Id}")" />
 					}
 				</div>
 			</section>
@@ -169,6 +157,10 @@ else
 @code {
 	private static readonly TimeSpan ActiveRefresh = TimeSpan.FromSeconds(4);
 	private static readonly TimeSpan IdleRefresh = TimeSpan.FromSeconds(20);
+
+	/// <summary>A swarm to start again, from its page's Run again: opens the launcher filled in from it.</summary>
+	[SupplyParameterFromQuery(Name = "again")]
+	public Guid? Again { get; set; }
 
 	private SwarmOverview? _overview;
 	private string? _loadError;
@@ -232,6 +224,28 @@ else
 
 		await RefreshAsync();
 		_timer = new Timer(_ => _ = InvokeAsync(RefreshAsync), null, _interval, _interval);
+		await OpenAgainAsync();
+	}
+
+	private async Task OpenAgainAsync()
+	{
+		if (Again is not Guid runId || _overview == null)
+		{
+			return;
+		}
+
+		try
+		{
+			var run = _overview.RecentRuns.FirstOrDefault(r => r.Id == runId) ?? await SwarmService.GetAsync(runId);
+			if (run != null)
+			{
+				OpenLaunch(null, run);
+			}
+		}
+		catch (Exception ex)
+		{
+			NotificationService.ShowError(ex.Message, "Couldn't load that swarm");
+		}
 	}
 
 	private Task OnAppResumedAsync() => InvokeAsync(RefreshAsync);

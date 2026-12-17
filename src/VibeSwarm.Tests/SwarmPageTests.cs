@@ -156,6 +156,152 @@ public sealed class SwarmPageTests
 		Assert.Contains("Don't add features", polish);
 	}
 
+	[Fact]
+	public void ActiveSwarmCard_SaysWhatEachAgentIsDoing_AndLinksToTheRunPage()
+	{
+		var run = Run(SwarmRunStatus.Running);
+		run.Agents[0].Activity = "Running tests…";
+		run.Agents.Add(new SwarmRunAgent
+		{
+			ProjectId = run.Projects[0].ProjectId,
+			Title = "Add import",
+			Outcome = SwarmAgentOutcome.Working,
+			JobId = Guid.NewGuid(),
+			JobStatus = JobStatus.Completed,
+			MergeJobId = Guid.NewGuid(),
+			MergeJobStatus = JobStatus.Processing
+		});
+		using var context = CreateContext(new FakeSwarmService(Overview(run)));
+
+		var cut = context.Render<Swarm>();
+
+		cut.WaitForAssertion(() => Assert.Contains("Running tests…", cut.Markup));
+		Assert.Contains("Merging its work with another agent's", cut.Markup);
+		Assert.Contains($"/jobs/view/{run.Agents[^1].MergeJobId}", cut.Markup);
+		Assert.NotEmpty(cut.FindAll($"[data-run='{run.Id}'] a[href='/swarm/{run.Id}']"));
+	}
+
+	[Fact]
+	public void RunPage_ShowsWhatIsWorkingNextLandedAndMissed_AndTheLog()
+	{
+		var run = Run(SwarmRunStatus.Running);
+		var projectId = run.Projects[0].ProjectId;
+		run.Projects[0].Note = "Planning the next changes...";
+		run.Agents[0].Activity = "Running tests…";
+		run.Agents[0].ActivityProgress = "3 of 5";
+		run.Agents[1].Summary = "Add CSV export endpoint";
+		run.Agents[1].ChangedFiles = 4;
+		run.Agents[1].CommitHash = "0dda492789ca3f6f";
+		run.Agents[1].JobId = Guid.NewGuid();
+		run.Agents[3].Notice = "Build failed: 2 tests failing\nmore";
+		var service = new FakeSwarmService(Overview(run))
+		{
+			Detail = new SwarmRunDetail
+			{
+				Run = run,
+				UpNext = [new SwarmQueuedIdea { IdeaId = Guid.NewGuid(), ProjectId = projectId, ProjectName = "VibeSwarm", Title = "Add XLSX export" }],
+				Events =
+				[
+					new SwarmRunEvent { Kind = SwarmEventKind.Overlapped, Message = "Add import", Detail = "Its changes overlap work another agent landed first.", JobId = Guid.NewGuid(), CreatedAt = DateTime.UtcNow },
+					new SwarmRunEvent { Kind = SwarmEventKind.Planned, Message = "2 changes toward the goal.", Detail = "- Add XLSX export\n- Add import", CreatedAt = DateTime.UtcNow.AddMinutes(-1) }
+				]
+			}
+		};
+		using var context = CreateContext(service);
+
+		var cut = context.Render<SwarmRunView>(parameters => parameters.Add(p => p.RunId, run.Id));
+
+		cut.WaitForAssertion(() => Assert.Contains("Up next (1)", cut.Markup));
+		var now = cut.Find("[data-testid=swarm-run-now]");
+		Assert.Contains("Running tests… (3 of 5)", now.TextContent);
+		Assert.Contains("Planning the next changes...", now.TextContent);
+		Assert.Contains("Add XLSX export", cut.Find("[data-testid=swarm-run-next]").TextContent);
+		var landed = cut.Find("[data-testid=swarm-run-landed]").TextContent;
+		Assert.Contains("Landed (2)", landed);
+		Assert.Contains("Add CSV export endpoint", landed);
+		Assert.Contains("4 files · 0dda492", landed);
+		var missed = cut.Find("[data-testid=swarm-run-missed]").TextContent;
+		Assert.Contains("Build failed: 2 tests failing", missed);
+		Assert.DoesNotContain("more", missed);
+		var log = cut.Find("[data-testid=swarm-run-log]").TextContent;
+		Assert.Contains("Overlapped", log);
+		Assert.Contains("- Add XLSX export", log);
+		Assert.Contains("Open job", log);
+
+		cut.FindAll("[data-testid=swarm-run-summary] button").Single(b => b.TextContent.Trim() == "Stop").Click();
+		cut.WaitForAssertion(() => Assert.Equal([(run.Id, false)], service.StopCalls));
+	}
+
+	[Fact]
+	public void RunPage_ForAFinishedRun_ListsWhatItLeftInTheBacklog_AndOffersToRunItAgain()
+	{
+		var run = Run(SwarmRunStatus.Completed);
+		run.Agents.RemoveAt(0);
+		run.FinishedAt = DateTime.UtcNow.AddMinutes(-5);
+		run.StopReason = "Used its budget of 4 agents.";
+		var service = new FakeSwarmService(Overview())
+		{
+			Detail = new SwarmRunDetail
+			{
+				Run = run,
+				UpNext = [new SwarmQueuedIdea { IdeaId = Guid.NewGuid(), ProjectId = run.Projects[0].ProjectId, Title = "Add earnings blackout" }]
+			}
+		};
+		using var context = CreateContext(service);
+
+		var cut = context.Render<SwarmRunView>(parameters => parameters.Add(p => p.RunId, run.Id));
+
+		cut.WaitForAssertion(() => Assert.Contains("Left in the backlog (1)", cut.Markup));
+		Assert.Contains("Used its budget of 4 agents.", cut.Markup);
+		Assert.Empty(cut.FindAll("[data-testid=swarm-run-now]"));
+		Assert.NotNull(cut.Find($"a[href='/swarm?again={run.Id}']"));
+		Assert.DoesNotContain(cut.FindAll("button"), b => b.TextContent.Trim() == "Stop");
+	}
+
+	[Fact]
+	public void RunAgain_FromARunsPage_OpensTheLauncherFilledInFromThatRun()
+	{
+		var recent = Run(SwarmRunStatus.Completed);
+		recent.FinishedAt = DateTime.UtcNow.AddMinutes(-5);
+		var overview = Overview();
+		overview.RecentRuns = [recent];
+		using var context = CreateContext(new FakeSwarmService(overview));
+		context.Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().NavigateTo($"/swarm?again={recent.Id}");
+
+		var cut = context.Render<Swarm>();
+
+		cut.WaitForAssertion(() =>
+		{
+			var launcher = cut.FindComponent<SwarmLaunchModal>().Instance;
+			Assert.True(launcher.IsVisible);
+			Assert.Equal(recent.Id, launcher.CopyFrom?.Id);
+			Assert.Equal([recent.Projects[0].ProjectId], launcher.PreselectedProjectIds);
+		});
+	}
+
+	[Fact]
+	public void AgentBrief_TellsAnAgentTheGoal_ItsTeammates_AndWhatLanded_WithinBounds()
+	{
+		var many = Enumerable.Range(1, 30).Select(i => $"Teammate change {i} " + new string('x', 400)).ToList();
+
+		var brief = SwarmPrompts.BuildAgentBrief("Pick better stocks", ["Add volume filter"], ["Rank by relative strength"]);
+		Assert.Contains("Pick better stocks", brief);
+		Assert.Contains("- Add volume filter", brief);
+		Assert.Contains("- Rank by relative strength", brief);
+		Assert.Contains("Do only your idea", brief);
+
+		var alone = SwarmPrompts.BuildAgentBrief(null, [], []);
+		Assert.DoesNotContain("Teammates", alone);
+		Assert.Contains("improving this project", alone);
+
+		var bounded = SwarmPrompts.BuildAgentBrief(new string('g', 5000), many, many);
+		Assert.True(bounded.Length <= 4000, $"The brief ran to {bounded.Length} characters.");
+
+		var planning = SwarmPrompts.BuildPlanningContext("Pick better stocks", 0, 2, [], ["Add volume filter"]);
+		Assert.Contains("building these right now", planning);
+		Assert.Contains("- Add volume filter", planning);
+	}
+
 	private static SwarmOverview Overview(params SwarmRun[] runs) => new()
 	{
 		ActiveRuns = [.. runs],
@@ -211,6 +357,8 @@ public sealed class SwarmPageTests
 
 		public Task<SwarmOverview> GetOverviewAsync(CancellationToken cancellationToken = default) => Task.FromResult(Current);
 		public Task<SwarmRun?> GetAsync(Guid runId, CancellationToken cancellationToken = default) => Task.FromResult<SwarmRun?>(null);
+		public SwarmRunDetail? Detail { get; set; }
+		public Task<SwarmRunDetail?> GetDetailAsync(Guid runId, CancellationToken cancellationToken = default) => Task.FromResult(Detail);
 
 		public Task<SwarmRun> StartAsync(SwarmRunRequest request, CancellationToken cancellationToken = default)
 		{

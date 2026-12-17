@@ -1,0 +1,85 @@
+@using System.Globalization
+
+@* A swarm's progress against its budget: a bar stacking landed, failed and working agents, the
+   counts in words, and what its agents have used so far. *@
+
+<div class="swarm-run-bar d-flex rounded-pill overflow-hidden bg-3" role="img" aria-label="@ProgressLabel">
+	@if (Run.AgentsSucceeded > 0)
+	{
+		<span class="bg-data-success" style="width: @Percent(Run.AgentsSucceeded)"></span>
+	}
+	@if (Run.AgentsFailed > 0)
+	{
+		<span class="bg-data-danger" style="width: @Percent(Run.AgentsFailed)"></span>
+	}
+	@if (Run.AgentsWorking > 0)
+	{
+		<span class="bg-data-info" style="width: @Percent(Run.AgentsWorking)"></span>
+	}
+</div>
+<div class="d-flex flex-column gap-1">
+	<span class="small tabular-nums">@ProgressLabel</span>
+	<span class="small fg-1 tabular-nums">@ConsumptionLabel</span>
+</div>
+
+@code {
+	[Parameter, EditorRequired]
+	public SwarmRun Run { get; set; } = default!;
+
+	internal string ProgressLabel
+	{
+		get
+		{
+			var parts = new List<string> { $"{Run.AgentsSucceeded} landed" };
+			if (Run.AgentsFailed > 0)
+			{
+				parts.Add($"{Run.AgentsFailed} failed");
+			}
+
+			if (Run.IsActive)
+			{
+				parts.Add($"{Run.AgentsWorking} working");
+			}
+
+			parts.Add($"{Run.AgentsStarted} of {Run.MaxAgents} agents used");
+			return string.Join(" · ", parts);
+		}
+	}
+
+	internal string ConsumptionLabel
+	{
+		get
+		{
+			if (Run.InputTokens == 0 && Run.OutputTokens == 0 && Run.CostUsd == 0 && Run.PremiumRequests == 0)
+			{
+				return Run.IsActive ? "Usage shows here as each agent finishes." : "No usage was reported.";
+			}
+
+			var parts = new List<string>
+			{
+				$"{FormatTokens(Run.InputTokens)} in, {FormatTokens(Run.OutputTokens)} out tokens"
+			};
+			if (Run.PremiumRequests > 0)
+			{
+				parts.Add($"{Run.PremiumRequests} premium request{(Run.PremiumRequests == 1 ? "" : "s")}");
+			}
+
+			if (Run.CostUsd > 0)
+			{
+				parts.Add($"{TokenHelper.FormatCost(Run.CostUsd)} at API prices");
+			}
+
+			return string.Join(" · ", parts);
+		}
+	}
+
+	private string Percent(int count) =>
+		(Math.Clamp(count * 100.0 / Math.Max(1, Run.MaxAgents), 0, 100)).ToString("0.##", CultureInfo.InvariantCulture) + "%";
+
+	private static string FormatTokens(long tokens) => tokens switch
+	{
+		>= 1_000_000 => (tokens / 1_000_000.0).ToString("0.#", CultureInfo.InvariantCulture) + "M",
+		>= 1_000 => (tokens / 1_000.0).ToString("0.#", CultureInfo.InvariantCulture) + "K",
+		_ => tokens.ToString(CultureInfo.InvariantCulture)
+	};
+}

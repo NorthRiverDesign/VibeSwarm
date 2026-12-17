@@ -1,0 +1,438 @@
+@page "/swarm/{RunId:guid}"
+@attribute [Authorize]
+@implements IDisposable
+@inject ISwarmService SwarmService
+@inject NotificationService NotificationService
+@inject NavigationManager Navigation
+@inject IServiceProvider ServiceProvider
+
+@* One swarm from above: where it stands, what each agent is doing now, what it takes next, what
+   landed and what didn't, and its log of every decision, newest first. It refreshes every few
+   seconds while the swarm is active. *@
+
+<PageHeader Title="@(_detail?.Run.Name ?? "Swarm")" BackHref="/swarm" BackLabel="Swarm" />
+
+@if (_detail == null)
+{
+	@if (_notFound)
+	{
+		<EmptyState Icon="hexagon" Title="Swarm not found" Message="It may have been removed." />
+	}
+	else if (_loadError != null)
+	{
+		<Alert Type="Alert.AlertType.Danger">@_loadError</Alert>
+	}
+	else
+	{
+		<LoadingSpinner Text="Loading the swarm..." />
+	}
+}
+else
+{
+	<div class="d-flex flex-column gap-7">
+		<section class="list-group rounded-9" aria-label="Summary" data-testid="swarm-run-summary">
+			<div class="list-group-item d-flex flex-column gap-3 py-5">
+				<div class="d-flex align-items-center gap-3 min-w-0">
+					@if (Run.Status == SwarmRunStatus.Running)
+					{
+						<span class="live-dot flex-shrink-0"></span>
+					}
+					else
+					{
+						<i class="bi @StatusIcon flex-shrink-0 @StatusClass"></i>
+					}
+					<span class="fw-semibold me-auto @StatusClass">@StatusText</span>
+					<span class="small fg-1 tabular-nums flex-shrink-0">@TimingLabel</span>
+				</div>
+				@if (!string.IsNullOrWhiteSpace(Run.Goal))
+				{
+					<p class="mb-0 text-break white-space-pre-wrap">@Run.Goal</p>
+				}
+				<SwarmRunProgress Run="Run" />
+				@if (!string.IsNullOrWhiteSpace(Run.StatusMessage))
+				{
+					<p class="small fg-emphasis-warning mb-0"><i class="bi bi-hourglass-split me-1"></i>@Run.StatusMessage</p>
+				}
+				@if (!string.IsNullOrWhiteSpace(Run.StopReason) && Run.Status != SwarmRunStatus.Running)
+				{
+					<p class="small fg-1 mb-0">@Run.StopReason@(Run.Status == SwarmRunStatus.Stopping ? " Finishing the agents still working." : "")</p>
+				}
+				<p class="small fg-1 mb-0">@SetupLabel</p>
+			</div>
+			<div class="list-group-item d-flex flex-wrap align-items-center gap-3 py-5">
+				@if (Run.Status == SwarmRunStatus.Running)
+				{
+					<button type="button" class="btn-outline theme-secondary" disabled="@_busy" @onclick="PauseAsync">
+						<i class="bi bi-pause-fill"></i>Pause
+					</button>
+				}
+				else if (Run.Status == SwarmRunStatus.Paused)
+				{
+					<button type="button" class="btn-outline theme-secondary" disabled="@_busy" @onclick="ResumeAsync">
+						<i class="bi bi-play-fill"></i>Resume
+					</button>
+				}
+
+				@if (Run.Status == SwarmRunStatus.Stopping)
+				{
+					<button type="button" class="btn-solid theme-danger ms-auto" disabled="@(_busy || Run.AgentsWorking == 0)" @onclick="() => StopAsync(true)">
+						<i class="bi bi-x-octagon-fill"></i>Cancel working agents
+					</button>
+				}
+				else if (Run.IsActive)
+				{
+					<button type="button" class="btn-solid theme-danger ms-auto" disabled="@_busy" @onclick="() => StopAsync(false)">
+						<i class="bi bi-stop-fill"></i>Stop
+					</button>
+				}
+				else
+				{
+					<a class="btn-outline theme-secondary" href="@($"/swarm?again={Run.Id}")">
+						<i class="bi bi-arrow-repeat"></i>Run again
+					</a>
+				}
+			</div>
+		</section>
+
+		@if (Run.IsActive)
+		{
+			<section class="d-flex flex-column gap-3" aria-label="Now" data-testid="swarm-run-now">
+				<SectionHeader Title="Now" Subtitle="@NowSubtitle" />
+				<div class="list-group rounded-9">
+					@foreach (var project in ProjectsWithNotes)
+					{
+						<ListRow @key="project.Id" Icon="@ProjectNoteIcon(project.Note!)" IconClass="fg-emphasis-warning"
+								 Title="@(project.ProjectName ?? "Project")" Subtitle="@project.Note" Href="@($"/projects/{project.ProjectId}")" />
+					}
+					@foreach (var agent in Working)
+					{
+						<ListRow @key="agent.Id" Icon="@SwarmText.AgentIcon(agent)" IconClass="@SwarmText.AgentIconClass(agent)" Title="@agent.Title"
+								 Subtitle="@DescribeWorking(agent)"
+								 Href="@(SwarmText.LinkedJobId(agent) is Guid jobId ? $"/jobs/view/{jobId}" : null)" />
+					}
+					@if (!ProjectsWithNotes.Any() && !Working.Any())
+					{
+						<ListRow Icon="hourglass" IconClass="fg-2" Title="No agent working right now" Subtitle="The swarm starts the next one on its next check, every few seconds." />
+					}
+				</div>
+			</section>
+		}
+
+		@if (_detail.UpNext.Count > 0)
+		{
+			<section class="d-flex flex-column gap-3" aria-label="@(Run.IsActive ? "Up next" : "Left in the backlog")" data-testid="swarm-run-next">
+				<SectionHeader Title="@(Run.IsActive ? $"Up next ({_detail.UpNext.Count})" : $"Left in the backlog ({_detail.UpNext.Count})")" Subtitle="@UpNextSubtitle" />
+				<div class="list-group rounded-9">
+					@foreach (var idea in _detail.UpNext)
+					{
+						<ListRow @key="idea.IdeaId" Icon="lightbulb" IconClass="fg-2" Title="@idea.Title"
+								 Subtitle="@(MultiProject ? idea.ProjectName : null)" Href="@($"/projects/{idea.ProjectId}")" />
+					}
+				</div>
+			</section>
+		}
+
+		<section class="d-flex flex-column gap-3" aria-label="Landed" data-testid="swarm-run-landed">
+			<SectionHeader Title="@($"Landed ({Landed.Count})")" />
+			<div class="list-group rounded-9">
+				@if (Landed.Count == 0)
+				{
+					<ListRow Icon="check-circle" IconClass="fg-2" Title="Nothing landed yet"
+							 Subtitle="@(Run.IsActive ? "Each agent's work shows here once it is on the branch." : "No agent's work reached the branch.")" />
+				}
+				@foreach (var agent in Landed)
+				{
+					<ListRow @key="agent.Id" Icon="@SwarmText.AgentIcon(agent)" IconClass="fg-success"
+							 Title="@(agent.Summary ?? agent.Title)" Subtitle="@WithProject(agent, SwarmText.DescribeLanded(agent))"
+							 Href="@(agent.JobId is Guid jobId ? $"/jobs/view/{jobId}" : null)" />
+				}
+			</div>
+		</section>
+
+		@if (Missed.Count > 0)
+		{
+			<section class="d-flex flex-column gap-3" aria-label="Didn't land" data-testid="swarm-run-missed">
+				<SectionHeader Title="@($"Didn't land ({Missed.Count})")" />
+				<div class="list-group rounded-9">
+					@foreach (var agent in Missed)
+					{
+						var miss = WithProject(agent, SwarmText.DescribeMiss(agent));
+						<ListRow @key="agent.Id" Icon="@SwarmText.AgentIcon(agent)" IconClass="@SwarmText.AgentIconClass(agent)" Title="@agent.Title"
+								 Subtitle="@(agent.Outcome == SwarmAgentOutcome.Failed ? null : miss)"
+								 AttentionLine="@(agent.Outcome == SwarmAgentOutcome.Failed ? miss : null)"
+								 Href="@((agent.Outcome == SwarmAgentOutcome.Failed ? agent.MergeJobId ?? agent.JobId : agent.JobId) is Guid jobId ? $"/jobs/view/{jobId}" : null)" />
+					}
+				</div>
+			</section>
+		}
+
+		<section class="d-flex flex-column gap-3" aria-label="Log" data-testid="swarm-run-log">
+			<SectionHeader Title="Log" Subtitle="@LogSubtitle" />
+			<ol class="list-group rounded-9 list-unstyled mb-0">
+				@foreach (var entry in _detail.Events)
+				{
+					<li @key="entry.Id" class="list-group-item d-flex align-items-start gap-5 py-3">
+						<i class="bi bi-@SwarmText.EventIcon(entry.Kind) flex-shrink-0 @SwarmText.EventIconClass(entry.Kind)"></i>
+						<div class="d-flex flex-column gap-1 flex-grow-1 min-w-0">
+							<div class="d-flex align-items-baseline gap-3 min-w-0">
+								<span class="fw-medium me-auto text-truncate">@SwarmText.EventLabel(entry.Kind)@(MultiProject && entry.ProjectName != null ? $" · {entry.ProjectName}" : "")</span>
+								<span class="small fg-2 tabular-nums flex-shrink-0">@SwarmText.Clock(entry.CreatedAt)</span>
+							</div>
+							<span class="small text-break">@entry.Message</span>
+							@if (!string.IsNullOrWhiteSpace(entry.Detail))
+							{
+								<span class="small fg-1 text-break white-space-pre-wrap">@entry.Detail</span>
+							}
+							@if (entry.JobId is Guid jobId)
+							{
+								<a class="small" href="@($"/jobs/view/{jobId}")">Open job</a>
+							}
+						</div>
+					</li>
+				}
+			</ol>
+		</section>
+	</div>
+}
+
+@code {
+	private static readonly TimeSpan ActiveRefresh = TimeSpan.FromSeconds(4);
+
+	[Parameter]
+	public Guid RunId { get; set; }
+
+	private SwarmRunDetail? _detail;
+	private string? _loadError;
+	private bool _notFound;
+	private bool _busy;
+	private bool _refreshing;
+	private bool _refreshPending;
+	private bool _disposed;
+	private Timer? _timer;
+	private AppResumeService? _appResume;
+	private Guid _loadedRunId;
+
+	private SwarmRun Run => _detail!.Run;
+
+	private bool MultiProject => Run.Projects.Count > 1;
+
+	private IEnumerable<SwarmRunAgent> Working => Run.Agents
+		.Where(a => a.Outcome == SwarmAgentOutcome.Working)
+		.OrderBy(a => a.StartedAt);
+
+	private IEnumerable<SwarmRunProject> ProjectsWithNotes => Run.Projects
+		.Where(p => !string.IsNullOrWhiteSpace(p.Note))
+		.OrderBy(p => p.ProjectName);
+
+	private List<SwarmRunAgent> Landed => Run.Agents
+		.Where(a => a.Outcome == SwarmAgentOutcome.Succeeded)
+		.OrderByDescending(a => a.FinishedAt)
+		.ToList();
+
+	private List<SwarmRunAgent> Missed => Run.Agents
+		.Where(a => a.Outcome is SwarmAgentOutcome.Failed or SwarmAgentOutcome.NoChange or SwarmAgentOutcome.Interrupted)
+		.OrderByDescending(a => a.FinishedAt)
+		.ToList();
+
+	private string StatusText => Run.Status switch
+	{
+		SwarmRunStatus.Running when !string.IsNullOrWhiteSpace(Run.StatusMessage) => "Waiting",
+		SwarmRunStatus.Completed => "Finished",
+		_ => Run.Status.ToString()
+	};
+
+	private string StatusIcon => Run.Status switch
+	{
+		SwarmRunStatus.Paused => "bi-pause-circle",
+		SwarmRunStatus.Completed => "bi-check-circle",
+		_ => "bi-stop-circle"
+	};
+
+	private string StatusClass => Run.Status switch
+	{
+		SwarmRunStatus.Running when !string.IsNullOrWhiteSpace(Run.StatusMessage) => "fg-emphasis-warning",
+		SwarmRunStatus.Running or SwarmRunStatus.Completed => "fg-success",
+		SwarmRunStatus.Stopping => "fg-danger",
+		_ => "fg-1"
+	};
+
+	private string TimingLabel
+	{
+		get
+		{
+			var end = Run.FinishedAt ?? DateTime.UtcNow;
+			var took = SwarmText.FormatSpan(end - Run.CreatedAt);
+			return Run.FinishedAt is DateTime finished
+				? $"Took {took} · {finished.FormatRelativeToNow()}"
+				: Run.Status == SwarmRunStatus.Running ? $"Running {took}" : $"{took} so far";
+		}
+	}
+
+	private string SetupLabel
+	{
+		get
+		{
+			var projects = string.Join(", ", Run.Projects.Select(p => p.ProjectName).Where(n => !string.IsNullOrWhiteSpace(n)).Order());
+			var polish = Run.PolishEvery > 0 ? $", polish every {Run.PolishEvery}" : "";
+			return $"{projects} · {Run.AgentsPerProject} at a time, {Run.MaxAgents} in all{polish}";
+		}
+	}
+
+	private string NowSubtitle
+	{
+		get
+		{
+			var working = Run.AgentsWorking;
+			return working == 0 ? "Nothing running." : $"{SwarmText.Plural(working, "agent")} at work, each in its own copy of the repository.";
+		}
+	}
+
+	private string UpNextSubtitle
+	{
+		get
+		{
+			if (!Run.IsActive)
+			{
+				return "Approved ideas the swarm hadn't reached when it finished. Start another swarm to build them.";
+			}
+
+			var left = Math.Max(0, Run.MaxAgents - Run.AgentsStarted);
+			return $"Taken in this order, {Run.AgentsPerProject} at a time per project. Budget left for {SwarmText.Plural(left, "more agent")}.";
+		}
+	}
+
+	private string? LogSubtitle => _detail!.Events.Count >= SwarmLimits.MaxEventsShown
+		? $"Newest first. Showing the latest {SwarmLimits.MaxEventsShown}."
+		: "Newest first: what the swarm decided, and what its agents did.";
+
+	private string DescribeWorking(SwarmRunAgent agent)
+	{
+		var state = SwarmText.DescribeState(agent);
+		var took = agent.JobStatus is JobStatus.New or JobStatus.Pending || SwarmText.IsMerging(agent)
+			? null
+			: SwarmText.Took(agent, DateTime.UtcNow);
+		var line = took == null ? state : $"{state} · {took}";
+		return WithProject(agent, line);
+	}
+
+	private string WithProject(SwarmRunAgent agent, string line) =>
+		MultiProject && !string.IsNullOrWhiteSpace(agent.ProjectName)
+			? string.IsNullOrWhiteSpace(line) ? agent.ProjectName! : $"{agent.ProjectName} · {line}"
+			: line;
+
+	private static string ProjectNoteIcon(string note) =>
+		note.StartsWith("Planning", StringComparison.Ordinal) || note.Contains("planning", StringComparison.Ordinal) ? "compass"
+		: note.StartsWith("Merging", StringComparison.Ordinal) ? "sign-merge-left"
+		: note.StartsWith("Polishing", StringComparison.Ordinal) ? "stars"
+		: "hourglass-split";
+
+	protected override void OnInitialized()
+	{
+		_appResume = ServiceProvider.GetService<AppResumeService>();
+		if (_appResume != null)
+		{
+			_appResume.Resumed += OnAppResumedAsync;
+		}
+
+		_timer = new Timer(_ => _ = InvokeAsync(RefreshAsync), null, ActiveRefresh, ActiveRefresh);
+	}
+
+	protected override async Task OnParametersSetAsync()
+	{
+		if (_loadedRunId != RunId)
+		{
+			_loadedRunId = RunId;
+			_detail = null;
+			_notFound = false;
+			_loadError = null;
+			await RefreshAsync();
+		}
+	}
+
+	private Task OnAppResumedAsync() => InvokeAsync(RefreshAsync);
+
+	/// <summary>Reloads the run. A refresh asked for mid-refresh runs right after, never dropped.</summary>
+	private async Task RefreshAsync()
+	{
+		if (_disposed || (_detail != null && !_detail.Run.IsActive && _loadedRunId == _detail.Run.Id))
+		{
+			// A finished swarm doesn't change; only the first load (or another run) needs fetching.
+			return;
+		}
+
+		if (_refreshing)
+		{
+			_refreshPending = true;
+			return;
+		}
+
+		_refreshing = true;
+		try
+		{
+			do
+			{
+				_refreshPending = false;
+				try
+				{
+					var detail = await SwarmService.GetDetailAsync(RunId);
+					_notFound = detail == null && _detail == null;
+					_detail = detail ?? _detail;
+					_loadError = null;
+				}
+				catch (Exception ex) when (_detail == null)
+				{
+					_loadError = $"Couldn't load the swarm: {ex.Message}";
+				}
+				catch
+				{
+					// Keep showing the last picture; the next refresh tries again.
+				}
+			}
+			while (_refreshPending && !_disposed);
+		}
+		finally
+		{
+			_refreshing = false;
+		}
+
+		if (!_disposed)
+		{
+			StateHasChanged();
+		}
+	}
+
+	private Task PauseAsync() => ControlAsync(() => SwarmService.PauseAsync(RunId), "Couldn't pause the swarm");
+
+	private Task ResumeAsync() => ControlAsync(() => SwarmService.ResumeAsync(RunId), "Couldn't resume the swarm");
+
+	private Task StopAsync(bool now) => ControlAsync(() => SwarmService.StopAsync(RunId, now), "Couldn't stop the swarm");
+
+	private async Task ControlAsync(Func<Task> action, string error)
+	{
+		_busy = true;
+		try
+		{
+			await action();
+		}
+		catch (Exception ex)
+		{
+			NotificationService.ShowError(ex.Message, error);
+		}
+		finally
+		{
+			_busy = false;
+		}
+
+		await RefreshAsync();
+	}
+
+	public void Dispose()
+	{
+		_disposed = true;
+		_timer?.Dispose();
+		if (_appResume != null)
+		{
+			_appResume.Resumed -= OnAppResumedAsync;
+		}
+	}
+}

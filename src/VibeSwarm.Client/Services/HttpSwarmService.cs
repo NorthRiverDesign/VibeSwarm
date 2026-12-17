@@ -19,6 +19,9 @@ public class HttpSwarmService : ISwarmService
 	public async Task<SwarmRun?> GetAsync(Guid runId, CancellationToken cancellationToken = default)
 		=> await _http.GetJsonOrNullAsync<SwarmRun>($"{Base}/runs/{runId}", cancellationToken);
 
+	public async Task<SwarmRunDetail?> GetDetailAsync(Guid runId, CancellationToken cancellationToken = default)
+		=> await _http.GetJsonOrNullAsync<SwarmRunDetail>($"{Base}/runs/{runId}/detail", cancellationToken);
+
 	public async Task<SwarmRun> StartAsync(SwarmRunRequest request, CancellationToken cancellationToken = default)
 	{
 		var response = await _http.PostAsJsonAsync($"{Base}/runs", request, cancellationToken);

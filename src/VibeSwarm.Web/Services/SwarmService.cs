@@ -142,6 +142,7 @@ public sealed partial class SwarmService : ISwarmService
 			run.Projects.ForEach(rp => rp.SwarmRunId = run.Id);
 
 			_db.SwarmRuns.Add(run);
+			LogEvent(run, SwarmEventKind.Started, DescribeSetup(run, projects.Count));
 			await _db.SaveChangesAsync(cancellationToken);
 			_logger.LogInformation("Started swarm {RunId} over {Count} project(s): {Name}", run.Id, projectIds.Count, run.Name);
 			_planning.Wake();
@@ -167,6 +168,7 @@ public sealed partial class SwarmService : ISwarmService
 
 			run.Status = SwarmRunStatus.Paused;
 			run.StatusMessage = "Paused. Agents already working finish; no new ones start.";
+			LogEvent(run, SwarmEventKind.Paused, "Paused by you. Agents already working finish.");
 			_planning.CancelRun(runId);
 			await _db.SaveChangesAsync(cancellationToken);
 		}
@@ -192,6 +194,7 @@ public sealed partial class SwarmService : ISwarmService
 			run.StatusMessage = null;
 			// Failures before the pause were looked at by the owner; start counting afresh.
 			run.ConsecutiveFailures = 0;
+			LogEvent(run, SwarmEventKind.Resumed, "Resumed by you.");
 			await _db.SaveChangesAsync(cancellationToken);
 			_planning.Wake();
 		}
@@ -259,6 +262,7 @@ public sealed partial class SwarmService : ISwarmService
 		run.StopReason = Truncate(reason, SwarmLimits.MessageMaxLength);
 		run.Status = SwarmRunStatus.Stopping;
 		run.StatusMessage = null;
+		LogEvent(run, SwarmEventKind.Stopping, reason);
 		await _db.SaveChangesAsync(CancellationToken.None);
 		_planning.CancelRun(run.Id);
 
@@ -272,7 +276,10 @@ public sealed partial class SwarmService : ISwarmService
 				.Where(j => workingJobIds.Contains(j.Id))
 				.Select(j => new { j.Id, j.Status })
 				.ToListAsync(CancellationToken.None);
-			foreach (var job in statuses.Where(job => cancelWorking || job.Status is JobStatus.New or JobStatus.Pending))
+			// A finished job can still be counted as working while a merge brings its work in; the
+			// merge is left to finish, since it only saves work already done.
+			foreach (var job in statuses.Where(job => !FinishedJobStatuses.Contains(job.Status)
+				&& (cancelWorking || job.Status is JobStatus.New or JobStatus.Pending)))
 			{
 				try
 				{
@@ -333,23 +340,31 @@ public sealed partial class SwarmService : ISwarmService
 			.AsSplitQuery()
 			.FirstOrDefaultAsync(r => r.Id == runId, cancellationToken);
 
-	/// <summary>Project names for each swarm, and where each working agent's job stands.</summary>
-	private async Task FillRunDetailsAsync(IReadOnlyCollection<SwarmRun> runs, CancellationToken cancellationToken)
+	/// <summary>
+	/// Project names for each swarm, and where each working agent's job stands and what it is doing.
+	/// With <paramref name="everyAgent"/>, what every agent's job did too, for the run page.
+	/// </summary>
+	private async Task FillRunDetailsAsync(IReadOnlyCollection<SwarmRun> runs, CancellationToken cancellationToken, bool everyAgent = false)
 	{
 		var projectIds = runs.SelectMany(r => r.Projects).Select(p => p.ProjectId).Distinct().ToList();
 		var names = await _db.Projects.AsNoTracking()
 			.Where(p => projectIds.Contains(p.Id))
 			.ToDictionaryAsync(p => p.Id, p => p.Name, cancellationToken);
-		var workingJobIds = runs.SelectMany(r => r.Agents)
-			.Where(a => a.Outcome == SwarmAgentOutcome.Working && a.JobId.HasValue)
+		var jobIds = runs.SelectMany(r => r.Agents)
+			.Where(a => a.JobId.HasValue && (everyAgent || a.Outcome == SwarmAgentOutcome.Working))
 			.Select(a => a.JobId!.Value)
 			.ToList();
-		var jobStates = workingJobIds.Count == 0
+		var jobs = jobIds.Count == 0
 			? []
 			: await _db.Jobs.AsNoTracking()
-				.Where(j => workingJobIds.Contains(j.Id))
-				.Select(j => new { j.Id, j.Status })
-				.ToDictionaryAsync(j => j.Id, j => j.Status, cancellationToken);
+				.Where(j => jobIds.Contains(j.Id))
+				.Select(j => new { j.Id, j.Status, j.StartedAt, j.CurrentActivity, j.SessionSummary, j.GitCommitHash, j.ChangedFilesCount, j.ErrorMessage })
+				.ToDictionaryAsync(j => j.Id, cancellationToken);
+		var headlines = await JobActivityHeadlines.DescribeAsync(
+			_db,
+			_services?.GetService(typeof(JobProcessingService)) as JobProcessingService,
+			jobs.Values.Where(j => j.Status is JobStatus.Started or JobStatus.Planning or JobStatus.Processing).Select(j => j.Id),
+			cancellationToken);
 
 		foreach (var run in runs)
 		{
@@ -358,12 +373,42 @@ public sealed partial class SwarmService : ISwarmService
 				project.ProjectName = names.GetValueOrDefault(project.ProjectId) ?? "Removed project";
 			}
 
+			var merges = run.Agents.Count == 0
+				? []
+				: await LoadMergeJobsAsync(run, run.Agents.Where(a => a.JobId.HasValue).Select(a => a.JobId!.Value).ToList(), cancellationToken);
 			foreach (var agent in run.Agents)
 			{
 				agent.ProjectName = names.GetValueOrDefault(agent.ProjectId);
-				if (agent.JobId is Guid jobId && jobStates.TryGetValue(jobId, out var status))
+				if (agent.JobId is not Guid jobId)
 				{
-					agent.JobStatus = status;
+					continue;
+				}
+
+				if (merges.TryGetValue(jobId, out var merge))
+				{
+					agent.MergeJobId = merge.Id;
+					agent.MergeJobStatus = merge.Status;
+				}
+
+				if (!jobs.TryGetValue(jobId, out var job))
+				{
+					continue;
+				}
+
+				agent.JobStatus = job.Status;
+				agent.JobStartedAt = job.StartedAt;
+				agent.Summary = FirstLine(job.SessionSummary);
+				agent.CommitHash = job.GitCommitHash;
+				agent.ChangedFiles = job.ChangedFilesCount;
+				agent.Notice = string.IsNullOrWhiteSpace(job.ErrorMessage) ? null : Truncate(job.ErrorMessage.Trim(), NoticeLength);
+				if (headlines.TryGetValue(jobId, out var headline))
+				{
+					agent.Activity = headline.Text;
+					agent.ActivityProgress = headline.Progress;
+				}
+				else if (agent.Outcome == SwarmAgentOutcome.Working && !string.IsNullOrWhiteSpace(job.CurrentActivity))
+				{
+					agent.Activity = FirstLine(job.CurrentActivity);
 				}
 			}
 
@@ -401,6 +446,24 @@ public sealed partial class SwarmService : ISwarmService
 		{
 			project.Note = null;
 		}
+
+		var failed = run.AgentsFailed > 0 ? $", {run.AgentsFailed} failed" : "";
+		LogEvent(run, SwarmEventKind.Finished, $"{run.AgentsSucceeded} landed{failed}. {run.StopReason}".TrimEnd());
+	}
+
+	/// <summary>The settings a swarm started with, in a sentence, for the first line of its log.</summary>
+	internal static string DescribeSetup(SwarmRun run, int projectCount)
+	{
+		var where = projectCount == 1 ? "" : $" in each of {projectCount} projects";
+		var refill = run.Refill switch
+		{
+			SwarmRefillMode.ProviderPlans => "the coding provider plans more toward the goal",
+			SwarmRefillMode.LeadSuggests => "the Lead suggests more, for your approval",
+			_ => "the swarm finishes"
+		};
+		var polish = run.PolishEvery > 0 ? $" A polish pass follows every {run.PolishEvery} changes." : "";
+		return $"Up to {run.AgentsPerProject} agent{(run.AgentsPerProject == 1 ? "" : "s")} at a time{where}, {run.MaxAgents} in all. " +
+			$"When the backlog runs out, {refill}.{polish}";
 	}
 
 	private async Task NotifyFinishedAsync(SwarmRun run, CancellationToken cancellationToken)

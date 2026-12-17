@@ -24,6 +24,13 @@ public class SwarmController : ControllerBase
 		return run == null ? NotFound() : Ok(run);
 	}
 
+	[HttpGet("runs/{runId:guid}/detail")]
+	public async Task<IActionResult> GetDetail(Guid runId, CancellationToken ct)
+	{
+		var detail = await _swarm.GetDetailAsync(runId, ct);
+		return detail == null ? NotFound() : Ok(detail);
+	}
+
 	[HttpPost("runs")]
 	public Task<IActionResult> Start([FromBody] SwarmRunRequest request, CancellationToken ct)
 		=> RunAsync(async () => Ok(await _swarm.StartAsync(request, ct)));

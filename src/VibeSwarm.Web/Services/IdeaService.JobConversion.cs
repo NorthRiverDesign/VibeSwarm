@@ -65,6 +65,11 @@ public partial class IdeaService
 				goalPrompt = BuildPromptWithAttachments(goalPrompt, idea.Attachments, attachmentPaths);
 			}
 
+			if (!string.IsNullOrWhiteSpace(options?.PromptAppendix))
+			{
+				goalPrompt = AppendToPrompt(goalPrompt, options.PromptAppendix);
+			}
+
 			// Who runs it is the job service's call: the profile named here, else the profile the
 			// project builds with. Only an older caller that spells out a provider or a model
 			// without a profile has them worked out here, as before.
@@ -120,6 +125,15 @@ public partial class IdeaService
 				_ideaConversionLocks.TryAdd(ideaId, removed);
 			}
 		}
+	}
+
+	/// <summary>Adds <paramref name="appendix"/> after the prompt, cut short where the two would pass the prompt limit.</summary>
+	internal static string AppendToPrompt(string prompt, string appendix)
+	{
+		var combined = $"{prompt.TrimEnd()}{Environment.NewLine}{Environment.NewLine}{appendix.Trim()}";
+		return combined.Length <= Validation.ValidationLimits.JobGoalPromptMaxLength
+			? combined
+			: combined[..Validation.ValidationLimits.JobGoalPromptMaxLength];
 	}
 
 	private async Task<Provider?> ResolveJobProviderAsync(Guid projectId, IdeaProcessingOptions? options, CancellationToken cancellationToken)
