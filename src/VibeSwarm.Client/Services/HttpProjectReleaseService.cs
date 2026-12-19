@@ -15,6 +15,9 @@ public class HttpProjectReleaseService : IProjectReleaseService
 	public async Task<ProjectReleaseStatus> GetStatusAsync(Guid projectId, CancellationToken ct = default)
 		=> await _http.GetJsonAsync(Base(projectId), new ProjectReleaseStatus { Error = "Couldn't load the release status." }, ct);
 
+	public async Task<Dictionary<Guid, int>> GetPendingCountsAsync(CancellationToken ct = default)
+		=> await _http.GetJsonAsync("/api/projects/release/pending", new Dictionary<Guid, int>(), ct);
+
 	public async Task<DeployResult> DeployAsync(Guid projectId, CancellationToken ct = default)
 	{
 		var response = await _http.PostAsync($"{Base(projectId)}/deploy", null, ct);

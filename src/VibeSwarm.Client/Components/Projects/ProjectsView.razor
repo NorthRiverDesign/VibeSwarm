@@ -116,7 +116,10 @@
 										 ActiveJobs="@ActiveJobs.Where(job => job.ProjectId == project.Id).ToList()"
 										 CurrentBranch="@projectInfo.CurrentBranch" OnSync="() => SyncProjectAsync(projectInfo)"
 										 OnMerge="() => ShowMergeDialog(project)"
-										 IsSyncing="@_syncingProjectIds.Contains(project.Id)" SyncBlocked="@IsCheckoutInUse(projectInfo, ActiveJobs)" />
+										 IsSyncing="@_syncingProjectIds.Contains(project.Id)" SyncBlocked="@IsCheckoutInUse(projectInfo, ActiveJobs)"
+										 RemoteSyncStatus="@_remoteSyncStatuses.GetValueOrDefault(project.Id)"
+										 PendingDeployCount="@_pendingDeployCounts.GetValueOrDefault(project.Id)"
+										 OnDeploy="() => ShowDeployModal(project)" IsDeploying="@_deployingProjectIds.Contains(project.Id)" />
 					}
 					@if (group.Projects.Count == 0)
 					{
@@ -145,6 +148,12 @@
 				   SubMessage="Each checkout is reset to its branch on origin. Uncommitted changes are saved first and unpushed commits are kept on top. Projects with a queued, running or paused job are skipped."
 				   ConfirmText="Sync all" ButtonClass="btn-solid theme-primary" IsProcessing="_isSyncingAll" ErrorMessage="@_syncAllError"
 				   OnConfirm="SyncAllProjectsAsync" OnCancel="() => _showSyncAllModal = false" />
+
+<ConfirmationModal @bind-IsVisible="_showDeployModal" Title="@($"Deploy · {_deployProject?.Name}")"
+				   Message="@($"Merge {DeployChangeCountText} from {_deployProject?.DevelopmentBranch} into {_deployProject?.ReleaseBranch} and push it?")"
+				   SubMessage="Your CI/CD ships it from there. If the branches conflict, nothing is pushed and a provider resolves the conflicts first."
+				   ConfirmText="Deploy" ButtonClass="btn-solid theme-primary" IsProcessing="_isDeploying"
+				   OnConfirm="DeployAsync" OnCancel="() => _showDeployModal = false" />
 
 @* Rendered once a merge is first opened, and kept after, so it can play its closing transition. *@
 @if (_mergeProject is { } mergeProject)
@@ -194,6 +203,16 @@
 	private Guid? _newProjectFolderId;
 	private ProjectCreationMode _newProjectMode = ProjectCreationMode.ExistingDirectory;
 
+	// Kept apart from ProjectsWithInfo, which every refresh replaces, so the badges don't blink.
+	private Dictionary<Guid, GitRemoteSyncStatus> _remoteSyncStatuses = [];
+	private Dictionary<Guid, int> _pendingDeployCounts = [];
+	// Bumped per project at each check, so a slow check can't overwrite a newer one (after a sync).
+	private readonly Dictionary<Guid, int> _remoteSyncCheckVersions = [];
+	private readonly HashSet<Guid> _deployingProjectIds = [];
+	private bool _showDeployModal;
+	private bool _isDeploying;
+	private Project? _deployProject;
+
 	protected override async Task OnInitializedAsync()
 	{
 		// Back on the page: draw the list it last showed straight away, then reload it.
@@ -203,17 +222,26 @@
 			Folders = snapshot.Folders;
 			ProjectsWithInfo = snapshot.Projects;
 			ActiveJobs = snapshot.ActiveJobs;
+			_remoteSyncStatuses = snapshot.RemoteSyncStatuses;
+			_pendingDeployCounts = snapshot.PendingDeployCounts;
 			HasLoadedProjectsInitially = true;
 			IsLoading = false;
 		}
 
-		await Task.WhenAll(LoadFolders(), LoadProjects(), LoadActiveJobs());
+		await Task.WhenAll(LoadFolders(), LoadProjects(), LoadActiveJobs(), LoadPendingDeployCountsAsync());
 		SaveSnapshot();
 		StartAutoRefresh();
+		// Asking origin is slow, so the list draws first and each badge arrives on its own.
+		_ = CheckRemoteSyncAsync(GetSyncableProjects().OrderByDescending(info => info.Project.IsActive).Select(info => info.Project).ToList());
 	}
 
 	/// <summary>What the page showed when last left, drawn at once on the next visit while it reloads.</summary>
-	private sealed record ProjectsSnapshot(List<ProjectFolder> Folders, List<ProjectInfoWithStats> Projects, List<JobSummary> ActiveJobs);
+	private sealed record ProjectsSnapshot(
+		List<ProjectFolder> Folders,
+		List<ProjectInfoWithStats> Projects,
+		List<JobSummary> ActiveJobs,
+		Dictionary<Guid, GitRemoteSyncStatus> RemoteSyncStatuses,
+		Dictionary<Guid, int> PendingDeployCounts);
 
 	private const string SnapshotKey = "projects";
 	private ViewSnapshotCache? _snapshotCache;
@@ -222,7 +250,7 @@
 	{
 		if (HasLoadedProjectsInitially)
 		{
-			_snapshotCache?.Set(SnapshotKey, new ProjectsSnapshot(Folders, ProjectsWithInfo, ActiveJobs));
+			_snapshotCache?.Set(SnapshotKey, new ProjectsSnapshot(Folders, ProjectsWithInfo, ActiveJobs, _remoteSyncStatuses, _pendingDeployCounts));
 		}
 	}
 
@@ -241,9 +269,19 @@
 				await InvokeAsync(async () =>
 				{
 					if (_disposed) return;
+					var busyProjectIds = ActiveJobs.Select(job => job.ProjectId).ToHashSet();
 					await LoadProjects();
 					await LoadActiveJobs();
+					await LoadPendingDeployCountsAsync();
 					StateHasChanged();
+
+					// A finished job may have pushed or reset its checkout: compare those with origin again.
+					busyProjectIds.ExceptWith(ActiveJobs.Select(job => job.ProjectId));
+					var finished = GetSyncableProjects().Where(info => busyProjectIds.Contains(info.Project.Id)).Select(info => info.Project).ToList();
+					if (finished.Count > 0)
+					{
+						_ = CheckRemoteSyncAsync(finished);
+					}
 				});
 			}
 			catch (ObjectDisposedException) { }
@@ -267,6 +305,78 @@
 		{
 			// Ignore errors loading active jobs
 		}
+	}
+
+	/// <summary>Changes waiting to deploy, read from the last fetch; it never fetches, so it is cheap to repeat.</summary>
+	private async Task LoadPendingDeployCountsAsync()
+	{
+		try
+		{
+			if (Services.GetService<IProjectReleaseService>() is { } releaseService)
+			{
+				_pendingDeployCounts = await releaseService.GetPendingCountsAsync();
+			}
+		}
+		catch
+		{
+			// The badges are a hint; the Release tab shows the details and any error.
+		}
+	}
+
+	/// <summary>
+	/// Compares each checkout with its branch on origin (a read-only ls-remote, never a fetch, which
+	/// would race running jobs), a few at a time, redrawing as each answer arrives.
+	/// </summary>
+	private async Task CheckRemoteSyncAsync(IReadOnlyList<Project> projects)
+	{
+		var versionControl = Services.GetService<IVersionControlService>();
+		if (versionControl == null || projects.Count == 0)
+		{
+			return;
+		}
+
+		using var slots = new SemaphoreSlim(3);
+		await Task.WhenAll(projects.Select(async project =>
+		{
+			var version = _remoteSyncCheckVersions[project.Id] = _remoteSyncCheckVersions.GetValueOrDefault(project.Id) + 1;
+			await slots.WaitAsync();
+			try
+			{
+				if (_disposed)
+				{
+					return;
+				}
+
+				GitRemoteSyncStatus? status = null;
+				try
+				{
+					status = await versionControl.GetRemoteSyncStatusAsync(project.WorkingPath);
+				}
+				catch
+				{
+				}
+
+				if (_disposed || _remoteSyncCheckVersions.GetValueOrDefault(project.Id) != version)
+				{
+					return;
+				}
+
+				if (status == null)
+				{
+					_remoteSyncStatuses.Remove(project.Id);
+				}
+				else
+				{
+					_remoteSyncStatuses[project.Id] = status;
+				}
+
+				await InvokeAsync(StateHasChanged);
+			}
+			finally
+			{
+				slots.Release();
+			}
+		}));
 	}
 
 	private void SetFilter(string filter)
@@ -464,6 +574,7 @@
 			return;
 		}
 
+		_ = CheckRemoteSyncAsync([info.Project]);
 		if (!result.Success)
 		{
 			NotificationService.ShowProjectError(info.Project.Name, result.Error ?? "Failed to sync with origin.");
@@ -539,6 +650,74 @@
 		_showMergeDialog = true;
 	}
 
+	private string DeployChangeCountText => _deployProject == null
+		? "the changes"
+		: _pendingDeployCounts.GetValueOrDefault(_deployProject.Id) switch
+		{
+			1 => "1 change",
+			var count => $"{count} changes"
+		};
+
+	private void ShowDeployModal(Project project)
+	{
+		if (_showDeployModal || _deployingProjectIds.Contains(project.Id))
+		{
+			return;
+		}
+
+		_deployProject = project;
+		_showDeployModal = true;
+	}
+
+	/// <summary>
+	/// Deploys the confirmed project the way its Release tab does: origin's development branch is
+	/// merged into the release branch and pushed, or a job is queued to resolve conflicts first.
+	/// </summary>
+	private async Task DeployAsync()
+	{
+		if (_deployProject is not { } project || _isDeploying || !_deployingProjectIds.Add(project.Id))
+		{
+			return;
+		}
+
+		_isDeploying = true;
+		DeployResult result;
+		try
+		{
+			result = await Services.GetRequiredService<IProjectReleaseService>().DeployAsync(project.Id);
+		}
+		catch (Exception ex)
+		{
+			result = new DeployResult { Outcome = DeployOutcome.Failed, Message = ex.Message };
+		}
+		finally
+		{
+			_isDeploying = false;
+			_showDeployModal = false;
+			_deployingProjectIds.Remove(project.Id);
+		}
+
+		switch (result.Outcome)
+		{
+			case DeployOutcome.Deployed:
+				NotificationService.ShowProjectSuccess(project.Name, result.Message);
+				break;
+			case DeployOutcome.NothingToDeploy:
+				NotificationService.ShowProjectInfo(project.Name, result.Message);
+				break;
+			case DeployOutcome.ResolvingConflicts:
+				NotificationService.Show(result.Message, project.Name, NotificationType.Warning, 8000,
+					result.JobId == null ? null : "View job", result.JobId == null ? null : $"/jobs/view/{result.JobId}");
+				await LoadActiveJobs();
+				break;
+			default:
+				NotificationService.ShowProjectError(project.Name, string.IsNullOrWhiteSpace(result.Message) ? "The deploy failed." : result.Message);
+				break;
+		}
+
+		await LoadPendingDeployCountsAsync();
+	}
+
 	private void ShowSyncAllModal()
 	{
 		_syncAllError = null;
@@ -606,6 +785,7 @@
 			}
 
 			_showSyncAllModal = false;
+			_ = CheckRemoteSyncAsync(toSync.Select(info => info.Project).ToList());
 			var summary = $"Synced {synced} of {toSync.Count} {Plural(toSync.Count, "project")} with origin.";
 			if (failed > 0)
 			{

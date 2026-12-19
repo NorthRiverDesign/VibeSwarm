@@ -148,6 +148,40 @@ public sealed class ProjectReleaseService : IProjectReleaseService
 		}
 	}
 
+	public async Task<Dictionary<Guid, int>> GetPendingCountsAsync(CancellationToken cancellationToken = default)
+	{
+		var projects = (await _dbContext.Projects
+			.AsNoTracking()
+			.Where(project => project.DevelopmentBranch != null && project.ReleaseBranch != null)
+			.Select(project => new { project.Id, project.Name, project.WorkingPath, project.DevelopmentBranch, project.ReleaseBranch })
+			.ToListAsync(cancellationToken))
+			.Where(project => !string.IsNullOrWhiteSpace(project.DevelopmentBranch) && !string.IsNullOrWhiteSpace(project.ReleaseBranch))
+			.ToList();
+
+		var counts = new Dictionary<Guid, int>();
+		foreach (var project in projects)
+		{
+			try
+			{
+				// The same refs a deploy merges (origin's when origin has them), as of the last fetch.
+				var developmentRef = await _releaseGit.ResolveRefAsync(project.WorkingPath, project.DevelopmentBranch!.Trim(), cancellationToken);
+				var releaseRef = developmentRef == null
+					? null
+					: await _releaseGit.ResolveRefAsync(project.WorkingPath, project.ReleaseBranch!.Trim(), cancellationToken);
+				if (developmentRef != null && releaseRef != null)
+				{
+					counts[project.Id] = await _releaseGit.CountChangesAsync(project.WorkingPath, releaseRef, developmentRef, cancellationToken);
+				}
+			}
+			catch (Exception ex) when (ex is not OperationCanceledException)
+			{
+				_logger.LogDebug(ex, "Couldn't count the changes waiting to deploy for {Project}", project.Name);
+			}
+		}
+
+		return counts;
+	}
+
 	private Task<Job> QueueConflictJobAsync(Project project, string development, string release, IReadOnlyList<string> conflictedFiles, CancellationToken cancellationToken)
 	{
 		var fileList = string.Join(Environment.NewLine, conflictedFiles.Take(30).Select(file => $"- {file}"));

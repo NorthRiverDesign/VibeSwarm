@@ -1,7 +1,8 @@
 @* One project in the projects list: its mark, its name and one line saying what it is doing
    (while a job runs, the Activity view's headline: "Running tests…").
    The row is a link to the project page. With OnSync or OnMerge set, a git or GitHub project also
-   gets a ⋯ menu beside the link (never inside it, so opening the menu doesn't navigate). *@
+   gets a ⋯ menu beside the link (never inside it, so opening the menu doesn't navigate).
+   Badges mark a checkout behind origin and changes waiting to deploy to the release branch. *@
 
 @if (HasMenu)
 {
@@ -14,12 +15,16 @@
 			{
 				@if (OnSync.HasDelegate)
 				{
-					<RowActionsItem Icon="arrow-repeat" IconSpin="@IsSyncing" Text="@(IsSyncing ? "Syncing with origin..." : "Sync with origin")"
+					<RowActionsItem Icon="arrow-repeat" IconSpin="@IsSyncing" Text="@SyncLabel"
 									OnClick="OnSync" Disabled="@(IsSyncing || SyncBlocked)" />
 					@if (SyncBlocked)
 					{
 						<div class="small fg-2 px-3 pb-1">A job is using this checkout.</div>
 					}
+				}
+				@if (OnDeploy.HasDelegate && (CanDeploy || IsDeploying))
+				{
+					<RowActionsItem Icon="rocket-takeoff" Text="@DeployLabel" OnClick="OnDeploy" Disabled="@IsDeploying" />
 				}
 				@if (OnMerge.HasDelegate)
 				{
@@ -88,11 +93,31 @@ else
 				}
 			</span>
 		</span>
-		@if (Stats.UnprocessedIdeas > 0)
+		@* One tight cluster, so the row's wide gap doesn't squeeze the name on a phone. *@
+		@if (IsBehindOrigin || CanDeploy || Stats.UnprocessedIdeas > 0)
 		{
-			<span class="badge rounded-pill bg-2 fg-1 fw-normal flex-shrink-0"
-				  title="@($"{Stats.UnprocessedIdeas} idea{(Stats.UnprocessedIdeas == 1 ? "" : "s")} waiting")">
-				<i class="bi bi-lightbulb"></i>@Stats.UnprocessedIdeas
+			<span class="d-flex align-items-center gap-1 flex-shrink-0">
+				@if (IsBehindOrigin)
+				{
+					<span class="badge rounded-pill bg-2 fg-warning fw-normal" role="img"
+						  title="@BehindOriginText" aria-label="@BehindOriginText">
+						<i class="bi bi-cloud-arrow-down"></i>@RemoteSyncStatus!.CommitsBehind
+					</span>
+				}
+				@if (CanDeploy)
+				{
+					<span class="badge rounded-pill bg-2 fg-primary fw-normal" role="img"
+						  title="@ReadyToDeployText" aria-label="@ReadyToDeployText">
+						<i class="bi bi-rocket-takeoff"></i>@PendingDeployCount
+					</span>
+				}
+				@if (Stats.UnprocessedIdeas > 0)
+				{
+					<span class="badge rounded-pill bg-2 fg-1 fw-normal"
+						  title="@($"{Stats.UnprocessedIdeas} idea{(Stats.UnprocessedIdeas == 1 ? "" : "s")} waiting")">
+						<i class="bi bi-lightbulb"></i>@Stats.UnprocessedIdeas
+					</span>
+				}
 			</span>
 		}
 	</text>;
@@ -118,6 +143,40 @@ else
 
 	/// <summary>A queued, running or paused job is using the checkout, so syncing would reset it under the job.</summary>
 	[Parameter] public bool SyncBlocked { get; set; }
+
+	/// <summary>How the checkout compares with its branch on origin; null until checked.</summary>
+	[Parameter] public GitRemoteSyncStatus? RemoteSyncStatus { get; set; }
+
+	/// <summary>Commits on the development branch the release branch doesn't have yet, as of the last fetch.</summary>
+	[Parameter] public int PendingDeployCount { get; set; }
+
+	/// <summary>Deploys the development branch to the release branch. Offered while changes wait to deploy.</summary>
+	[Parameter] public EventCallback OnDeploy { get; set; }
+
+	[Parameter] public bool IsDeploying { get; set; }
+
+	private bool IsBehindOrigin => RemoteSyncStatus?.IsBehind == true;
+
+	private bool CanDeploy => PendingDeployCount > 0
+		&& !string.IsNullOrWhiteSpace(Project.DevelopmentBranch) && !string.IsNullOrWhiteSpace(Project.ReleaseBranch);
+
+	private string BehindOriginText => RemoteSyncStatus?.CommitsBehind switch
+	{
+		null => "Behind origin: new commits to sync",
+		1 => "1 commit behind origin",
+		var count => $"{count} commits behind origin"
+	};
+
+	private string SyncLabel => IsSyncing ? "Syncing with origin..."
+		: !IsBehindOrigin ? "Sync with origin"
+		: RemoteSyncStatus!.CommitsBehind is int behind ? $"Sync with origin · {behind} behind"
+		: "Sync with origin · new commits";
+
+	private string ChangeCountText => PendingDeployCount == 1 ? "1 change" : $"{PendingDeployCount} changes";
+
+	private string ReadyToDeployText => $"{ChangeCountText} on {Project.DevelopmentBranch} ready to deploy to {Project.ReleaseBranch}";
+
+	private string DeployLabel => IsDeploying ? "Deploying..." : $"Deploy {ChangeCountText} to {Project.ReleaseBranch}";
 
 	// The job actually running, not a newer one queued behind it, says what the project is doing.
 	private JobSummary? RunningJob => ActiveJobs.FirstOrDefault(job => job.Status is JobStatus.Started or JobStatus.Planning or JobStatus.Processing);

@@ -38,15 +38,22 @@ public sealed class ReleaseBranchGit
 	public async Task<(int Count, List<ReleaseChange> Latest)> GetChangesAsync(
 		string workingDirectory, string fromRef, string toRef, int max, CancellationToken cancellationToken = default)
 	{
-		var range = $"\"{fromRef}..{toRef}\"";
-		var count = await _git.ExecuteAsync($"rev-list --count {range}", workingDirectory, cancellationToken);
-		if (!count.Success || !int.TryParse(count.Output.Trim(), out var total) || total == 0)
+		var total = await CountChangesAsync(workingDirectory, fromRef, toRef, cancellationToken);
+		if (total == 0)
 		{
 			return (0, []);
 		}
 
+		var range = $"\"{fromRef}..{toRef}\"";
 		var log = await _git.ExecuteAsync($"log -n {max} --format=%H%x1f%s%x1f%cI {range}", workingDirectory, cancellationToken);
 		return (total, log.Success ? ParseLog(log.Output) : []);
+	}
+
+	/// <summary>How many commits are reachable from <paramref name="toRef"/> but not <paramref name="fromRef"/>.</summary>
+	public async Task<int> CountChangesAsync(string workingDirectory, string fromRef, string toRef, CancellationToken cancellationToken = default)
+	{
+		var count = await _git.ExecuteAsync($"rev-list --count \"{fromRef}..{toRef}\"", workingDirectory, cancellationToken);
+		return count.Success && int.TryParse(count.Output.Trim(), out var total) ? total : 0;
 	}
 
 	public async Task<ReleaseChange?> GetCommitAsync(string workingDirectory, string reference, CancellationToken cancellationToken = default)
