@@ -10,7 +10,13 @@ public enum EnvironmentType
 	Web = 0,
 	Release = 1,
 	Other = 2,
-	Database = 3
+	Database = 3,
+
+	/// <summary>
+	/// A host jobs reach over SSH (ssh://user@host:port) with this machine's key, to read logs,
+	/// config and data where the app runs. No password: the user goes in the URL.
+	/// </summary>
+	Server = 4
 }
 
 public enum EnvironmentStage
@@ -76,9 +82,10 @@ public class ProjectEnvironment
 	public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
 	/// <summary>
-	/// Every kind but a release page can hold a login: a web app's, or a database's or server's.
+	/// A web app, database or generic service can hold a login. A release page has none, and a
+	/// server is reached with this machine's SSH key, its user named in the URL.
 	/// </summary>
-	public static bool SupportsLogin(EnvironmentType type) => type != EnvironmentType.Release;
+	public static bool SupportsLogin(EnvironmentType type) => type is not (EnvironmentType.Release or EnvironmentType.Server);
 
 	public DateTime? UpdatedAt { get; set; }
 }

@@ -96,7 +96,7 @@ public partial class JobService
 
         if (output != null)
         {
-            job.Output = output;
+            job.Output = JobOutputStorage.TrimForStorage(output);
         }
 
         if (errorMessage != null)
@@ -154,7 +154,7 @@ public partial class JobService
 
         if (output != null)
         {
-            job.Output = output;
+            job.Output = JobOutputStorage.TrimForStorage(output);
         }
 
         if (errorMessage != null)

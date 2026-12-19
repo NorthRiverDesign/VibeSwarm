@@ -69,6 +69,9 @@ public interface ILeadAutomation
 	/// <summary>Starts a review for auto-pilot; false when the project has no Lead or one couldn't start.</summary>
 	Task<bool> TryStartReviewForAutoPilotAsync(Guid projectId, CancellationToken cancellationToken);
 
+	/// <summary>Starts a review for a swarm whose backlog ran dry; false when it couldn't start.</summary>
+	Task<bool> TryStartReviewForSwarmAsync(Guid projectId, CancellationToken cancellationToken);
+
 	Task NudgeOwnerAsync(Project project, string title, string body, CancellationToken cancellationToken);
 }
 
@@ -76,6 +79,7 @@ public sealed class LeadService : ILeadService, ILeadAutomation
 {
 	public const string ManualTrigger = "manual";
 	public const string AutoPilotTrigger = "auto-pilot";
+	public const string SwarmTrigger = "swarm";
 
 	internal const int MaxRecentJobs = 15;
 	internal const int MaxDismissedListed = 30;
@@ -180,16 +184,22 @@ public sealed class LeadService : ILeadService, ILeadAutomation
 		return review;
 	}
 
-	public async Task<bool> TryStartReviewForAutoPilotAsync(Guid projectId, CancellationToken cancellationToken)
+	public Task<bool> TryStartReviewForAutoPilotAsync(Guid projectId, CancellationToken cancellationToken)
+		=> TryStartReviewAsync(projectId, AutoPilotTrigger, cancellationToken);
+
+	public Task<bool> TryStartReviewForSwarmAsync(Guid projectId, CancellationToken cancellationToken)
+		=> TryStartReviewAsync(projectId, SwarmTrigger, cancellationToken);
+
+	private async Task<bool> TryStartReviewAsync(Guid projectId, string trigger, CancellationToken cancellationToken)
 	{
 		try
 		{
-			var review = await StartReviewAsync(projectId, AutoPilotTrigger, cancellationToken);
+			var review = await StartReviewAsync(projectId, trigger, cancellationToken);
 			return review.Status == LeadReviewStatus.Running;
 		}
 		catch (InvalidOperationException ex)
 		{
-			_logger.LogInformation("Auto-pilot couldn't start a Lead review for {ProjectId}: {Reason}", projectId, ex.Message);
+			_logger.LogInformation("Couldn't start a Lead review for {ProjectId} ({Trigger}): {Reason}", projectId, trigger, ex.Message);
 			return false;
 		}
 	}

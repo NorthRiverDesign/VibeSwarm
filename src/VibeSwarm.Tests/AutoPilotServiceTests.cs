@@ -109,6 +109,9 @@ public sealed class AutoPilotServiceTests : IDisposable
 			return Task.FromResult(true);
 		}
 
+		public Task<bool> TryStartReviewForSwarmAsync(Guid projectId, CancellationToken cancellationToken) =>
+			TryStartReviewForAutoPilotAsync(projectId, cancellationToken);
+
 		public Task NudgeOwnerAsync(Project project, string title, string body, CancellationToken cancellationToken)
 		{
 			Nudges++;

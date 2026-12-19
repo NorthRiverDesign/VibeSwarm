@@ -343,6 +343,8 @@ public partial class JobProcessingService
 				Branch = job.Branch,
 				TargetBranch = job.TargetBranch,
 				MergeFromBranch = branch,
+				// Ties the merge to the member, so a swarm run follows it as the end of that agent's work.
+				ParentJobId = job.Id,
 				GitChangeDeliveryMode = job.GitChangeDeliveryMode,
 				CommitModeOverride = GetEffectiveCommitMode(job),
 				Priority = job.Priority

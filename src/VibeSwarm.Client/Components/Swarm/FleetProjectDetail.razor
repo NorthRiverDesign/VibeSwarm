@@ -1,0 +1,180 @@
+@inject ILeadService LeadService
+@inject NotificationService NotificationService
+
+@* An open fleet row: the project's facts, the Lead's suggestions to approve or turn down in place,
+   then what to do next. *@
+
+<ul class="list-unstyled d-flex flex-column gap-1 small mb-0">
+	<li><span class="fg-1">Ideas ready:</span> @Project.ReadyIdeas</li>
+	@if (Project.RunningJobs + Project.QueuedJobs > 0)
+	{
+		<li><span class="fg-1">Jobs:</span> @Project.RunningJobs running, @Project.QueuedJobs queued</li>
+	}
+	@if (Project.LastJobId is Guid lastJobId)
+	{
+		<li class="text-truncate">
+			<span class="fg-1">Last job:</span>
+			<a href="@($"/jobs/view/{lastJobId}")">@(Project.LastJobTitle ?? "Untitled")</a>
+			<span class="fg-1">· @DescribeLastJob()</span>
+		</li>
+	}
+	@if (Project.LeadConfigured)
+	{
+		<li class="text-break">
+			<span class="fg-1">Lead:</span>
+			@if (Project.LeadReviewRunning)
+			{
+				<span>reviewing now</span>
+			}
+			else if (Project.LastLeadReviewAt is DateTime reviewed)
+			{
+				<span>@(Project.LeadHeadline ?? "Last report") <span class="fg-1">· @reviewed.FormatRelativeToNow()</span></span>
+			}
+			else
+			{
+				<span>hasn't reviewed this project yet</span>
+			}
+		</li>
+	}
+</ul>
+
+@if (Project.Suggestions > 0)
+{
+	<div class="d-flex flex-column gap-3">
+		<h4 class="text-eyebrow mb-0">Suggestions to approve</h4>
+		@if (_suggestions == null)
+		{
+			<LoadingSpinner />
+		}
+		else
+		{
+			@foreach (var idea in _suggestions)
+			{
+				<div @key="idea.Id" class="d-flex flex-column gap-3 border rounded p-3">
+					<span class="text-break">@idea.Description</span>
+					<div class="d-flex align-items-center gap-3">
+						<button type="button" class="btn-sm btn-outline theme-primary" disabled="@_busy" @onclick="() => ApproveAsync(idea)">
+							<i class="bi bi-check-lg"></i>Approve
+						</button>
+						<button type="button" class="btn-sm btn-link fg-1 text-decoration-none px-0" disabled="@_busy" @onclick="() => DismissAsync(idea)">
+							Not now
+						</button>
+					</div>
+				</div>
+			}
+		}
+	</div>
+}
+
+<div class="d-flex flex-wrap align-items-center gap-3">
+	@if (!Project.SwarmRunId.HasValue)
+	{
+		<button type="button" class="btn-solid theme-primary" disabled="@(!CanSwarm)" @onclick="() => OnSwarm.InvokeAsync(Project.ProjectId)">
+			<i class="bi bi-hexagon"></i>Swarm this project
+		</button>
+	}
+	@if (Project.LeadConfigured && !Project.LeadReviewRunning)
+	{
+		<button type="button" class="btn-outline theme-secondary" disabled="@_busy" @onclick="AskLeadAsync">
+			<i class="bi bi-compass"></i>Ask the Lead
+		</button>
+	}
+	<a class="btn-link text-decoration-none" href="@($"/projects/{Project.ProjectId}")">Open project</a>
+</div>
+@if (BlockedReason is { } reason)
+{
+	<p class="small fg-1 mb-0">@reason</p>
+}
+
+@code {
+	[Parameter, EditorRequired]
+	public FleetProject Project { get; set; } = default!;
+
+	[Parameter]
+	public EventCallback<Guid> OnSwarm { get; set; }
+
+	/// <summary>Raised after something here changed the project, so the overview reloads.</summary>
+	[Parameter]
+	public EventCallback OnChanged { get; set; }
+
+	private List<Idea>? _suggestions;
+	private bool _busy;
+
+	private bool CanSwarm => BlockedReason == null;
+
+	private string? BlockedReason => Project.AutoPilotActive
+		? "Auto-pilot is running here, so a swarm can't take this project until it stops."
+		: Project.IdeasProcessingActive
+			? "This project is working through its ideas one at a time, so a swarm can't take it until that stops."
+			: null;
+
+	protected override async Task OnParametersSetAsync()
+	{
+		if (Project.Suggestions > 0 && _suggestions == null)
+		{
+			try
+			{
+				_suggestions = (await LeadService.GetStatusAsync(Project.ProjectId)).Suggestions;
+			}
+			catch (Exception ex)
+			{
+				_suggestions = [];
+				NotificationService.ShowError($"Couldn't load the Lead's suggestions: {ex.Message}");
+			}
+		}
+	}
+
+	private string DescribeLastJob()
+	{
+		var outcome = Project.LastJobFailedChecks ? "failed its checks" : Project.LastJobStatus switch
+		{
+			JobStatus.Completed => "done",
+			JobStatus.Failed => "failed",
+			JobStatus.Cancelled => "cancelled",
+			_ => Project.LastJobStatus?.ToString().ToLowerInvariant() ?? ""
+		};
+		return Project.LastActivityAt is DateTime at ? $"{outcome} {at.FormatRelativeToNow()}" : outcome;
+	}
+
+	private async Task ApproveAsync(Idea idea) => await ActAsync(idea, () => LeadService.ApproveSuggestionAsync(idea.Id), "Couldn't approve the suggestion");
+
+	private async Task DismissAsync(Idea idea) => await ActAsync(idea, () => LeadService.DismissSuggestionAsync(idea.Id), "Couldn't turn the suggestion down");
+
+	private async Task ActAsync(Idea idea, Func<Task> action, string error)
+	{
+		_busy = true;
+		try
+		{
+			await action();
+			_suggestions?.Remove(idea);
+			await OnChanged.InvokeAsync();
+		}
+		catch (Exception ex)
+		{
+			NotificationService.ShowError($"{error}: {ex.Message}");
+		}
+		finally
+		{
+			_busy = false;
+		}
+	}
+
+	private async Task AskLeadAsync()
+	{
+		_busy = true;
+		try
+		{
+			await LeadService.StartReviewAsync(Project.ProjectId);
+			NotificationService.ShowSuccess($"The Lead is reviewing {Project.Name}. Its suggestions show here to approve.");
+			await OnChanged.InvokeAsync();
+		}
+		catch (Exception ex)
+		{
+			NotificationService.ShowError($"Couldn't ask the Lead: {ex.Message}");
+		}
+		finally
+		{
+			_busy = false;
+		}
+	}
+}

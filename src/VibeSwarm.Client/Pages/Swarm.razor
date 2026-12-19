@@ -1,0 +1,479 @@
+@page "/swarm"
+@attribute [Authorize]
+@implements IDisposable
+@inject ISwarmService SwarmService
+@inject ILeadService LeadService
+@inject NotificationService NotificationService
+@inject IServiceProvider ServiceProvider
+
+@* Mission control for many small agents: what the swarms are doing and spending, the usage they
+   draw on, and every project's one-line state with what to do next. It refreshes every few seconds
+   while a swarm is active, and a Stop bar stays on screen the whole time. *@
+
+<PageHeader Title="Swarm" Subtitle="Keep your providers busy across projects, within a budget you set.">
+	<Actions>
+		<TitleAction Icon="plus-lg" Label="Start a swarm" Primary="true" Disabled="_overview == null" OnClick="() => OpenLaunch(null)" />
+	</Actions>
+</PageHeader>
+
+@if (_overview == null)
+{
+	@if (_loadError != null)
+	{
+		<Alert Type="Alert.AlertType.Danger">@_loadError</Alert>
+	}
+	else
+	{
+		<LoadingSpinner Text="Loading the fleet..." />
+	}
+}
+else
+{
+	<div class="d-flex flex-column gap-7">
+		<p class="d-flex flex-wrap align-items-center gap-3 small fg-1 mb-0" data-testid="swarm-status">
+			@if (AgentsWorking > 0)
+			{
+				<span class="live-dot"></span>
+				<span class="fg-success fw-semibold">@Plural(AgentsWorking, "agent") working</span>
+			}
+			else
+			{
+				<span class="fw-semibold">@(_overview.ActiveRuns.Count > 0 ? "Swarm waiting" : "No swarm running")</span>
+			}
+			@foreach (var part in GetStatusParts())
+			{
+				<span class="fg-2" aria-hidden="true">·</span>
+				<span class="@part.CssClass">@part.Text</span>
+			}
+		</p>
+
+		@if (_overview.ActiveRuns.Count > 0)
+		{
+			<section class="d-flex flex-column gap-3" aria-label="Running swarms">
+				<SectionHeader Title="Running" />
+				@foreach (var run in _overview.ActiveRuns)
+				{
+					<SwarmRunCard @key="run.Id" Run="run" IsBusy="_busyRunIds.Contains(run.Id)"
+								  OnPause="PauseAsync" OnResume="ResumeAsync" OnStop="StopAsync" />
+				}
+			</section>
+		}
+		else
+		{
+			<div class="list-group rounded-9">
+				<ListRow Icon="hexagon" Title="Start a swarm" Subtitle="@GetIdleSubtitle()" OnClick="() => OpenLaunch(null)" />
+			</div>
+		}
+
+		<SwarmUsageMonitor Lines="_overview.Usage" CeilingPercent="LowestCeiling" />
+
+		<section class="d-flex flex-column gap-3" aria-label="Projects">
+			<SectionHeader Title="Projects">
+				<Actions>
+					@if (StaleLeadProjects.Count > 0)
+					{
+						<button type="button" class="btn-sm btn-link text-decoration-none px-0" disabled="@_askingLeads" @onclick="AskStaleLeadsAsync">
+							<i class="bi bi-compass"></i>Ask @(StaleLeadProjects.Count == 1 ? "the Lead" : $"{StaleLeadProjects.Count} Leads")
+						</button>
+					}
+				</Actions>
+			</SectionHeader>
+			@if (_overview.Projects.Count == 0)
+			{
+				<EmptyState Icon="folder" Title="No projects yet" Message="Add a project, then swarm it from here." />
+			}
+			else
+			{
+				<div class="list-group rounded-9">
+					@foreach (var (project, advice) in SortedProjects)
+					{
+						<ListRow @key="project.ProjectId" Icon="@GetIcon(advice.Kind)" IconClass="@GetIconClass(advice.Kind)" Title="@project.Name"
+								 Subtitle="@(advice.NeedsAttention ? null : advice.Text)" AttentionLine="@(advice.NeedsAttention ? advice.Text : null)">
+							<Trailing>
+								@if (project.SwarmRunId.HasValue)
+								{
+									<span class="live-dot flex-shrink-0" aria-label="Swarming"></span>
+								}
+							</Trailing>
+							<ChildContent>
+								<FleetProjectDetail Project="project" OnSwarm="id => OpenLaunch(id)" OnChanged="RefreshAsync" />
+							</ChildContent>
+						</ListRow>
+					}
+				</div>
+			}
+		</section>
+
+		@if (_overview.RecentRuns.Count > 0)
+		{
+			<section class="d-flex flex-column gap-3" aria-label="Recent swarms">
+				<SectionHeader Title="Recent" />
+				<div class="list-group rounded-9">
+					@foreach (var run in _overview.RecentRuns)
+					{
+						<ListRow @key="run.Id" Icon="@(run.Status == SwarmRunStatus.Completed ? "check-circle" : "stop-circle")"
+								 IconClass="@(run.Status == SwarmRunStatus.Completed ? "fg-success" : "fg-2")"
+								 Title="@run.Name" Subtitle="@DescribeRecent(run)" Href="@($"/swarm/{run.Id}")" />
+					}
+				</div>
+			</section>
+		}
+
+		@if (_overview.ActiveRuns.Count > 0)
+		{
+			@* Room for the Stop bar, so it never covers the last row. *@
+			<div class="pt-12" aria-hidden="true"></div>
+		}
+	</div>
+
+	@if (_overview.ActiveRuns.Count > 0)
+	{
+		<div class="position-fixed app-floating-banner start-50 translate-middle-x mb-5 z-3" style="max-width: 420px; width: calc(100% - 2rem);"
+			 data-testid="swarm-stop-bar">
+			<div class="d-flex align-items-center gap-3 bg-body border rounded-pill shadow-sm ps-5 pe-3 py-3">
+				@if (AllStopping)
+				{
+					<span class="flex-grow-1 small fw-medium">Stopping: @Plural(AgentsWorking, "agent") finishing</span>
+					<button type="button" class="btn-sm btn-solid theme-danger flex-shrink-0" disabled="@(_stoppingAll || AgentsWorking == 0)" @onclick="() => StopAllAsync(true)">
+						Cancel them
+					</button>
+				}
+				else
+				{
+					<span class="live-dot flex-shrink-0"></span>
+					<span class="flex-grow-1 small fw-medium">@Plural(_overview.ActiveRuns.Count, "swarm") · @Plural(AgentsWorking, "agent") working</span>
+					<button type="button" class="btn-sm btn-solid theme-danger flex-shrink-0" disabled="@_stoppingAll" @onclick="() => StopAllAsync(false)">
+						<i class="bi bi-stop-fill"></i>Stop all
+					</button>
+				}
+			</div>
+		</div>
+	}
+
+	<SwarmLaunchModal @bind-IsVisible="_showLaunch" Projects="_overview.Projects" PreselectedProjectIds="_launchProjectIds" CopyFrom="_launchFrom"
+					  MaxConcurrentJobs="_overview.MaxConcurrentJobs" OnStarted="OnStartedAsync" />
+}
+
+@code {
+	private static readonly TimeSpan ActiveRefresh = TimeSpan.FromSeconds(4);
+	private static readonly TimeSpan IdleRefresh = TimeSpan.FromSeconds(20);
+
+	/// <summary>A swarm to start again, from its page's Run again: opens the launcher filled in from it.</summary>
+	[SupplyParameterFromQuery(Name = "again")]
+	public Guid? Again { get; set; }
+
+	private SwarmOverview? _overview;
+	private string? _loadError;
+	private bool _refreshing;
+	private bool _refreshPending;
+	private bool _disposed;
+	private Timer? _timer;
+	private TimeSpan _interval = IdleRefresh;
+	private AppResumeService? _appResume;
+
+	private bool _showLaunch;
+	private IReadOnlyCollection<Guid> _launchProjectIds = [];
+	private SwarmRun? _launchFrom;
+	private readonly HashSet<Guid> _busyRunIds = [];
+	private bool _stoppingAll;
+	private bool _askingLeads;
+
+	private int AgentsWorking => _overview?.ActiveRuns.Sum(run => run.AgentsWorking) ?? 0;
+
+	private bool AllStopping => _overview?.ActiveRuns.All(run => run.Status == SwarmRunStatus.Stopping) == true;
+
+	private int? LowestCeiling => _overview?.ActiveRuns
+		.Where(run => run.Status != SwarmRunStatus.Stopping)
+		.Select(run => run.UsageCeilingPercent)
+		.Where(ceiling => ceiling.HasValue)
+		.Min();
+
+	private List<(FleetProject Project, FleetAdviceLine Advice)> SortedProjects
+	{
+		get
+		{
+			var now = DateTime.UtcNow;
+			return (_overview?.Projects ?? [])
+				.Select(project => (project, FleetAdvice.Describe(project, now)))
+				.OrderBy(entry => entry.Item2.Kind)
+				.ThenBy(entry => entry.project.Name, StringComparer.OrdinalIgnoreCase)
+				.ToList();
+		}
+	}
+
+	private List<FleetProject> StaleLeadProjects
+	{
+		get
+		{
+			var now = DateTime.UtcNow;
+			return (_overview?.Projects ?? [])
+				.Where(project => !project.SwarmRunId.HasValue
+					&& FleetAdvice.Describe(project, now) is { Kind: FleetAdviceKind.AskLead }
+					&& !project.LeadReviewRunning)
+				.ToList();
+		}
+	}
+
+	protected override async Task OnInitializedAsync()
+	{
+		_appResume = ServiceProvider.GetService<AppResumeService>();
+		if (_appResume != null)
+		{
+			_appResume.Resumed += OnAppResumedAsync;
+		}
+
+		await RefreshAsync();
+		_timer = new Timer(_ => _ = InvokeAsync(RefreshAsync), null, _interval, _interval);
+		await OpenAgainAsync();
+	}
+
+	private async Task OpenAgainAsync()
+	{
+		if (Again is not Guid runId || _overview == null)
+		{
+			return;
+		}
+
+		try
+		{
+			var run = _overview.RecentRuns.FirstOrDefault(r => r.Id == runId) ?? await SwarmService.GetAsync(runId);
+			if (run != null)
+			{
+				OpenLaunch(null, run);
+			}
+		}
+		catch (Exception ex)
+		{
+			NotificationService.ShowError(ex.Message, "Couldn't load that swarm");
+		}
+	}
+
+	private Task OnAppResumedAsync() => InvokeAsync(RefreshAsync);
+
+	/// <summary>Reloads the overview. A refresh asked for mid-refresh runs right after, never dropped.</summary>
+	private async Task RefreshAsync()
+	{
+		if (_refreshing)
+		{
+			_refreshPending = true;
+			return;
+		}
+
+		_refreshing = true;
+		try
+		{
+			do
+			{
+				_refreshPending = false;
+				try
+				{
+					_overview = await SwarmService.GetOverviewAsync();
+					_loadError = null;
+				}
+				catch (Exception ex) when (_overview == null)
+				{
+					_loadError = $"Couldn't load the fleet: {ex.Message}";
+				}
+				catch
+				{
+					// Keep showing the last overview; the next refresh tries again.
+				}
+			}
+			while (_refreshPending && !_disposed);
+		}
+		finally
+		{
+			_refreshing = false;
+		}
+
+		AdjustInterval();
+		if (!_disposed)
+		{
+			StateHasChanged();
+		}
+	}
+
+	private void AdjustInterval()
+	{
+		var wanted = _overview?.ActiveRuns.Count > 0 ? ActiveRefresh : IdleRefresh;
+		if (wanted != _interval && !_disposed)
+		{
+			_interval = wanted;
+			_timer?.Change(wanted, wanted);
+		}
+	}
+
+	private IEnumerable<(string Text, string CssClass)> GetStatusParts()
+	{
+		if (_overview == null)
+		{
+			yield break;
+		}
+
+		var ready = _overview.Projects.Sum(project => project.ReadyIdeas);
+		if (ready > 0)
+		{
+			yield return ($"{Plural(ready, "idea")} ready", "fg-1");
+		}
+
+		var now = DateTime.UtcNow;
+		var needYou = _overview.Projects.Count(project => FleetAdvice.Describe(project, now).NeedsAttention);
+		if (needYou > 0)
+		{
+			yield return ($"{needYou} need{(needYou == 1 ? "s" : "")} you", "fg-emphasis-warning");
+		}
+
+		var busiest = _overview.Usage.OrderByDescending(line => line.PercentUsed).FirstOrDefault();
+		if (busiest != null)
+		{
+			yield return ($"{busiest.ProviderName} {busiest.PercentUsed}%", UsageMeter.GetTextColorClass(busiest.PercentUsed));
+		}
+	}
+
+	private string GetIdleSubtitle()
+	{
+		var ready = _overview?.Projects.Sum(project => project.ReadyIdeas) ?? 0;
+		return ready > 0
+			? $"{Plural(ready, "idea")} ready to build. Or give it a goal and let the providers plan the steps."
+			: "Give it a goal, or let the providers plan features and polish for your projects.";
+	}
+
+	private static string DescribeRecent(SwarmRun run)
+	{
+		var parts = new List<string> { $"{run.AgentsSucceeded} landed" };
+		if (run.AgentsFailed > 0)
+		{
+			parts.Add($"{run.AgentsFailed} failed");
+		}
+
+		if (run.FinishedAt is DateTime finished)
+		{
+			parts.Add(finished.FormatRelativeToNow());
+		}
+
+		return string.Join(" · ", parts);
+	}
+
+	private static string GetIcon(FleetAdviceKind kind) => kind switch
+	{
+		FleetAdviceKind.NeedsAnswer => "chat-dots",
+		FleetAdviceKind.LastJobFailed => "exclamation-triangle",
+		FleetAdviceKind.Suggestions => "lightbulb",
+		FleetAdviceKind.Swarming => "hexagon-fill",
+		FleetAdviceKind.Busy => "play-circle",
+		FleetAdviceKind.IdeasReady => "lightbulb",
+		FleetAdviceKind.AskLead => "compass",
+		_ => "check-circle"
+	};
+
+	private static string GetIconClass(FleetAdviceKind kind) => kind switch
+	{
+		FleetAdviceKind.NeedsAnswer or FleetAdviceKind.Suggestions => "fg-emphasis-warning",
+		FleetAdviceKind.LastJobFailed => "fg-danger",
+		FleetAdviceKind.Swarming or FleetAdviceKind.IdeasReady => "fg-primary",
+		FleetAdviceKind.Busy => "fg-success",
+		_ => "fg-2"
+	};
+
+	private void OpenLaunch(Guid? projectId, SwarmRun? again = null)
+	{
+		_launchFrom = again;
+		_launchProjectIds = again != null
+			? again.Projects.Select(project => project.ProjectId).ToList()
+			: projectId is Guid id ? [id] : [];
+		_showLaunch = true;
+	}
+
+	private Task OnStartedAsync(SwarmRun run) => RefreshAsync();
+
+	private Task PauseAsync(SwarmRun run) => ControlAsync(run, () => SwarmService.PauseAsync(run.Id), "Couldn't pause the swarm");
+
+	private Task ResumeAsync(SwarmRun run) => ControlAsync(run, () => SwarmService.ResumeAsync(run.Id), "Couldn't resume the swarm");
+
+	private Task StopAsync((SwarmRun Run, bool Now) request) =>
+		ControlAsync(request.Run, () => SwarmService.StopAsync(request.Run.Id, request.Now), "Couldn't stop the swarm");
+
+	private async Task ControlAsync(SwarmRun run, Func<Task> action, string error)
+	{
+		_busyRunIds.Add(run.Id);
+		try
+		{
+			await action();
+		}
+		catch (Exception ex)
+		{
+			NotificationService.ShowError(ex.Message, error);
+		}
+		finally
+		{
+			_busyRunIds.Remove(run.Id);
+		}
+
+		await RefreshAsync();
+	}
+
+	private async Task StopAllAsync(bool now)
+	{
+		_stoppingAll = true;
+		try
+		{
+			await SwarmService.StopAllAsync(now);
+		}
+		catch (Exception ex)
+		{
+			NotificationService.ShowError(ex.Message, "Couldn't stop the swarms");
+		}
+		finally
+		{
+			_stoppingAll = false;
+		}
+
+		await RefreshAsync();
+	}
+
+	private async Task AskStaleLeadsAsync()
+	{
+		_askingLeads = true;
+		var asked = 0;
+		try
+		{
+			foreach (var project in StaleLeadProjects)
+			{
+				try
+				{
+					await LeadService.StartReviewAsync(project.ProjectId);
+					asked++;
+				}
+				catch (Exception ex)
+				{
+					NotificationService.ShowError($"{project.Name}: {ex.Message}", "Couldn't ask the Lead");
+				}
+			}
+		}
+		finally
+		{
+			_askingLeads = false;
+		}
+
+		if (asked > 0)
+		{
+			NotificationService.ShowSuccess(asked == 1
+				? "The Lead is reviewing. Its suggestions show here to approve."
+				: $"{asked} Leads are reviewing. Their suggestions show here to approve.");
+		}
+
+		await RefreshAsync();
+	}
+
+	private static string Plural(int count, string noun) => $"{count} {noun}{(count == 1 ? "" : "s")}";
+
+	public void Dispose()
+	{
+		_disposed = true;
+		_timer?.Dispose();
+		if (_appResume != null)
+		{
+			_appResume.Resumed -= OnAppResumedAsync;
+		}
+	}
+}

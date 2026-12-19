@@ -56,6 +56,10 @@ public class VibeSwarmDbContext : IdentityDbContext<ApplicationUser, IdentityRol
 	public DbSet<InferenceProvider> InferenceProviders { get; set; }
 	public DbSet<InferenceModel> InferenceModels { get; set; }
 	public DbSet<IterationLoop> IterationLoops { get; set; }
+	public DbSet<SwarmRun> SwarmRuns { get; set; }
+	public DbSet<SwarmRunProject> SwarmRunProjects { get; set; }
+	public DbSet<SwarmRunAgent> SwarmRunAgents { get; set; }
+	public DbSet<SwarmRunEvent> SwarmRunEvents { get; set; }
 	public DbSet<PushSubscription> PushSubscriptions { get; set; }
 
 	protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -609,6 +613,73 @@ public class VibeSwarmDbContext : IdentityDbContext<ApplicationUser, IdentityRol
 	.OnDelete(DeleteBehavior.SetNull);
 			entity.HasIndex(e => e.ProjectId);
 			entity.HasIndex(e => e.Status);
+		});
+
+		modelBuilder.Entity<SwarmRun>(entity =>
+		{
+			entity.HasKey(e => e.Id);
+			entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(20);
+			entity.Property(e => e.Refill).HasConversion<string>().HasMaxLength(20);
+			entity.Property(e => e.Name).HasMaxLength(SwarmLimits.NameMaxLength);
+			entity.Property(e => e.Goal).HasMaxLength(SwarmLimits.GoalMaxLength);
+			entity.Property(e => e.StatusMessage).HasMaxLength(SwarmLimits.MessageMaxLength);
+			entity.Property(e => e.StopReason).HasMaxLength(SwarmLimits.MessageMaxLength);
+			entity.Property(e => e.CostUsd).HasPrecision(18, 6);
+			entity.HasOne<Profile>()
+				.WithMany()
+				.HasForeignKey(e => e.ProfileId)
+				.OnDelete(DeleteBehavior.SetNull);
+			entity.HasMany(e => e.Projects)
+				.WithOne()
+				.HasForeignKey(e => e.SwarmRunId)
+				.OnDelete(DeleteBehavior.Cascade);
+			entity.HasMany(e => e.Agents)
+				.WithOne()
+				.HasForeignKey(e => e.SwarmRunId)
+				.OnDelete(DeleteBehavior.Cascade);
+			entity.HasIndex(e => e.Status);
+		});
+
+		modelBuilder.Entity<SwarmRunProject>(entity =>
+		{
+			entity.HasKey(e => e.Id);
+			entity.Property(e => e.Note).HasMaxLength(SwarmLimits.MessageMaxLength);
+			entity.HasOne(e => e.Project)
+				.WithMany()
+				.HasForeignKey(e => e.ProjectId)
+				.OnDelete(DeleteBehavior.Cascade);
+			entity.HasIndex(e => new { e.SwarmRunId, e.ProjectId }).IsUnique();
+		});
+
+		modelBuilder.Entity<SwarmRunAgent>(entity =>
+		{
+			entity.HasKey(e => e.Id);
+			entity.Property(e => e.Title).HasMaxLength(SwarmLimits.TitleMaxLength);
+			entity.Property(e => e.Outcome).HasConversion<string>().HasMaxLength(20);
+			entity.HasOne<Project>()
+				.WithMany()
+				.HasForeignKey(e => e.ProjectId)
+				.OnDelete(DeleteBehavior.Cascade);
+			entity.HasOne<Job>()
+				.WithMany()
+				.HasForeignKey(e => e.JobId)
+				.OnDelete(DeleteBehavior.SetNull);
+			entity.HasIndex(e => new { e.SwarmRunId, e.Outcome });
+			entity.HasIndex(e => e.JobId);
+		});
+
+		modelBuilder.Entity<SwarmRunEvent>(entity =>
+		{
+			entity.HasKey(e => e.Id);
+			entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(20);
+			entity.Property(e => e.Message).HasMaxLength(SwarmLimits.MessageMaxLength);
+			entity.Property(e => e.Detail).HasMaxLength(SwarmLimits.EventDetailMaxLength);
+			// No navigation from the run: its rows ride along on every status poll, the log doesn't.
+			entity.HasOne<SwarmRun>()
+				.WithMany()
+				.HasForeignKey(e => e.SwarmRunId)
+				.OnDelete(DeleteBehavior.Cascade);
+			entity.HasIndex(e => new { e.SwarmRunId, e.CreatedAt });
 		});
 
 		modelBuilder.Entity<PushSubscription>(entity =>

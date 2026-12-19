@@ -94,6 +94,24 @@ when VibeSwarm can use `sudo` without a password. A system Chromium (such as Deb
 `chromium` package on a Raspberry Pi) works too. Turn off **Give every job a browser** to keep
 it to projects with a web environment.
 
+### Environments
+
+A project's **Environments** tell jobs where the app really runs: deployed URLs, release pages,
+databases and the servers behind them. Each job gets them in its prompt and as `APP_<NAME>_*`
+shell variables. Logins sit in the variables; only a web app's login is written into the prompt,
+since it gets typed into a browser.
+
+Add a **Server (SSH)** environment (`ssh://deploy@server.example.com`) to let jobs read
+production's logs, service status and config, or query its database from that host with the
+app's own settings, instead of guessing from the code. The server's secrets stay on the server:
+**Create key** makes an SSH key for VibeSwarm on this machine, and you add its public half to
+the server's `~/.ssh/authorized_keys`. Every job on this machine can use that key, so add it for
+a dedicated user that can read logs and config but not change the server. Jobs get `APP_<NAME>_SSH`, an ssh command that uses the
+key and never waits on a prompt. **Check access** reaches any environment the way a job would
+and saves a new server's host key. A **Set up local environment** job then matches the
+deployed server: its runtime and service versions, and the names of its settings, never their
+values.
+
 ### Development and release branches
 
 To batch changes and ship them when you choose, set a **Development branch** and a

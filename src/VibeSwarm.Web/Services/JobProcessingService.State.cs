@@ -208,7 +208,7 @@ public partial class JobProcessingService
             }
 
             job.SessionId = sessionId ?? job.SessionId;
-            job.Output = output ?? job.Output;
+            job.Output = JobOutputStorage.TrimForStorage(output) ?? job.Output;
             job.ErrorMessage = errorMessage;
             StoreExecutionUsage(job, inputTokens, outputTokens, costUsd, executionContext);
             job.IsTokenEstimate = isTokenEstimate;

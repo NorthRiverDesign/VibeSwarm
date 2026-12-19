@@ -1572,13 +1572,13 @@ public sealed class JobSessionPanelTests
 			.Add(panel => panel.CommandUsed, "dotnet test")
 			.Add(panel => panel.SessionId, "session-123"));
 
-		cut.FindAll("button[role='tab']")
+		cut.FindAll(".menu .menu-item")
 			.Single(button => button.TextContent.Contains("Console", StringComparison.Ordinal))
 			.Click();
 
 		Assert.Contains("Build verified", cut.Markup);
 
-		cut.FindAll("button[role='tab']")
+		cut.FindAll(".menu .menu-item")
 			.Single(button => button.TextContent.Contains("Command", StringComparison.Ordinal))
 			.Click();
 
@@ -1613,7 +1613,7 @@ public sealed class JobSessionPanelTests
 			.Add(panel => panel.PlanningCommandUsed, "copilot --plan")
 			.Add(panel => panel.ExecutionCommandUsed, "copilot --run"));
 
-		cut.FindAll("button[role='tab']")
+		cut.FindAll(".menu .menu-item")
 			.Single(button => button.TextContent.Contains("Command", StringComparison.Ordinal))
 			.Click();
 
@@ -1645,7 +1645,7 @@ public sealed class JobSessionPanelTests
 			})
 			.Add(panel => panel.CommandUsed, "dotnet test"));
 
-		cut.FindAll("button[role='tab']")
+		cut.FindAll(".menu .menu-item")
 			.Single(button => button.TextContent.Contains("Command", StringComparison.Ordinal))
 			.Click();
 
@@ -1687,6 +1687,78 @@ public sealed class JobSessionPanelTests
 			.Click();
 
 		Assert.True(cleared);
+	}
+
+	[Fact]
+	public void JobSessionPanel_Bunit_KeepsOnlyActivityAndMessagesInTheTabRow()
+	{
+		using var context = new BunitContext();
+		context.JSInterop.Mode = JSRuntimeMode.Loose;
+
+		var cut = context.Render<JobSessionPanel>(parameters => parameters
+			.Add(panel => panel.Status, JobStatus.Processing)
+			.Add(panel => panel.IsJobActive, true)
+			.Add(panel => panel.ShowActivityView, true)
+			.Add(panel => panel.CommandUsed, "claude -p")
+			.Add(panel => panel.LiveOutputLines, new List<OutputLine>
+			{
+				new()
+				{
+					Content = "[Assistant] Reviewing repository changes",
+					Timestamp = DateTime.UtcNow
+				}
+			}));
+
+		// A phone's row holds the two ways to follow the job; the rest sits behind one ⋯ menu.
+		Assert.Equal(["Activity", "Messages"], cut.FindAll("button[role='tab']").Select(tab => tab.TextContent.Trim()));
+		Assert.Equal(["Command", "Clear live output"],
+			cut.FindAll(".job-session-tabs .menu .menu-item").Select(item => item.TextContent.Trim()));
+	}
+
+	[Fact]
+	public void JobSessionPanel_Bunit_UnderlinesTheMoreMenuWhileItsViewIsShown()
+	{
+		using var context = new BunitContext();
+
+		var cut = context.Render<JobSessionPanel>(parameters => parameters
+			.Add(panel => panel.Status, JobStatus.Completed)
+			.Add(panel => panel.ConsoleOutput, "Build verified")
+			.Add(panel => panel.CommandUsed, "dotnet test"));
+
+		Assert.Equal(["Console output", "Command"],
+			cut.FindAll(".job-session-tabs .menu .menu-item").Select(item => item.TextContent.Trim()));
+		Assert.DoesNotContain("active", cut.Find(".job-session-tabs [data-bs-toggle='menu']").ClassList);
+
+		cut.FindAll(".menu .menu-item")
+			.Single(item => item.TextContent.Contains("Console", StringComparison.Ordinal))
+			.Click();
+
+		Assert.Contains("Build verified", cut.Markup);
+		Assert.Contains("active", cut.Find(".job-session-tabs [data-bs-toggle='menu']").ClassList);
+		Assert.Equal("true", cut.FindAll(".menu .menu-item")
+			.Single(item => item.TextContent.Contains("Console", StringComparison.Ordinal))
+			.GetAttribute("aria-current"));
+		Assert.DoesNotContain(cut.FindAll("button[role='tab']"), tab => tab.ClassList.Contains("active"));
+
+		cut.FindAll("button[role='tab']")
+			.Single(tab => tab.TextContent.Contains("Messages", StringComparison.Ordinal))
+			.Click();
+
+		Assert.DoesNotContain("active", cut.Find(".job-session-tabs [data-bs-toggle='menu']").ClassList);
+		Assert.Null(cut.FindAll(".menu .menu-item")
+			.Single(item => item.TextContent.Contains("Console", StringComparison.Ordinal))
+			.GetAttribute("aria-current"));
+	}
+
+	[Fact]
+	public void JobSessionPanel_Bunit_LeavesOutTheMoreMenuWhenNothingGoesInIt()
+	{
+		using var context = new BunitContext();
+
+		var cut = context.Render<JobSessionPanel>(parameters => parameters
+			.Add(panel => panel.Status, JobStatus.Completed));
+
+		Assert.Empty(cut.FindAll(".job-session-tabs [data-bs-toggle='menu']"));
 	}
 
 	[Fact]
@@ -1841,7 +1913,7 @@ public sealed class JobSessionPanelTests
 
 		Assert.DoesNotContain(context.JSInterop.Invocations, invocation => invocation.Identifier == "vibeSwarmLiveOutput.sync");
 
-		cut.FindAll("button[role='tab']")
+		cut.FindAll(".menu .menu-item")
 			.Single(button => button.TextContent.Contains("Command", StringComparison.Ordinal))
 			.Click();
 

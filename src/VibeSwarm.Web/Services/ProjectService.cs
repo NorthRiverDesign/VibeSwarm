@@ -1279,9 +1279,10 @@ public class ProjectService : IProjectService
 				throw new InvalidOperationException($"Environment '{environment.Name}' must use an absolute URL.");
 			}
 
-			if (environment.Type != EnvironmentType.Web)
+			// Jobs pass a server's address to ssh, so only a plain ssh://user@host:port will do.
+			if (environment.Type == EnvironmentType.Server && !ServerEnvironmentAddress.TryParse(environment.Url, out _))
 			{
-				continue;
+				throw new InvalidOperationException($"Server environment '{environment.Name}' needs an ssh:// address such as ssh://deploy@server.example.com, with no password.");
 			}
 		}
 	}

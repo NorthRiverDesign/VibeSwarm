@@ -776,7 +776,8 @@ public partial class JobProcessingService
             if (isLocalEnvironmentSetup && !string.IsNullOrEmpty(workingDirectory) && Directory.Exists(workingDirectory))
             {
                 localSetupRules = PromptBuilder.BuildLocalEnvironmentSetupRules(
-                    LocalEnvironmentSetupService.PrepareResultFile(workingDirectory));
+                    LocalEnvironmentSetupService.PrepareResultFile(workingDirectory),
+                    job.Project?.Environments);
             }
 
             var priorWorkRules = PromptBuilder.BuildPriorWorkRules(executionContext.PriorWorkRestore);

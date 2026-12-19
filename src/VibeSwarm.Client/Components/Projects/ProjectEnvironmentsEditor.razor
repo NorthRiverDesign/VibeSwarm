@@ -1,5 +1,7 @@
 @* A project's environments as a grouped list. Each row opens in place to edit it; new ones open
-   straight away. *@
+   straight away. Check access asks the server to reach the environment the way a job would. *@
+@inject IServiceProvider Services
+@inject IJSRuntime JSRuntime
 
 <section class="d-flex flex-column gap-3" aria-label="Environments">
 	<div class="d-flex align-items-center gap-5 px-1">
@@ -12,7 +14,7 @@
 	@if (!_environments.Any())
 	{
 		<EmptyState Icon="box-seam" Title="No environments yet"
-					Message="Add a deployed URL or release page so jobs can check their work against the real thing." />
+					Message="Add a deployed URL, the server it runs on or a release page so jobs can check their work against the real thing." />
 	}
 	else
 	{
@@ -54,6 +56,7 @@
 									<option value="@EnvironmentType.Web">Web</option>
 									<option value="@EnvironmentType.Release">GitHub Releases</option>
 									<option value="@EnvironmentType.Database">Database</option>
+									<option value="@EnvironmentType.Server">Server (SSH)</option>
 									<option value="@EnvironmentType.Other">Generic</option>
 								</InputSelect>
 							</div>
@@ -68,7 +71,7 @@
 							<div class="col-12">
 								<label class="form-label small fg-1 mb-1" for="@($"env-description-{item.Id}")">Notes for agents <span class="fg-2">(optional)</span></label>
 								<InputTextArea id="@($"env-description-{item.Id}")" @bind-Value="item.Description" class="form-control" rows="2"
-									placeholder="@(item.Type == EnvironmentType.Database ? "How to reach it (e.g. over SSH) and which tables matter" : null)" />
+									placeholder="@GetNotesPlaceholder(item.Type)" />
 							</div>
 						</div>
 
@@ -115,9 +118,44 @@
 							</div>
 						}
 
+						@if (item.Type == EnvironmentType.Server)
+						{
+							<div class="d-flex flex-column gap-3">
+								<div class="text-eyebrow">This machine's SSH key</div>
+								@if (!string.IsNullOrEmpty(_sshKey?.PublicKey))
+								{
+									<div class="small fg-1">Add it to ~/.ssh/authorized_keys for the user on the server. Jobs sign in with it, so no password or secret is stored here.</div>
+									<div class="input-group">
+										<input id="@($"env-ssh-key-{item.Id}")" class="form-control font-monospace small" readonly value="@_sshKey.PublicKey" aria-label="Public SSH key" />
+										<button type="button" class="btn-sm btn-solid theme-secondary" @onclick="CopySshKey">
+											<i class="bi @(_sshKeyCopied ? "bi-check-lg" : "bi-clipboard")"></i>@(_sshKeyCopied ? "Copied" : "Copy")
+										</button>
+									</div>
+								}
+								else if (_sshKey != null)
+								{
+									<div class="small fg-1">Jobs use this machine's own SSH setup. Create a key for VibeSwarm, then add its public half to the server.</div>
+									<button type="button" class="btn-sm btn-solid theme-secondary align-self-start" @onclick="CreateSshKey" disabled="@_isCreatingSshKey">
+										<i class="bi bi-key"></i>@(_isCreatingSshKey ? "Creating…" : "Create key")
+									</button>
+								}
+								@if (!string.IsNullOrEmpty(_sshKey?.Error))
+								{
+									<div class="small fg-danger" role="alert">@_sshKey.Error</div>
+								}
+							</div>
+						}
+
 						<div class="small fg-2 text-break">@GetVariablesHint(item)</div>
 
-						<div class="d-flex align-items-center gap-3">
+						@if (_checkResults.TryGetValue(item.Id, out var checkResult))
+						{
+							<div class="small text-break @(checkResult.Success ? "fg-success" : "fg-danger")" role="status">
+								<i class="bi @(checkResult.Success ? "bi-check-circle" : "bi-exclamation-circle")"></i> @checkResult.Message
+							</div>
+						}
+
+						<div class="d-flex flex-wrap align-items-center gap-3">
 							<button type="button" class="btn-sm btn-solid theme-secondary" title="Move up" aria-label="Move up"
 									@onclick="() => MoveEnvironmentUp(item.Id)" disabled="@(environment.index == 0)">
 								<i class="bi bi-arrow-up"></i>
@@ -126,6 +164,13 @@
 									@onclick="() => MoveEnvironmentDown(item.Id)" disabled="@(environment.index >= _environments.Count - 1)">
 								<i class="bi bi-arrow-down"></i>
 							</button>
+							@if (AccessService != null)
+							{
+								<button type="button" class="btn-sm btn-solid theme-secondary" id="@($"env-check-{item.Id}")"
+										@onclick="() => CheckAccess(item)" disabled="@(_checkingIds.Contains(item.Id) || string.IsNullOrWhiteSpace(item.Url))">
+									<i class="bi bi-plug"></i>@(_checkingIds.Contains(item.Id) ? "Checking…" : "Check access")
+								</button>
+							}
 							<button type="button" class="btn-sm btn-link fg-danger text-decoration-none ms-auto px-0"
 									@onclick="() => RemoveEnvironment(item.Id)">
 								<i class="bi bi-trash"></i>Remove
@@ -152,12 +197,112 @@
 	}
 
 	private readonly HashSet<Guid> _expandedIds = new();
+	private readonly HashSet<Guid> _checkingIds = new();
+	private readonly Dictionary<Guid, EnvironmentCheckResult> _checkResults = new();
+	private EnvironmentSshKey? _sshKey;
+	private bool _isLoadingSshKey;
+	private bool _isCreatingSshKey;
+	private bool _sshKeyCopied;
+
+	// Resolved lazily: only checks and the SSH key need the server.
+	private IEnvironmentAccessService? AccessService => _accessService ??= Services.GetService<IEnvironmentAccessService>();
+	private IEnvironmentAccessService? _accessService;
+
+	protected override async Task OnAfterRenderAsync(bool firstRender)
+	{
+		// The key shows under any open server, so it loads the first time one is open.
+		if (_sshKey == null && !_isLoadingSshKey && AccessService != null &&
+			Environments.Any(environment => environment.Type == EnvironmentType.Server && _expandedIds.Contains(environment.Id)))
+		{
+			_isLoadingSshKey = true;
+			try
+			{
+				_sshKey = await AccessService.GetSshKeyAsync();
+			}
+			catch (Exception ex)
+			{
+				_sshKey = new EnvironmentSshKey { Error = $"Couldn't load this machine's SSH key: {ex.Message}" };
+			}
+			finally
+			{
+				_isLoadingSshKey = false;
+			}
+
+			StateHasChanged();
+		}
+	}
 
 	private void ToggleExpanded(Guid environmentId)
 	{
 		if (!_expandedIds.Remove(environmentId))
 		{
 			_expandedIds.Add(environmentId);
+		}
+	}
+
+	private async Task CheckAccess(ProjectEnvironment environment)
+	{
+		if (AccessService == null || !_checkingIds.Add(environment.Id))
+		{
+			return;
+		}
+
+		_checkResults.Remove(environment.Id);
+		try
+		{
+			_checkResults[environment.Id] = await AccessService.CheckAsync(new EnvironmentCheckRequest
+			{
+				Type = environment.Type,
+				Url = environment.Url
+			});
+		}
+		catch (Exception ex)
+		{
+			_checkResults[environment.Id] = new EnvironmentCheckResult { Message = $"Couldn't run the check: {ex.Message}" };
+		}
+		finally
+		{
+			_checkingIds.Remove(environment.Id);
+		}
+	}
+
+	private async Task CreateSshKey()
+	{
+		if (AccessService == null || _isCreatingSshKey)
+		{
+			return;
+		}
+
+		_isCreatingSshKey = true;
+		try
+		{
+			_sshKey = await AccessService.CreateSshKeyAsync();
+		}
+		catch (Exception ex)
+		{
+			_sshKey = new EnvironmentSshKey { Error = $"Couldn't create the key: {ex.Message}" };
+		}
+		finally
+		{
+			_isCreatingSshKey = false;
+		}
+	}
+
+	private async Task CopySshKey()
+	{
+		if (string.IsNullOrEmpty(_sshKey?.PublicKey))
+		{
+			return;
+		}
+
+		try
+		{
+			await JSRuntime.InvokeVoidAsync("copyToClipboard", _sshKey.PublicKey);
+			_sshKeyCopied = true;
+		}
+		catch (Exception)
+		{
+			// The key stays selectable in the field when the clipboard isn't available.
 		}
 	}
 
@@ -180,14 +325,23 @@
 		return environment.Type switch
 		{
 			EnvironmentType.Release => $"Jobs get its URL as {prefix}_URL.",
+			EnvironmentType.Server => $"Jobs run commands on it with {prefix}_SSH, an ssh that never waits on a prompt, to read its logs, config and data.",
 			EnvironmentType.Web => $"Jobs get its URL and login as {prefix}_* variables.",
 			_ => $"Jobs get its URL and login as {prefix}_* variables. The prompt names them but leaves out the login itself."
 		};
 	}
 
+	private static string? GetNotesPlaceholder(EnvironmentType type) => type switch
+	{
+		EnvironmentType.Database => "How to reach it (e.g. through the Production server) and which tables matter",
+		EnvironmentType.Server => "App directory, service name, log files, and how to reach its database from there",
+		_ => null
+	};
+
 	private static string GetUrlPlaceholder(EnvironmentType type) => type switch
 	{
 		EnvironmentType.Database => "mysql://db.example.com:3306/app",
+		EnvironmentType.Server => "ssh://deploy@server.example.com",
 		EnvironmentType.Release => "https://github.com/owner/repo/releases",
 		_ => "https://staging.example.com"
 	};
@@ -251,6 +405,7 @@
 
 	private void OnEnvironmentTypeChanged(ProjectEnvironment environment)
 	{
+		_checkResults.Remove(environment.Id);
 		if (ProjectEnvironment.SupportsLogin(environment.Type)) return;
 		environment.Username = null;
 		environment.Password = null;
@@ -287,6 +442,7 @@
 		EnvironmentType.Web => "bi-globe",
 		EnvironmentType.Release => "bi-box-seam",
 		EnvironmentType.Database => "bi-database",
+		EnvironmentType.Server => "bi-terminal",
 		_ => "bi-hdd-network"
 	};
 }

@@ -146,6 +146,34 @@ public sealed class JobInstancesTests : IDisposable
 		Assert.Contains("don't switch branches", followUp);
 	}
 
+	[Fact]
+	public async Task CreateAsync_KeepsASwarmSetByTheCaller_SoItsAgentsStartTogether_WhileOtherJobsWait()
+	{
+		using var scope = _rootProvider.CreateScope();
+		var dbContext = scope.ServiceProvider.GetRequiredService<VibeSwarmDbContext>();
+		var (project, provider) = await SeedAsync(dbContext);
+		var service = new JobService(dbContext, scope.ServiceProvider);
+		var group = Guid.NewGuid();
+
+		// A swarm's agents each work on a different idea, but share the swarm's group.
+		var first = await service.CreateAsync(new Job { ProjectId = project.Id, ProviderId = provider.Id, Title = "Add A", GoalPrompt = "Add A", SwarmId = group });
+		var second = await service.CreateAsync(new Job { ProjectId = project.Id, ProviderId = provider.Id, Title = "Add B", GoalPrompt = "Add B", SwarmId = group });
+		var other = await service.CreateAsync(new Job { ProjectId = project.Id, ProviderId = provider.Id, Title = "Merge", GoalPrompt = "Merge" });
+
+		var saved = await dbContext.Jobs.AsNoTracking().Where(job => job.Id == first.Id || job.Id == second.Id).ToListAsync();
+		Assert.All(saved, job =>
+		{
+			Assert.Equal(group, job.SwarmId);
+			Assert.Null(job.InstanceNumber);
+		});
+		Assert.Equal(["Add A", "Add B"], saved.Select(job => job.Title).Order());
+
+		var startable = (await service.GetPendingJobsAsync()).Select(job => job.Id).ToList();
+		Assert.Contains(first.Id, startable);
+		Assert.Contains(second.Id, startable);
+		Assert.DoesNotContain(other.Id, startable);
+	}
+
 	private static async Task<(Project Project, Provider Provider)> SeedAsync(VibeSwarmDbContext dbContext)
 	{
 		var provider = new Provider { Id = Guid.NewGuid(), Name = "Claude", Type = ProviderType.Claude, ConnectionMode = ProviderConnectionMode.CLI, IsEnabled = true, IsDefault = true };
