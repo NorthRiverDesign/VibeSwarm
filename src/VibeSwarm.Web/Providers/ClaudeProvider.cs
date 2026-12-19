@@ -60,6 +60,8 @@ public class ClaudeProvider : CliProviderBase
     private static readonly Version SystemPromptSnapshotVersion = new(2, 1, 267);
     // --advisor is a hidden flag; the changelog first names it in 2.1.232.
     private static readonly Version AdvisorVersion = new(2, 1, 232);
+    // --allow-account-switch (2.1.341+) lets -p continue a session begun on another sign-in.
+    private static readonly Version AllowAccountSwitchVersion = new(2, 1, 341);
     private UsageLimits? _lastObservedUsageLimits;
 
     /// <summary>Whether runs can authenticate with an API key, which <c>--bare</c> requires.</summary>
@@ -101,7 +103,11 @@ public class ClaudeProvider : CliProviderBase
             // different ... account"). Follow-ups and steering resume the job's stored session,
             // so signing in again as someone else, or changing the provider's API key, would
             // fail them. This keeps the earlier behaviour: continue on the current sign-in.
-            ["CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG"] = "1"
+            ["CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG"] = "1",
+            // A damaged ~/.claude.json stops every 'claude -p' ("Configuration error ... JSON
+            // Parse error", exit 1), and jobs write to it (ClaudeWorkspaceTrust) beside the CLI's
+            // own writes. Since 2.1.348 this restores the newest good backup and runs instead.
+            ["CLAUDE_CODE_RESTORE_CONFIG_FROM_BACKUP"] = "1"
         };
 
         // Subprocess env scrubbing (v2.1.83/2.1.114) is switched off deliberately, and set
@@ -509,6 +515,8 @@ public class ClaudeProvider : CliProviderBase
             {
                 args.Add("--fork-session");
             }
+
+            AddAllowAccountSwitch(args);
         }
         else if (CurrentContinueLastSession)
         {
@@ -518,6 +526,8 @@ public class ClaudeProvider : CliProviderBase
             {
                 args.Add("--fork-session");
             }
+
+            AddAllowAccountSwitch(args);
         }
         else if (!string.IsNullOrEmpty(CurrentPreassignedSessionId) && SupportsCliVersion(SessionIdVersion))
         {
@@ -773,6 +783,20 @@ public class ClaudeProvider : CliProviderBase
 
     private bool SupportsCliVersion(Version minimumVersion)
         => _cachedCliVersion != null && _cachedCliVersion >= minimumVersion;
+
+    /// <summary>
+    /// Lets a resumed or continued session go on under the current sign-in. Since 2.1.348
+    /// 'claude -p' also stops before a Claude plan's session continues on a Console API key,
+    /// and the changelog names only this flag (or --fork-session) as the way past it, not
+    /// CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG.
+    /// </summary>
+    private void AddAllowAccountSwitch(List<string> args)
+    {
+        if (SupportsCliVersion(AllowAccountSwitchVersion))
+        {
+            args.Add("--allow-account-switch");
+        }
+    }
 
     internal static Version? ParseCliVersion(string? versionString)
     {
@@ -1314,10 +1338,27 @@ public class ClaudeProvider : CliProviderBase
         return Task.FromResult(limits);
     }
 
+    public override async Task<SessionSummary> GetSessionSummaryAsync(
+        string? sessionId,
+        string? workingDirectory = null,
+        string? fallbackOutput = null,
+        CancellationToken cancellationToken = default)
+    {
+        // Summaries run on a fresh provider instance, so read the CLI version before the
+        // arguments are built: --allow-account-switch is gated on it.
+        if (!string.IsNullOrEmpty(sessionId) && ConnectionMode == ProviderConnectionMode.CLI)
+        {
+            await EnsureCachedCliVersionAsync(cancellationToken);
+        }
+
+        return await base.GetSessionSummaryAsync(sessionId, workingDirectory, fallbackOutput, cancellationToken);
+    }
+
     protected internal override string? BuildSessionSummaryArgs(string sessionId)
         // --no-session-persistence keeps the summary turn out of the job's own transcript;
         // without it the summary request is appended to the session a follow-up would resume.
-        => $"--resume {sessionId} -p \"{EscapeCliArgument(SessionSummaryPrompt)}\" --max-turns 1 --no-session-persistence";
+        => $"--resume {sessionId} -p \"{EscapeCliArgument(SessionSummaryPrompt)}\" --max-turns 1 --no-session-persistence"
+            + (SupportsCliVersion(AllowAccountSwitchVersion) ? " --allow-account-switch" : string.Empty);
 
     protected internal override string? ExtractSessionSummary(string output) => CleanSummaryOutput(output);
 

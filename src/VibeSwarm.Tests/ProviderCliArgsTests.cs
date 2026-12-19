@@ -543,6 +543,98 @@ public sealed class ProviderCliArgsTests
         Assert.Equal("1", provider.BaseEnvironmentVariables!["CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG"]);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Claude_ResumedOrContinuedSession_AllowsAccountSwitch(bool resume)
+    {
+        // Since 2.1.348 'claude -p' also stops before a Claude plan's session continues on a
+        // Console API key; the changelog names --allow-account-switch (2.1.341+) as the way on.
+        var provider = new ClaudeProvider(CreateConfig(ProviderType.Claude));
+        provider.CachedCliVersion = new Version(2, 1, 353);
+        provider.ApplyOptions(new ExecutionOptions { ContinueLastSession = !resume });
+
+        var args = provider.BuildCliArgs("test", resume ? "parent-session" : null);
+
+        Assert.Contains(resume ? "--resume" : "--continue", args);
+        Assert.Contains("--allow-account-switch", args);
+    }
+
+    [Fact]
+    public void Claude_NewSession_OrOlderCli_OmitsAllowAccountSwitch()
+    {
+        var current = new ClaudeProvider(CreateConfig(ProviderType.Claude));
+        current.CachedCliVersion = new Version(2, 1, 353);
+        Assert.DoesNotContain("--allow-account-switch", current.BuildCliArgs("test", null));
+
+        var older = new ClaudeProvider(CreateConfig(ProviderType.Claude));
+        older.CachedCliVersion = new Version(2, 1, 340);
+        Assert.DoesNotContain("--allow-account-switch", older.BuildCliArgs("test", "parent-session"));
+        Assert.DoesNotContain("--allow-account-switch", older.BuildSessionSummaryArgs("parent-session"));
+    }
+
+    [Fact]
+    public void Claude_SessionSummary_AllowsAccountSwitch_OnSupportedCli()
+    {
+        var provider = new ClaudeProvider(CreateConfig(ProviderType.Claude));
+        provider.CachedCliVersion = new Version(2, 1, 341);
+
+        Assert.Contains("--allow-account-switch", provider.BuildSessionSummaryArgs("parent-session"));
+    }
+
+    [Fact]
+    public async Task Claude_SessionSummary_ReadsTheCliVersionBeforeBuildingArgs()
+    {
+        // ProviderService runs summaries on a fresh provider instance, whose version cache is
+        // empty, so the summary itself must read the version or the gated flag never appears.
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var directory = Path.Combine(Path.GetTempPath(), $"vibeswarm-claude-summary-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var argsFile = Path.Combine(directory, "args.txt");
+            var executable = Path.Combine(directory, "claude");
+            await File.WriteAllTextAsync(executable, $"""
+                #!/bin/sh
+                if [ "$1" = "--version" ]; then
+                	echo "2.1.353 (Claude Code)"
+                	exit 0
+                fi
+                echo "$@" > "{argsFile}"
+                echo "Updated the provider version reference."
+                """);
+            File.SetUnixFileMode(executable, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+
+            var config = CreateConfig(ProviderType.Claude);
+            config.ExecutablePath = executable;
+            var provider = new ClaudeProvider(config);
+
+            await provider.GetSessionSummaryAsync("3f2b1c9e-1111-4222-8333-944445555666", directory);
+
+            var recorded = await File.ReadAllTextAsync(argsFile);
+            Assert.Contains("--resume 3f2b1c9e-1111-4222-8333-944445555666", recorded);
+            Assert.Contains("--allow-account-switch", recorded);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Claude_RestoresADamagedConfigFromBackup()
+    {
+        // Measured on 2.1.353: a truncated ~/.claude.json makes every 'claude -p' exit 1 with
+        // "Configuration error ... JSON Parse error"; with this set it restores the backup and runs.
+        var provider = new ClaudeProvider(CreateConfig(ProviderType.Claude));
+
+        Assert.Equal("1", provider.BaseEnvironmentVariables!["CLAUDE_CODE_RESTORE_CONFIG_FROM_BACKUP"]);
+    }
+
     [Fact]
     public void Claude_TurnsSubprocessEnvScrubbingOff_SoJobsCanActuallyWriteCode()
     {
