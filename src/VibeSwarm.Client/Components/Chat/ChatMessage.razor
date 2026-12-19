@@ -87,7 +87,15 @@
 		}
 		else
 		{
-			<div class="@GetContentClasses()">@Content</div>
+			@* Agents write Markdown: their text shows it styled. User and host messages stay as typed. *@
+			@if (IsProviderText)
+			{
+				<MarkdownView Text="@Content" Class="@(DisplayVariant == MessageDisplayVariant.Thinking ? "fst-italic" : null)" />
+			}
+			else
+			{
+				<div class="@GetContentClasses()">@Content</div>
+			}
 			@ChildContent
 		}
 	</div>
@@ -145,6 +153,10 @@
 	/// <summary>Shown under the text, such as the files attached to a follow-up.</summary>
 	[Parameter]
 	public RenderFragment? ChildContent { get; set; }
+
+	private bool IsProviderText
+		=> Role == MessageRole.Assistant
+			|| (Role == MessageRole.System && Source == MessageSource.Provider);
 
 	private bool IsCombinedToolActivity
 		=> Role == MessageRole.ToolUse

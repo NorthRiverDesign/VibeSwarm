@@ -294,6 +294,17 @@ public sealed class JobGitSyncTests : IDisposable
 	}
 
 	[Fact]
+	public async Task Worktree_ListLeavesOutAMergeOrDeployRunningAlongside()
+	{
+		await InitRepositoryAsync();
+		var agentWorktree = await AddWorktreeAsync("--detach", Path.Combine(_root, "agent-worktree"));
+		await AddWorktreeAsync("--detach", Path.Combine(_root, $"{VersionControlService.TemporaryMergeWorktreePrefix}{Guid.NewGuid():N}"));
+		var snapshots = new JobWorkSnapshotService(_git, NullLogger<JobWorkSnapshotService>.Instance);
+
+		Assert.Equal([agentWorktree], await snapshots.ListWorktreesAsync(_repo));
+	}
+
+	[Fact]
 	public async Task Worktree_DetachedWorkIsKeptOnARecoveryBranch()
 	{
 		await InitRepositoryAsync();

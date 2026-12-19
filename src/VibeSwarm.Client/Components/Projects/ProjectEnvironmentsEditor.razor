@@ -114,6 +114,26 @@
 											</div>
 										}
 									</div>
+									<div class="col-12">
+										<label class="form-label small fg-1 mb-1" for="@($"env-totp-{item.Id}")">2FA key</label>
+										<InputText id="@($"env-totp-{item.Id}")" @bind-Value="item.TotpSecret" class="form-control" type="password" autocomplete="off"
+											placeholder="@(item.HasTotpSecret ? "Leave blank to keep the saved key" : "Optional authenticator key")" />
+										@if (!string.IsNullOrWhiteSpace(item.TotpSecret) && !TotpCode.TryParse(item.TotpSecret, out _))
+										{
+											<div class="small fg-danger mt-1">Not an authenticator key. Paste the Base32 setup key or the otpauth:// link.</div>
+										}
+										else
+										{
+											<div class="small fg-2 mt-1">If this login asks for an authenticator code: its Base32 setup key or otpauth:// link. Jobs get the current code, never the key.</div>
+										}
+										@if (item.HasTotpSecret)
+										{
+											<div class="form-field mt-3">
+												<InputCheckbox id="@($"env-clear-totp-{item.Id}")" @bind-Value="item.ClearTotpSecret" class="check" />
+												<label class="small" for="@($"env-clear-totp-{item.Id}")">Clear saved 2FA key</label>
+											</div>
+										}
+									</div>
 								</div>
 							</div>
 						}
@@ -410,6 +430,8 @@
 		environment.Username = null;
 		environment.Password = null;
 		environment.ClearPassword = true;
+		environment.TotpSecret = null;
+		environment.ClearTotpSecret = true;
 	}
 
 	private void NormalizeOrder()

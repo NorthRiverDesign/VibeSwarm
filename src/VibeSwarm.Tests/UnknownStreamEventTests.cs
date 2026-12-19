@@ -46,6 +46,10 @@ public sealed class UnknownStreamEventTests
 	[InlineData("assistant.service_tier_wait")]
 	[InlineData("session.service_tier_changed")]
 	[InlineData("next_action_prediction.changed")]
+	// 1.0.129 adds escalation and Fusion feedback events, none with a text field.
+	[InlineData("session.escalated")]
+	[InlineData("session.escalation_reset")]
+	[InlineData("session.fusion_feedback_requested")]
 	public void CopilotNewSessionEvents_AddNothingToTheRun(string eventType)
 	{
 		var provider = new CopilotProvider(new Provider

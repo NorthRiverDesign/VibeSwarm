@@ -28,6 +28,13 @@
 								 OnSaveAuthentication="OnSaveAuthentication"
 								 OnSignedIn="OnSignedIn" />
 
+				@foreach (var notice in GetNotices(status.ProviderType))
+				{
+					<ProviderNoticeRow @key="notice.Id" Notice="notice"
+									   IsDismissing="@(DismissingNoticeId == notice.Id)"
+									   OnDismiss="OnDismissNotice" />
+				}
+
 				@foreach (var provider in connections)
 				{
 					<ProviderConnectionRow @key="provider.Id"
@@ -101,6 +108,16 @@
 	[Parameter]
 	public IReadOnlyDictionary<Guid, string> UsageRefreshErrors { get; set; } = new Dictionary<Guid, string>();
 
+	/// <summary>What the CLIs have said about themselves that nobody has dismissed yet.</summary>
+	[Parameter]
+	public IReadOnlyList<ProviderNotice> Notices { get; set; } = [];
+
+	[Parameter]
+	public Guid? DismissingNoticeId { get; set; }
+
+	[Parameter]
+	public EventCallback<ProviderNotice> OnDismissNotice { get; set; }
+
 	[Parameter]
 	public Guid? TestingId { get; set; }
 
@@ -161,6 +178,9 @@
 			.ThenBy(provider => provider.Name, StringComparer.OrdinalIgnoreCase)
 			.ToList();
 	}
+
+	private IEnumerable<ProviderNotice> GetNotices(ProviderType providerType)
+		=> Notices.Where(notice => notice.ProviderType == providerType).OrderByDescending(notice => notice.LastSeenAt);
 
 	private IReadOnlyList<ProviderModel> GetProviderModels(Guid providerId)
 		=> ProviderModels.TryGetValue(providerId, out var models) ? models : [];

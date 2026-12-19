@@ -195,7 +195,7 @@ public sealed class LocalEnvironmentSetupTests : IDisposable
 	{
 		var rules = PromptBuilder.BuildSystemPromptRules(new Project { Name = "App", WorkingPath = "/tmp/app" });
 
-		Assert.Contains("If the task needs no change, make none and say so in the summary; that is a success.", rules);
+		Assert.Contains("If the task needs no change, make none and say so; that is a success.", rules);
 		Assert.DoesNotContain("recorded as failed", rules);
 	}
 

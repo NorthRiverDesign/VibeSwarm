@@ -5,7 +5,8 @@ namespace VibeSwarm.Shared.Services;
 
 /// <summary>
 /// The shell variables a job gets for its project's enabled environments: APP_&lt;NAME&gt;_URL,
-/// _USERNAME and _PASSWORD for each, APP_&lt;NAME&gt;_SSH for a server, and APP_URL, APP_USERNAME
+/// _USERNAME and _PASSWORD for each, APP_&lt;NAME&gt;_SSH for a server, APP_&lt;NAME&gt;_TOTP for a
+/// login with a 2FA key (a command printing the current code), and APP_URL, APP_USERNAME
 /// and APP_PASSWORD for the primary. The job prompt names them, so the names and the values both
 /// come from here. Logins must already be decrypted onto the environments.
 /// </summary>
@@ -43,7 +44,15 @@ public static class ProjectEnvironmentVariables
 			: null;
 
 	/// <summary>
-	/// The named variables this environment sets, in URL, ssh command, username, password order.
+	/// The variable holding the command that prints a login's current 2FA code, or null when the
+	/// run has no such command for this environment.
+	/// </summary>
+	public static string? GetTotpVariableName(ProjectEnvironment environment) =>
+		string.IsNullOrWhiteSpace(environment.TotpCommand) ? null : $"{GetPrefix(environment.Name)}_TOTP";
+
+	/// <summary>
+	/// The named variables this environment sets, in URL, ssh command, username, password, 2FA
+	/// code command order.
 	/// A server's ssh command is the one <paramref name="sshCommand"/> gives (a wrapper script that
 	/// runs ssh unattended), or the inline command when it gives none.
 	/// </summary>
@@ -71,6 +80,12 @@ public static class ProjectEnvironmentVariables
 		if (!string.IsNullOrWhiteSpace(environment.Password))
 		{
 			variables.Add(new($"{prefix}_PASSWORD", environment.Password));
+		}
+
+		var totpVariableName = GetTotpVariableName(environment);
+		if (totpVariableName != null)
+		{
+			variables.Add(new(totpVariableName, environment.TotpCommand!));
 		}
 
 		return variables;

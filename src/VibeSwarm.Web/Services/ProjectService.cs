@@ -1103,6 +1103,7 @@ public class ProjectService : IProjectService
 					SortOrder = requested.SortOrder,
 					UsernameCiphertext = requested.UsernameCiphertext,
 					PasswordCiphertext = requested.PasswordCiphertext,
+					TotpSecretCiphertext = requested.TotpSecretCiphertext,
 					CreatedAt = requested.CreatedAt,
 					UpdatedAt = requested.UpdatedAt
 				});
@@ -1119,6 +1120,7 @@ public class ProjectService : IProjectService
 			current.SortOrder = requested.SortOrder;
 			current.UsernameCiphertext = requested.UsernameCiphertext;
 			current.PasswordCiphertext = requested.PasswordCiphertext;
+			current.TotpSecretCiphertext = requested.TotpSecretCiphertext;
 			current.UpdatedAt = DateTime.UtcNow;
 		}
 	}
@@ -1283,6 +1285,14 @@ public class ProjectService : IProjectService
 			if (environment.Type == EnvironmentType.Server && !ServerEnvironmentAddress.TryParse(environment.Url, out _))
 			{
 				throw new InvalidOperationException($"Server environment '{environment.Name}' needs an ssh:// address such as ssh://deploy@server.example.com, with no password.");
+			}
+
+			// Jobs make codes from the key, so a key that won't decode would only fail mid-run.
+			if (ProjectEnvironment.SupportsLogin(environment.Type)
+				&& !string.IsNullOrWhiteSpace(environment.TotpSecret)
+				&& !TotpCode.TryParse(environment.TotpSecret, out _))
+			{
+				throw new InvalidOperationException($"The 2FA key for environment '{environment.Name}' isn't an authenticator key. Paste the Base32 setup key or the otpauth:// link.");
 			}
 		}
 	}

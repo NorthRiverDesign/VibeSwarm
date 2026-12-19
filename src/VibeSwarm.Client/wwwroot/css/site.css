@@ -841,6 +841,39 @@ details[open] > summary .details-chevron {
 	max-height: 40dvh;
 }
 
+/* An agent's Markdown (MarkdownView) is Bootstrap's .prose, tightened to a chat bubble:
+   blocks sit a step apart, and headings keep the bubble's colour and the app's type scale
+   (section 13). Code, rules, quote bars and table lines are tinted from the text colour, so
+   they read on every bubble in both themes. */
+.chat-markdown {
+	--bs-content-gap: var(--bs-spacer-3);
+	--bs-heading-color: currentColor;
+	--bs-border-color: color-mix(in oklab, currentColor 20%, transparent);
+	--bs-hr-border-color: color-mix(in oklab, currentColor 20%, transparent);
+}
+.chat-markdown :not(pre) > code {
+	padding: 0 var(--bs-spacer-1);
+	border-radius: var(--bs-radius-3);
+	background: color-mix(in oklab, currentColor 12%, transparent);
+	color: inherit;
+}
+.chat-markdown pre {
+	max-height: 40dvh;
+	background: color-mix(in oklab, currentColor 8%, transparent);
+	color: inherit;
+}
+.chat-markdown li > * + * {
+	margin-top: calc(var(--bs-content-gap) / 2);
+}
+.chat-markdown li[data-task] {
+	list-style-type: none;
+}
+/* The bubble's text-break would split table words letter by letter on a phone; a table
+   keeps whole words and scrolls inside its wrapper instead. */
+.chat-markdown table {
+	word-break: normal;
+}
+
 /* Tool calls and the job status line are <summary> rows with their own chevron. */
 .chat-tool-call > summary::-webkit-details-marker,
 .job-details > summary::-webkit-details-marker {

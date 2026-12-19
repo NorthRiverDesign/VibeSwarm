@@ -8,16 +8,19 @@ public static class ProviderPlanningHelper
 	/// Tools that must not run during the planning stage.
 	/// Planning is a read-only exploration phase — the agent must not edit files,
 	/// run shell commands, or make git commits. Those actions belong to the
-	/// execution stage that follows.
+	/// execution stage that follows. Claude's Monitor runs shell commands too, and EnterWorktree
+	/// adds a git worktree. Names a provider doesn't know are passed on and ignored.
 	/// </summary>
 	public static readonly List<string> PlanningDisallowedTools =
 	[
 		"Bash",
+		"Monitor",
 		"Edit",
 		"Write",
 		"MultiEdit",
 		"NotebookEdit",
-		"TodoWrite"
+		"TodoWrite",
+		"EnterWorktree"
 	];
 
 	public static bool SupportsPlanningMode(ProviderType providerType)

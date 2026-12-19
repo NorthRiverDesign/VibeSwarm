@@ -18,9 +18,9 @@ VibeSwarm is an agentic CI/CD system for turning ideas into application code. It
 
 | Agent          | CLI Command | Verified against | Minimum | Install                                           |
 | -------------- | ----------- | ---------------- | ------- | ------------------------------------------------- |
-| Claude Code    | `claude`    | 2.1.346          | 2.0.0   | [claude.ai/code](https://claude.ai/code)          |
-| OpenCode       | `opencode`  | 2.5.1            | 1.0.0   | [opencode.ai](https://opencode.ai)                |
-| GitHub Copilot | `copilot`   | 1.0.125          | 1.0.0   | [copilot CLI](https://docs.github.com/en/copilot) |
+| Claude Code    | `claude`    | 2.1.353          | 2.0.0   | [claude.ai/code](https://claude.ai/code)          |
+| OpenCode       | `opencode`  | 2.6.4            | 1.0.0   | [opencode.ai](https://opencode.ai)                |
+| GitHub Copilot | `copilot`   | 1.0.129          | 1.0.0   | [copilot CLI](https://docs.github.com/en/copilot) |
 
 Agents are **auto-detected** at startup. If a supported CLI tool is on your PATH, VibeSwarm registers it as a provider automatically.
 
@@ -28,13 +28,32 @@ Agents are **auto-detected** at startup. If a supported CLI tool is on your PATH
 
 These CLIs change fast. `ProviderVersionReference` (in `src/VibeSwarm.Shared/Providers/`) is the
 single source of truth for the release each integration was built and verified against — last
-reviewed **2026-12-12**. Newer CLI features are version-gated, so an older CLI keeps working
+reviewed **2026-12-19**. Newer CLI features are version-gated, so an older CLI keeps working
 with those features switched off rather than failing.
 
 At startup VibeSwarm compares each detected CLI against this reference and logs the result:
 a warning when the CLI is below the supported minimum, and an informational line when it is
 older or newer than the verified release. When re-verifying against a new CLI, update that
 file so the gap between "what we tested" and "what is installed" stays visible.
+
+### CLI notices
+
+The CLIs announce changes in passing: a feature being retired, or an option they stop
+accepting. VibeSwarm watches for these and lists them on the **Providers** page, under the CLI
+that said them, until you dismiss them:
+
+- **During every job** it reads the CLI's own channels: stderr (refused options such as
+  `unknown option '--advisor'`, and deprecation warnings) and stream events that carry no model or
+  tool text (Copilot's `session.warning`, OpenCode's `error`, and any Claude Code `system` event
+  type it doesn't already know). The agent's messages and tool output are never read, since the
+  code it works on mentions deprecations all the time.
+- **Claude Code's own notices** may not reach headless output at all. "Advisor is deprecated and
+  turns off on 2027-01-05" (2.1.353) turned up in no stored job output or session transcript.
+  Claude Code files each notice it has shown under `seenNotifications` in `~/.claude.json`, shared
+  by jobs and your own sessions on the host, and VibeSwarm lists the ones that name a retirement.
+
+Each notice is kept once per CLI, with when it was first and last seen, the CLI version and the
+last job that carried it.
 
 ### Usage limits
 
@@ -100,6 +119,13 @@ A project's **Environments** tell jobs where the app really runs: deployed URLs,
 databases and the servers behind them. Each job gets them in its prompt and as `APP_<NAME>_*`
 shell variables. Logins sit in the variables; only a web app's login is written into the prompt,
 since it gets typed into a browser.
+
+If a login asks for an authenticator (TOTP) code, paste its **2FA key**: the Base32 setup key or
+`otpauth://` link. A key the app's database keeps as plain Base32 can be pasted as is; one it
+encrypts must be decrypted first (or use the key shown at setup). Jobs get `APP_<NAME>_TOTP`, a
+command that asks VibeSwarm for the current code, so they can get past 2FA on an admin login. The
+key is stored encrypted and never reaches the agent; only the short-lived codes do. SMS, email and
+push sign-ins aren't covered.
 
 Add a **Server (SSH)** environment (`ssh://deploy@server.example.com`) to let jobs read
 production's logs, service status and config, or query its database from that host with the

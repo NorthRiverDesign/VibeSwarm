@@ -232,12 +232,46 @@ public sealed class ProvidersPageTests
 		};
 	}
 
+	[Fact]
+	public async Task RenderedProvidersPage_ShowsCliNoticesUnderTheirProvider()
+	{
+		var statuses = new[]
+		{
+			CreateStatus(ProviderType.Claude, "Anthropic Claude"),
+			CreateStatus(ProviderType.Copilot, "GitHub Copilot")
+		};
+		var notices = new[]
+		{
+			new ProviderNotice
+			{
+				ProviderType = ProviderType.Claude,
+				Kind = ProviderNoticeKind.Deprecation,
+				Message = "Claude Code notice: advisor deprecated (2027-01-05)",
+				Source = "seenNotifications",
+				Fingerprint = "a"
+			}
+		};
+
+		var html = await RenderProvidersPageAsync([], statuses, new FakeProviderNoticeService(notices));
+
+		var notice = html.IndexOf("Claude Code notice: advisor deprecated (2027-01-05)", StringComparison.Ordinal);
+		Assert.True(notice > 0);
+		Assert.Contains("Deprecation notice", html);
+		Assert.True(html.IndexOf("aria-label=\"Anthropic Claude\"", StringComparison.Ordinal) < notice);
+		Assert.True(notice < html.IndexOf("aria-label=\"GitHub Copilot\"", StringComparison.Ordinal));
+	}
+
 	private static async Task<string> RenderProvidersPageAsync(
 		IReadOnlyList<Provider> providers,
-		IReadOnlyList<CommonProviderSetupStatus> statuses)
+		IReadOnlyList<CommonProviderSetupStatus> statuses,
+		IProviderNoticeService? noticeService = null)
 	{
 		var services = new ServiceCollection();
 		services.AddLogging();
+		if (noticeService != null)
+		{
+			services.AddSingleton(noticeService);
+		}
 		services.AddSingleton<IProviderService>(new FakeProviderService(providers));
 		services.AddSingleton<ICommonProviderSetupService>(new FakeCommonProviderSetupService(statuses));
 		services.AddSingleton(new HttpProviderService(new HttpClient(new FakeProviderHttpMessageHandler())
@@ -271,6 +305,14 @@ public sealed class ProvidersPageTests
 		public Task<IReadOnlyList<CommonProviderSetupStatus>> RefreshAsync(CancellationToken cancellationToken = default) => Task.FromResult(_statuses);
 		public Task<CommonProviderActionResult> InstallAsync(ProviderType providerType, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 		public Task<CommonProviderActionResult> SaveAuthenticationAsync(CommonProviderSetupRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+	}
+
+	private sealed class FakeProviderNoticeService(IReadOnlyList<ProviderNotice> notices) : IProviderNoticeService
+	{
+		public Task<IReadOnlyList<ProviderNotice>> GetActiveAsync(CancellationToken cancellationToken = default)
+			=> Task.FromResult(notices);
+
+		public Task DismissAsync(Guid id, CancellationToken cancellationToken = default) => Task.CompletedTask;
 	}
 
 	private sealed class FakeProviderHttpMessageHandler : HttpMessageHandler

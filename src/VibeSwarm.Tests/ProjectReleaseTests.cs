@@ -82,6 +82,56 @@ public sealed class ProjectReleaseTests : IDisposable
 	}
 
 	[Fact]
+	public async Task Deploy_WhileAJobWorksInTheCheckout_LeavesItsWorkAlone()
+	{
+		await InitRepositoryAsync();
+		await CommitAndPushAsync(_repo, "develop", "feature.txt", "pushed feature\n", "Add a feature");
+		// A running job: a commit it hasn't pushed yet, an edit and a new file it hasn't committed.
+		await CommitAsync(_repo, "job.txt", "job commit\n", "Job work");
+		await WriteAsync(_repo, "app.txt", "one\ntwo\nthree\nediting\n");
+		await WriteAsync(_repo, "untracked.txt", "new file\n");
+		var head = await GitAsync(_repo, "rev-parse HEAD");
+		var status = await GitAsync(_repo, "status --porcelain");
+		var (service, project) = await CreateServiceAsync();
+
+		var result = await service.DeployAsync(project.Id);
+
+		Assert.Equal(DeployOutcome.Deployed, result.Outcome);
+		Assert.Equal("develop", await GitAsync(_repo, "rev-parse --abbrev-ref HEAD"));
+		Assert.Equal(head, await GitAsync(_repo, "rev-parse HEAD"));
+		Assert.Equal(status, await GitAsync(_repo, "status --porcelain"));
+		Assert.Equal("one\ntwo\nthree\nediting\n", await File.ReadAllTextAsync(Path.Combine(_repo, "app.txt")));
+		Assert.Single((await GitAsync(_repo, "worktree list --porcelain")).Split('\n'), line => line.StartsWith("worktree ", StringComparison.Ordinal));
+		await GitAsync(_other, "fetch -q origin");
+		Assert.Equal("pushed feature", await GitAsync(_other, "show origin/main:feature.txt"));
+		Assert.False(await IsAncestorAsync(_other, head, "origin/main"));
+	}
+
+	[Fact]
+	public async Task Deploy_WhileAJobHasTheReleaseBranchCheckedOut_PushesWithoutMovingIt()
+	{
+		await InitRepositoryAsync();
+		await CommitAndPushAsync(_repo, "develop", "feature.txt", "pushed feature\n", "Add a feature");
+		await GitAsync(_repo, "checkout -q main");
+		await CommitAsync(_repo, "hotfix.txt", "job commit\n", "Job work on main");
+		await WriteAsync(_repo, "app.txt", "one\ntwo\nthree\nediting\n");
+		var head = await GitAsync(_repo, "rev-parse HEAD");
+		var status = await GitAsync(_repo, "status --porcelain");
+		var (service, project) = await CreateServiceAsync();
+
+		var result = await service.DeployAsync(project.Id);
+
+		Assert.True(result.Outcome == DeployOutcome.Deployed, result.Message);
+		Assert.Equal("main", await GitAsync(_repo, "rev-parse --abbrev-ref HEAD"));
+		Assert.Equal(head, await GitAsync(_repo, "rev-parse HEAD"));
+		Assert.Equal(status, await GitAsync(_repo, "status --porcelain"));
+		await GitAsync(_other, "fetch -q origin");
+		Assert.Equal("Merge branch 'develop' into main", await GitAsync(_other, "log -1 --format=%s origin/main"));
+		Assert.Equal("pushed feature", await GitAsync(_other, "show origin/main:feature.txt"));
+		Assert.False(await IsAncestorAsync(_other, head, "origin/main"));
+	}
+
+	[Fact]
 	public async Task Deploy_WhenReleaseConflicts_QueuesAProviderJobAndPushesNothing()
 	{
 		await InitRepositoryAsync();

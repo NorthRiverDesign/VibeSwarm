@@ -43,6 +43,7 @@ public static class DataServiceExtensions
 		services.AddScoped<ISettingsService, SettingsService>();
 		services.AddSingleton<ProjectQueueHolds>();
 		services.AddSingleton<JobHelperSessions>();
+		services.AddSingleton<JobTotpSessions>();
 		services.AddScoped<IJobQueueControlService, JobQueueControlService>();
 		services.AddScoped<ICriticalErrorLogService, CriticalErrorLogService>();
 		services.AddScoped<ISkillService, SkillService>();
@@ -68,6 +69,8 @@ public static class DataServiceExtensions
 		services.AddScoped<IIdeaService, IdeaService>();
 		services.AddScoped<IUserService, UserService>();
 		services.AddScoped<IProviderUsageService, ProviderUsageService>();
+		services.AddScoped<ProviderNoticeService>();
+		services.AddScoped<IProviderNoticeService>(sp => sp.GetRequiredService<ProviderNoticeService>());
 		services.AddScoped<IAutoPilotService, AutoPilotService>();
 		services.AddScoped<AutoPilotService>();
 		services.AddSingleton<SwarmPlanningQueue>();

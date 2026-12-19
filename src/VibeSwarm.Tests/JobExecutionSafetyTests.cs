@@ -1019,6 +1019,88 @@ public sealed class JobExecutionSafetyTests : IDisposable
 	}
 
 	[Fact]
+	public async Task ProcessJobAsync_FilesWhatTheCliSaidAboutItself_AgainstItsProvider()
+	{
+		// A removed flag looks like this: the CLI's parser refuses it on stderr and the run fails.
+		var workingPath = Directory.CreateTempSubdirectory("vibeswarm-cli-notices-").FullName;
+		var jobId = Guid.NewGuid();
+		await using (var setupContext = CreateDbContext())
+		{
+			var project = new Project { Id = Guid.NewGuid(), Name = "Notices", WorkingPath = workingPath };
+			var providerConfig = new Provider { Id = Guid.NewGuid(), Name = "Claude", Type = ProviderType.Claude, IsEnabled = true };
+			setupContext.AddRange(project, providerConfig, new Job
+			{
+				Id = jobId,
+				ProjectId = project.Id,
+				ProviderId = providerConfig.Id,
+				GoalPrompt = "Tidy the README",
+				Status = JobStatus.New,
+			});
+			await setupContext.SaveChangesAsync();
+		}
+
+		var agent = new OutputLinesProvider(
+			[
+				("""{"type":"system","subtype":"init","claude_code_version":"2.1.360","session_id":"s1"}""", false),
+				("""{"type":"assistant","message":{"content":[{"type":"text","text":"This API is deprecated."}]}}""", false),
+				("""{"type":"system","subtype":"notification","text":"Advisor is deprecated and turns off on 2027-01-05."}""", false),
+				("error: unknown option '--advisor'", true),
+			],
+			new ExecutionResult { Success = false, ErrorMessage = "error: unknown option '--advisor'" });
+		var jobService = new InteractionJobService();
+		var services = new ServiceCollection();
+		services.AddLogging();
+		services.AddDbContext<VibeSwarmDbContext>(options => options.UseSqlite(_connection));
+		services.AddScoped<ProviderNoticeService>();
+		services.AddSingleton<IProjectMemoryService, NoOpProjectMemoryService>();
+		services.AddSingleton<IJobService>(jobService);
+		services.AddSingleton<IProviderService>(new StubProviderService());
+		var processingService = new JobProcessingService(
+			services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
+			NullLogger<JobProcessingService>.Instance,
+			new NotARepositoryVersionControlService(),
+			interactionResponseService: new InMemoryInteractionResponseService(),
+			projectEnvironmentCredentialService: new NoOpProjectEnvironmentCredentialService())
+		{
+			ProviderFactoryOverride = _ => agent
+		};
+
+		try
+		{
+			Job queuedJob;
+			await using (var queueContext = CreateDbContext())
+			{
+				queuedJob = await queueContext.Jobs
+					.Include(j => j.Project)
+					.Include(j => j.Provider)
+					.SingleAsync(j => j.Id == jobId);
+			}
+
+			await using var executionContext = CreateDbContext();
+			await InvokeProcessJobAsync(processingService, queuedJob, jobService, new StubProviderService(), executionContext, withJobCancellation: true)
+				.WaitAsync(TimeSpan.FromSeconds(60));
+		}
+		finally
+		{
+			Directory.Delete(workingPath, recursive: true);
+		}
+
+		await using var verificationContext = CreateDbContext();
+		var notices = await verificationContext.ProviderNotices.OrderBy(n => n.Kind).ToListAsync();
+		Assert.Equal(2, notices.Count);
+		Assert.All(notices, notice =>
+		{
+			Assert.Equal(ProviderType.Claude, notice.ProviderType);
+			Assert.Equal(jobId, notice.LastJobId);
+			Assert.Equal("2.1.360", notice.CliVersion);
+		});
+		Assert.Equal(ProviderNoticeKind.Deprecation, notices[0].Kind);
+		Assert.Equal("system/notification", notices[0].Source);
+		Assert.Equal(ProviderNoticeKind.RejectedOption, notices[1].Kind);
+		Assert.Equal("error: unknown option '--advisor'", notices[1].Message);
+	}
+
+	[Fact]
 	public async Task ProcessJobAsync_AMessageSentAsTheAgentFinishes_KeepsTheSessionGoing()
 	{
 		JobProcessingService? processingService = null;
@@ -2312,6 +2394,36 @@ public sealed class JobExecutionSafetyTests : IDisposable
 	/// An agent whose turns follow a script: given the turn number (from 1) and the turn's
 	/// cancellation token, the script returns how the turn ended.
 	/// </summary>
+	/// <summary>A CLI run that prints the given stdout and stderr lines, then ends with the given result.</summary>
+	private sealed class OutputLinesProvider(IReadOnlyList<(string Line, bool IsError)> lines, ExecutionResult result)
+		: SdkProviderBase(new Provider { Name = "Claude", Type = ProviderType.Claude })
+	{
+		public override ProviderType Type => ProviderType.Claude;
+		public override Task<bool> TestConnectionAsync(CancellationToken cancellationToken = default) => Task.FromResult(true);
+		public override Task<string> ExecuteAsync(string prompt, CancellationToken cancellationToken = default) => Task.FromResult(string.Empty);
+
+		public override Task<ExecutionResult> ExecuteWithSessionAsync(
+			string prompt,
+			string? sessionId = null,
+			string? workingDirectory = null,
+			IProgress<ExecutionProgress>? progress = null,
+			CancellationToken cancellationToken = default)
+		{
+			foreach (var (line, isError) in lines)
+			{
+				progress?.Report(new ExecutionProgress { OutputLine = line, IsErrorOutput = isError });
+			}
+
+			return Task.FromResult(result);
+		}
+
+		public override Task<ProviderInfo> GetProviderInfoAsync(CancellationToken cancellationToken = default) => Task.FromResult(new ProviderInfo());
+		public override Task<UsageLimits> GetUsageLimitsAsync(CancellationToken cancellationToken = default) => Task.FromResult(new UsageLimits());
+		public override Task<SessionSummary> GetSessionSummaryAsync(string? sessionId, string? workingDirectory = null, string? fallbackOutput = null, CancellationToken cancellationToken = default) => Task.FromResult(new SessionSummary());
+		public override Task<PromptResponse> GetPromptResponseAsync(string prompt, string? workingDirectory = null, CancellationToken cancellationToken = default) => Task.FromResult(PromptResponse.Fail("not used"));
+		public override ValueTask DisposeAsync() => ValueTask.CompletedTask;
+	}
+
 	private sealed class ScriptedProvider(Func<int, CancellationToken, Task<ExecutionResult>> runTurn)
 		: SdkProviderBase(new Provider { Name = "Claude", Type = ProviderType.Claude })
 	{

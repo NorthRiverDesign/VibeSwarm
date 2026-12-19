@@ -19,14 +19,14 @@ public static partial class ProviderVersionReference
 	/// <summary>
 	/// Date the provider integrations were last checked against live CLI releases.
 	/// </summary>
-	public static readonly DateOnly LastReviewed = new(2026, 12, 12);
+	public static readonly DateOnly LastReviewed = new(2026, 12, 19);
 
 	private static readonly Dictionary<ProviderType, ProviderVersionTarget> Targets = new()
 	{
 		[ProviderType.Claude] = new ProviderVersionTarget(
 			ProviderType.Claude,
 			Executable: "claude",
-			VerifiedAgainst: new Version(2, 1, 346),
+			VerifiedAgainst: new Version(2, 1, 353),
 			MinimumSupported: new Version(2, 0, 0),
 			DocumentationUrl: "https://code.claude.com/docs/en/cli-reference",
 			Notes: "Usage limits arrive as 'rate_limit_event' stream-json messages carrying "
@@ -57,12 +57,23 @@ public static partial class ProviderVersionReference
 				+ "workspace trust: in a folder without a record it ignores git-tracked .claude settings and keeps hooks "
 				+ "and project settings env off, and a trusted parent folder doesn't count. Jobs set "
 				+ "projects[<real git root>].hasTrustDialogAccepted in ~/.claude.json (linked worktrees use the main "
-				+ "checkout) under the CLI's own .claude.json.lock directory (ClaudeWorkspaceTrust)."),
+				+ "checkout) under the CLI's own .claude.json.lock directory (ClaudeWorkspaceTrust). "
+				+ "2.1.353 shows 'Advisor is deprecated and turns off on January 5' once per config: the first -p run "
+				+ "with --advisor prints it as a system/informational stream-json event (tag advisor_deprecated), which "
+				+ "HarnessNoticeScanner records, then files 'advisor-deprecated-2027-01-05-unattended' in ~/.claude.json "
+				+ "seenNotifications, which ProviderNoticeService reads, and later runs stay quiet. 2.1.353's binary "
+				+ "holds every flag VibeSwarm passes, and bogus-model -p launches accept all but --from-pr and the init "
+				+ "modes, which weren't launched. 2.1.348 also stops -p before a Claude plan's session continues on a Console API key and names "
+				+ "only --allow-account-switch (2.1.341+) or --fork-session as the way on, so resumed and continued runs "
+				+ "pass --allow-account-switch. 2.1.348's CLAUDE_CODE_RESTORE_CONFIG_FROM_BACKUP=1, which jobs set, makes "
+				+ "-p restore a damaged ~/.claude.json from its newest backup instead of exiting 1 ('Configuration error "
+				+ "... JSON Parse error'). Since 2.1.347 a set CLAUDE_CONFIG_DIR stops ~/.claude instructions loading "
+				+ "(jobs don't set it). 2.1.353 adds earlier_results to --output-format json; jobs use stream-json."),
 
 		[ProviderType.Copilot] = new ProviderVersionTarget(
 			ProviderType.Copilot,
 			Executable: "copilot",
-			VerifiedAgainst: new Version(1, 0, 125),
+			VerifiedAgainst: new Version(1, 0, 129),
 			MinimumSupported: new Version(1, 0, 0),
 			DocumentationUrl: "https://docs.github.com/en/copilot/how-tos/copilot-cli",
 			Notes: "Billing is moving from premium requests to GitHub AI Credits (--max-ai-credits). "
@@ -94,12 +105,20 @@ public static partial class ProviderVersionReference
 				+ "parses every other flag VibeSwarm passes, still reports SDK protocol 4 (Microsoft.Copilot.SDK 2.0.12 "
 				+ "pings, reads auth, lists models and reads quota against it), and adds the experimental "
 				+ "assistant.service_tier_wait, session.service_tier_changed and next_action_prediction.changed "
-				+ "events (ignored) and 'copilot sessions list --json' (unused)."),
+				+ "events (ignored) and 'copilot sessions list --json' (unused). Since 1.0.127 a -p run no longer fails "
+				+ "when the model's final answer is empty after it used tools. 1.0.129 launches with every flag VibeSwarm "
+				+ "passes but --agent (not launched) in both shapes (--yolo --autopilot, and --mode with --allow-all-tools "
+				+ "--allow-all-paths), takes --resume, "
+				+ "still honours --session-id, and reports SDK protocol 4 (Microsoft.Copilot.SDK 2.0.16 pings, reads auth, "
+				+ "lists models and reads quota against 1.0.129 and 1.0.125). It adds session.escalated, "
+				+ "session.escalation_reset and session.fusion_feedback_* events (no text fields; ignored), loads project "
+				+ "skills from .copilot/skills/ and MCP servers from .copilot/mcp-config.json in trusted folders, and "
+				+ "makes a -p run exit with an error on a malformed settings.json."),
 
 		[ProviderType.OpenCode] = new ProviderVersionTarget(
 			ProviderType.OpenCode,
 			Executable: "opencode",
-			VerifiedAgainst: new Version(2, 5, 1),
+			VerifiedAgainst: new Version(2, 6, 4),
 			MinimumSupported: new Version(1, 0, 0),
 			DocumentationUrl: "https://opencode.ai/docs/cli",
 			Notes: "Bring-your-own-model harness with no first-party quota. Reasoning effort maps to "
@@ -122,6 +141,11 @@ public static partial class ProviderVersionReference
 				+ "2.5.1 keeps run's flags, and a model it can't route still ends with the same provider.no-route "
 				+ "error event. 2.4.6 added the provider.go-access error type; per the 2.5.1 release notes, a Claude "
 				+ "Agent plan limit now ends the run as a quota error with its reset time instead of retrying. "
+				+ "2.6.4 keeps run's flags (--standalone, --format json, --model provider/model#variant, --agent, "
+				+ "--title, --thinking, --auto, --file, --session with --fork, --continue all launch); a run still emits "
+				+ "step_start, text and step_finish (tokens), and an unroutable model the same provider.no-route error. "
+				+ "2.6.0's breaking changes are Desktop, Web UI and SDK only; it caps Claude models above 432k at 432,000 "
+				+ "tokens and lets subagents nest two deep. "
 				+ "Neither has a 'session show' command. 1.x (latest 1.19.6, same run flags as 1.19.0) "
 				+ "stays supported. Metering depends entirely on the configured "
 				+ "model provider, so locally hosted open-source models are unmetered."),
