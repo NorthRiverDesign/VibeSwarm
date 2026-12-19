@@ -64,6 +64,7 @@ builder.Services.AddScoped<IInferenceService, HttpInferenceService>();
 builder.Services.AddScoped<IAutoPilotService, HttpAutoPilotService>();
 builder.Services.AddScoped<ISwarmService, HttpSwarmService>();
 builder.Services.AddScoped<IProjectReleaseService, HttpProjectReleaseService>();
+builder.Services.AddScoped<IEnvironmentAccessService, HttpEnvironmentAccessService>();
 builder.Services.AddScoped<IDatabaseService, HttpDatabaseService>();
 
 // Search service

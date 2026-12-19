@@ -5,9 +5,9 @@ namespace VibeSwarm.Shared.Services;
 
 /// <summary>
 /// The shell variables a job gets for its project's enabled environments: APP_&lt;NAME&gt;_URL,
-/// _USERNAME and _PASSWORD for each, and APP_URL, APP_USERNAME and APP_PASSWORD for the primary.
-/// The job prompt names them, so the names and the values both come from here.
-/// Logins must already be decrypted onto the environments.
+/// _USERNAME and _PASSWORD for each, APP_&lt;NAME&gt;_SSH for a server, and APP_URL, APP_USERNAME
+/// and APP_PASSWORD for the primary. The job prompt names them, so the names and the values both
+/// come from here. Logins must already be decrypted onto the environments.
 /// </summary>
 public static class ProjectEnvironmentVariables
 {
@@ -34,15 +34,33 @@ public static class ProjectEnvironmentVariables
 	public static string GetPrefix(string? environmentName) => $"APP_{SanitizeName(environmentName)}";
 
 	/// <summary>
-	/// The named variables this environment sets, in URL, username, password order.
+	/// The variable holding a server's ssh command, or null when the environment isn't a server
+	/// with a usable ssh:// address.
 	/// </summary>
-	public static List<KeyValuePair<string, string>> GetVariables(ProjectEnvironment environment)
+	public static string? GetSshVariableName(ProjectEnvironment environment) =>
+		environment.Type == EnvironmentType.Server && ServerEnvironmentAddress.TryParse(environment.Url, out _)
+			? $"{GetPrefix(environment.Name)}_SSH"
+			: null;
+
+	/// <summary>
+	/// The named variables this environment sets, in URL, ssh command, username, password order.
+	/// A server's ssh command is the one <paramref name="sshCommand"/> gives (a wrapper script that
+	/// runs ssh unattended), or the inline command when it gives none.
+	/// </summary>
+	public static List<KeyValuePair<string, string>> GetVariables(ProjectEnvironment environment, Func<ProjectEnvironment, string?>? sshCommand = null)
 	{
 		var prefix = GetPrefix(environment.Name);
 		var variables = new List<KeyValuePair<string, string>>(3);
 		if (!string.IsNullOrWhiteSpace(environment.Url))
 		{
 			variables.Add(new($"{prefix}_URL", environment.Url));
+		}
+
+		var sshVariableName = GetSshVariableName(environment);
+		if (sshVariableName != null && ServerEnvironmentAddress.TryParse(environment.Url, out var address))
+		{
+			var command = sshCommand?.Invoke(environment);
+			variables.Add(new(sshVariableName, string.IsNullOrWhiteSpace(command) ? address.BuildInlineCommand() : command));
 		}
 
 		if (!string.IsNullOrWhiteSpace(environment.Username))
@@ -91,7 +109,7 @@ public static class ProjectEnvironmentVariables
 	/// <summary>
 	/// Every variable for the project's enabled environments, or null when there are none.
 	/// </summary>
-	public static Dictionary<string, string>? Build(Project? project)
+	public static Dictionary<string, string>? Build(Project? project, Func<ProjectEnvironment, string?>? sshCommand = null)
 	{
 		var enabled = GetEnabled(project?.Environments);
 		if (enabled.Count == 0)
@@ -102,7 +120,7 @@ public static class ProjectEnvironmentVariables
 		var variables = new Dictionary<string, string>(StringComparer.Ordinal);
 		foreach (var environment in enabled)
 		{
-			foreach (var variable in GetVariables(environment))
+			foreach (var variable in GetVariables(environment, sshCommand))
 			{
 				variables[variable.Key] = variable.Value;
 			}

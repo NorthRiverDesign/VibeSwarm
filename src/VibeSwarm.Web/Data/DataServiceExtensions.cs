@@ -29,6 +29,12 @@ public static class DataServiceExtensions
 
 		services.AddScoped<IProviderService, ProviderService>();
 		services.AddSingleton<IDatabaseRuntimeConfigurationStore>(_ => new DatabaseRuntimeConfigurationStore());
+		services.AddHttpClient(EnvironmentAccessService.HttpClientName);
+		services.AddSingleton(sp => new EnvironmentAccessService(
+			sp.GetService<IHttpClientFactory>(),
+			sp.GetService<Microsoft.Extensions.Logging.ILogger<EnvironmentAccessService>>()));
+		services.AddSingleton<IEnvironmentAccessService>(sp => sp.GetRequiredService<EnvironmentAccessService>());
+		services.AddSingleton<IServerEnvironmentSsh>(sp => sp.GetRequiredService<EnvironmentAccessService>());
 		services.AddSingleton<IProjectEnvironmentCredentialService, ProjectEnvironmentCredentialService>();
 		services.AddScoped<IProjectService, ProjectService>();
 		services.AddScoped<IJobService, JobService>();

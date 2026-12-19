@@ -252,6 +252,43 @@ public sealed class ProjectEnvironmentFeatureTests : IDisposable
 		Assert.Null(stored.PasswordCiphertext);
 	}
 
+	[Fact]
+	public async Task CreateAsync_ServerEnvironment_DropsLogin_AndNeedsAnSshAddress()
+	{
+		await using var dbContext = CreateDbContext();
+		var service = CreateProjectService(dbContext);
+
+		var error = await Assert.ThrowsAsync<InvalidOperationException>(() => service.CreateAsync(new Project
+		{
+			Name = "Broken Server Project",
+			WorkingPath = "/tmp/broken-server-project",
+			Environments = [new ProjectEnvironment { Name = "Prod box", Type = EnvironmentType.Server, Url = "https://prod.example.com" }]
+		}));
+		Assert.Contains("ssh://", error.Message);
+
+		await service.CreateAsync(new Project
+		{
+			Name = "Server Project",
+			WorkingPath = "/tmp/server-project",
+			Environments =
+			[
+				new ProjectEnvironment
+				{
+					Name = "Prod box",
+					Type = EnvironmentType.Server,
+					Url = "ssh://deploy@prod.example.com",
+					Username = "deploy",
+					Password = "ShouldNotBeStored"
+				}
+			]
+		});
+
+		var stored = await dbContext.ProjectEnvironments.AsNoTracking().SingleAsync();
+		Assert.Equal(EnvironmentType.Server, stored.Type);
+		Assert.Null(stored.UsernameCiphertext);
+		Assert.Null(stored.PasswordCiphertext);
+	}
+
 	[Theory]
 	[InlineData("mysql://db.example.com:3306/app", true)]
 	[InlineData("ssh://deploy@prod.example.com", true)]
@@ -312,7 +349,7 @@ public sealed class ProjectEnvironmentFeatureTests : IDisposable
 		Assert.Contains("Database [Production]: Prod DB | URL: mysql://db.example.com:3306/shop | Env: APP_PROD_DB_URL, APP_PROD_DB_USERNAME, APP_PROD_DB_PASSWORD | Notes: Reach it from the app server.", prompt);
 		Assert.Contains("Env: APP_PRODUCTION_URL", prompt);
 		Assert.Contains("(APP_URL repeats the first entry's)", prompt);
-		Assert.Contains("Production is live: read its data when the task needs it", prompt);
+		Assert.Contains("Production is live: read its logs and data when the task needs it", prompt);
 		Assert.DoesNotContain("DbSecret!", prompt);
 		Assert.DoesNotContain("readonly-user", prompt);
 	}
@@ -405,7 +442,7 @@ public sealed class ProjectEnvironmentFeatureTests : IDisposable
 
 		Assert.Contains("<environments>", prompt);
 		Assert.Contains("Use these URLs instead of assuming localhost", prompt);
-		Assert.Contains("Production is live: read its data when the task needs it (read-only, light queries), but change, migrate or redeploy it only when the task explicitly asks.", prompt);
+		Assert.Contains("Production is live: read its logs and data when the task needs it (read-only, light queries), but change, migrate or redeploy it only when the task explicitly asks.", prompt);
 		Assert.Contains("Development allows normal testing, changes and redeploys.", prompt);
 		Assert.Contains("Local gives immediate feedback", prompt);
 		Assert.Contains("Primary Web [Development]: Staging", prompt);

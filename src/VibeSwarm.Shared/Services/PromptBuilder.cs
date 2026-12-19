@@ -443,12 +443,23 @@ public static class PromptBuilder
 	/// report where it runs in <paramref name="resultFilePath"/>, which VibeSwarm turns into the
 	/// project's Local environment.
 	/// </summary>
-	public static string BuildLocalEnvironmentSetupRules(string resultFilePath)
+	public static string BuildLocalEnvironmentSetupRules(string resultFilePath, IEnumerable<ProjectEnvironment>? environments = null)
 	{
+		var deployed = ProjectEnvironmentVariables.GetEnabled(environments)
+			.Where(environment => environment.Stage != EnvironmentStage.Local && environment.Type != EnvironmentType.Release)
+			.ToList();
 		var sb = new StringBuilder();
 		sb.AppendLine("LOCAL ENVIRONMENT SETUP:");
 		sb.AppendLine("- This job prepares the project to run on this machine. Success is an app that starts and responds here, not a code change, so it may finish without changing tracked files.");
 		sb.AppendLine("- Learn what the project needs from its README and docs, sample config (.env.example and similar), docker-compose files, package manifests and CI config.");
+		if (deployed.Count > 0)
+		{
+			// Match the real environment's shape (versions, services, which settings exist) without
+			// copying anything secret: the names of its settings, never their values.
+			sb.AppendLine(deployed.Any(environment => ProjectEnvironmentVariables.GetSshVariableName(environment) != null)
+				? "- Match the deployed environments in <environments>, read-only: over a Server entry's ssh, note runtime and service versions, the database engine and the names of the app's config settings (names only, e.g. sed 's/=.*//' .env), then give each setting a local value."
+				: "- Match the deployed environments in <environments> where you can see them, read-only: runtime and service versions, the database engine and which config settings it expects.");
+		}
 		sb.AppendLine("- Prefer tools and services already installed or running on this machine. When something needs root or is unavailable, use a self-contained alternative (SQLite, a container if Docker is available, a log or file mailer) and say what is missing.");
 		sb.AppendLine("- Database: create a dedicated local database and user for this project. Never point at a production or shared database. Run migrations and seed development data when the project provides them.");
 		sb.AppendLine("- Email: send outgoing mail to a local trap (Mailpit, MailHog, or the framework's log or file mailer) so nothing reaches real inboxes.");
@@ -668,6 +679,16 @@ public static class PromptBuilder
 				: "  - Use Playwright MCP for web environments.");
 		}
 		sb.AppendLine(BuildEnvironmentVariablesGuidance(environments));
+		var serverSshVariable = environments
+			.Select(ProjectEnvironmentVariables.GetSshVariableName)
+			.FirstOrDefault(name => name != null);
+		if (serverSshVariable != null)
+		{
+			// The variable runs ssh with this machine's key and never prompts, so an agent can read
+			// what is really happening where the app runs instead of guessing from the repository.
+			// Fixed text and a sanitized name (A-Z, 0-9, _), so it needs no escaping to keep its quotes.
+			sb.AppendLine($"  - A Server entry's _SSH variable runs a command there over ssh, unattended: \"${serverSshVariable}\" 'tail -n 200 /path/to/app.log'. Read its logs, service status and config there (setting names, never secret values), and query its database from that host with the app's own settings.");
+		}
 
 		// The budget covers the environment entries only, so the fixed guidance above never
 		// crowds out the environments themselves. Every entry's URL and login is placed before
@@ -864,7 +885,7 @@ public static class PromptBuilder
 
 		if (enabledStages.Contains(EnvironmentStage.Production))
 		{
-			rules.Add("Production is live: read its data when the task needs it (read-only, light queries), but change, migrate or redeploy it only when the task explicitly asks.");
+			rules.Add("Production is live: read its logs and data when the task needs it (read-only, light queries), but change, migrate or redeploy it only when the task explicitly asks.");
 		}
 
 		if (enabledStages.Contains(EnvironmentStage.Development))

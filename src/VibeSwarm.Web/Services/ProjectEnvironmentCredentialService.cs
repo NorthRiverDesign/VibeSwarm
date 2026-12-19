@@ -16,10 +16,12 @@ public class ProjectEnvironmentCredentialService : IProjectEnvironmentCredential
 {
 	private const string ProtectionPurpose = "VibeSwarm.ProjectEnvironmentCredentials.v1";
 	private readonly IDataProtector _protector;
+	private readonly IServerEnvironmentSsh? _serverSsh;
 
-	public ProjectEnvironmentCredentialService(IDataProtectionProvider dataProtectionProvider)
+	public ProjectEnvironmentCredentialService(IDataProtectionProvider dataProtectionProvider, IServerEnvironmentSsh? serverSsh = null)
 	{
 		_protector = dataProtectionProvider.CreateProtector(ProtectionPurpose);
+		_serverSsh = serverSsh;
 	}
 
 	public void PrepareForStorage(Project project, IReadOnlyCollection<ProjectEnvironment>? existingEnvironments = null)
@@ -123,11 +125,12 @@ public class ProjectEnvironmentCredentialService : IProjectEnvironmentCredential
 	/// <summary>
 	/// Builds environment variables from the project's enabled environments so that CLI providers
 	/// can discover and interact with the running app. Must be called after PopulateForExecution
-	/// so that credentials are already decrypted on the environment objects.
+	/// so that credentials are already decrypted on the environment objects. A server's ssh
+	/// command is a wrapper script written for this run, so it always uses the current key.
 	/// </summary>
 	public Dictionary<string, string>? BuildJobEnvironmentVariables(Project? project)
 	{
-		return ProjectEnvironmentVariables.Build(project);
+		return ProjectEnvironmentVariables.Build(project, _serverSsh == null ? null : _serverSsh.PrepareSshCommand);
 	}
 
 	private string? Unprotect(string? ciphertext, ProjectEnvironment environment, string fieldName)
