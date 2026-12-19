@@ -36,6 +36,25 @@ a warning when the CLI is below the supported minimum, and an informational line
 older or newer than the verified release. When re-verifying against a new CLI, update that
 file so the gap between "what we tested" and "what is installed" stays visible.
 
+### CLI notices
+
+The CLIs announce changes in passing: a feature being retired, or an option they stop
+accepting. VibeSwarm watches for these and lists them on the **Providers** page, under the CLI
+that said them, until you dismiss them:
+
+- **During every job** it reads the CLI's own channels: stderr (refused options such as
+  `unknown option '--advisor'`, and deprecation warnings) and stream events that carry no model or
+  tool text (Copilot's `session.warning`, OpenCode's `error`, and any Claude Code `system` event
+  type it doesn't already know). The agent's messages and tool output are never read, since the
+  code it works on mentions deprecations all the time.
+- **Claude Code's own notices** may not reach headless output at all. "Advisor is deprecated and
+  turns off on 2027-01-05" (2.1.353) turned up in no stored job output or session transcript.
+  Claude Code files each notice it has shown under `seenNotifications` in `~/.claude.json`, shared
+  by jobs and your own sessions on the host, and VibeSwarm lists the ones that name a retirement.
+
+Each notice is kept once per CLI, with when it was first and last seen, the CLI version and the
+last job that carried it.
+
 ### Usage limits
 
 Claude Code and GitHub Copilot meter usage against a subscription; VibeSwarm tracks both and

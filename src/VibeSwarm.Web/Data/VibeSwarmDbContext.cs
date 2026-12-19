@@ -29,6 +29,7 @@ public class VibeSwarmDbContext : IdentityDbContext<ApplicationUser, IdentityRol
 	public DbSet<ProviderModel> ProviderModels { get; set; }
 	public DbSet<ProviderUsageRecord> ProviderUsageRecords { get; set; }
 	public DbSet<ProviderUsageSummary> ProviderUsageSummaries { get; set; }
+	public DbSet<ProviderNotice> ProviderNotices { get; set; }
 	public DbSet<Project> Projects { get; set; }
 	public DbSet<ProjectProvider> ProjectProviders { get; set; }
 	public DbSet<ProjectEnvironment> ProjectEnvironments { get; set; }
@@ -136,6 +137,18 @@ public class VibeSwarmDbContext : IdentityDbContext<ApplicationUser, IdentityRol
 	.HasForeignKey(e => e.ProviderId)
 	.OnDelete(DeleteBehavior.Cascade);
 			entity.HasIndex(e => e.ProviderId).IsUnique();
+		});
+
+		modelBuilder.Entity<ProviderNotice>(entity =>
+		{
+			entity.HasKey(e => e.Id);
+			entity.Property(e => e.ProviderType).HasConversion<string>().HasMaxLength(50);
+			entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(50);
+			entity.Property(e => e.Message).IsRequired().HasMaxLength(ProviderNotice.MessageMaxLength);
+			entity.Property(e => e.Source).HasMaxLength(ProviderNotice.SourceMaxLength);
+			entity.Property(e => e.Fingerprint).IsRequired().HasMaxLength(ProviderNotice.FingerprintMaxLength);
+			entity.Property(e => e.CliVersion).HasMaxLength(ProviderNotice.CliVersionMaxLength);
+			entity.HasIndex(e => new { e.ProviderType, e.Fingerprint }).IsUnique();
 		});
 
 		modelBuilder.Entity<Project>(entity =>

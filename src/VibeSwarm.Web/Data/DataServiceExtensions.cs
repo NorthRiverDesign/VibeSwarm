@@ -69,6 +69,8 @@ public static class DataServiceExtensions
 		services.AddScoped<IIdeaService, IdeaService>();
 		services.AddScoped<IUserService, UserService>();
 		services.AddScoped<IProviderUsageService, ProviderUsageService>();
+		services.AddScoped<ProviderNoticeService>();
+		services.AddScoped<IProviderNoticeService>(sp => sp.GetRequiredService<ProviderNoticeService>());
 		services.AddScoped<IAutoPilotService, AutoPilotService>();
 		services.AddScoped<AutoPilotService>();
 		services.AddSingleton<SwarmPlanningQueue>();

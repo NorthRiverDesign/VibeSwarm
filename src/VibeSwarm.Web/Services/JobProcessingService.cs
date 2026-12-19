@@ -213,6 +213,12 @@ public partial class JobProcessingService : BackgroundService
         public string? DeliveryNotice { get; set; }
 
         /// <summary>
+        /// Watches the CLI's own output for notices about itself (retired features, refused
+        /// options); recorded against the provider when the run ends.
+        /// </summary>
+        public HarnessNoticeScanner? HarnessNotices { get; set; }
+
+        /// <summary>
         /// Tracks recent output lines for interaction detection context
         /// </summary>
         public Queue<string> RecentOutputLines { get; } = new Queue<string>(20);

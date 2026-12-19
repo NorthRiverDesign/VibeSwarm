@@ -61,6 +61,33 @@ public partial class JobProcessingService
         }
     }
 
+    /// <summary>
+    /// Files what the CLI said about itself during the run (retired features, refused options)
+    /// against its provider type, so the Providers page shows it. Never fails the job.
+    /// </summary>
+    private async Task RecordHarnessNoticesAsync(Guid jobId, ProviderType providerType, HarnessNoticeScanner? scanner)
+    {
+        var notices = scanner?.Notices;
+        if (notices == null || notices.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            using var noticeScope = _scopeFactory.CreateScope();
+            var noticeService = noticeScope.ServiceProvider.GetService<ProviderNoticeService>();
+            if (noticeService != null)
+            {
+                await noticeService.RecordAsync(providerType, notices, scanner!.CliVersion, jobId, CancellationToken.None);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to record {ProviderType} CLI notices for job {JobId}", providerType, jobId);
+        }
+    }
+
     private async Task<ExecutionResult> RefreshProviderUsageAsync(
         IProvider provider,
         ExecutionResult result,

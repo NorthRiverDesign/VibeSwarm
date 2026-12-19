@@ -138,6 +138,8 @@ public partial class JobProcessingService
 
             var provider = CreateProviderInstance(providerResolution.Provider);
             executionContext.ProviderInstance = provider;
+            var providerType = providerResolution.Provider.Type;
+            executionContext.HarnessNotices = new HarnessNoticeScanner(providerType);
 
             var providerValidationError = await ValidateProviderAvailabilityAsync(job.Id, providerResolution.Provider, provider, cancellationToken);
             if (!string.IsNullOrWhiteSpace(providerValidationError))
@@ -631,6 +633,12 @@ public partial class JobProcessingService
                     executionContext.AppendOutput(p.OutputLine, p.IsErrorOutput, jobUpdateService == null
                         ? null
                         : line => jobUpdateService.NotifyJobOutput(job.Id, line.Content, line.IsError, line.Timestamp, line.Sequence));
+
+                    if (executionContext.HarnessNotices?.Scan(p.OutputLine, p.IsErrorOutput) is { } harnessNotice)
+                    {
+                        _logger.LogWarning("Job {JobId}: {ProviderType} CLI notice ({Source}): {Notice}",
+                            job.Id, providerType, harnessNotice.Source, harnessNotice.Message);
+                    }
 
                     // Detect if the CLI is requesting user interaction
                     if (!executionContext.IsPausedForInteraction)
@@ -1450,6 +1458,7 @@ public partial class JobProcessingService
             var wasCancelled = await checkJobService.IsCancellationRequestedAsync(job.Id, CancellationToken.None);
 
             await CollectLeftoverWorktreesAsync(job, workingDirectory, executionContext);
+            await RecordHarnessNoticesAsync(job.Id, providerType, executionContext.HarnessNotices);
 
             // A run that leaves the code untouched is a success: a dependency update or a
             // compliance check on a project that already meets it has nothing to change, and

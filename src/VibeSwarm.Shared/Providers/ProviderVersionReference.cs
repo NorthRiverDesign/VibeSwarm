@@ -57,7 +57,10 @@ public static partial class ProviderVersionReference
 				+ "workspace trust: in a folder without a record it ignores git-tracked .claude settings and keeps hooks "
 				+ "and project settings env off, and a trusted parent folder doesn't count. Jobs set "
 				+ "projects[<real git root>].hasTrustDialogAccepted in ~/.claude.json (linked worktrees use the main "
-				+ "checkout) under the CLI's own .claude.json.lock directory (ClaudeWorkspaceTrust)."),
+				+ "checkout) under the CLI's own .claude.json.lock directory (ClaudeWorkspaceTrust). "
+				+ "2.1.353's 'Advisor is deprecated and turns off on 2027-01-05' was found in no stored job output or "
+				+ "transcript; the trace was the key it files in ~/.claude.json seenNotifications "
+				+ "('advisor-deprecated-2027-01-05-unattended'), which ProviderNoticeService reads."),
 
 		[ProviderType.Copilot] = new ProviderVersionTarget(
 			ProviderType.Copilot,

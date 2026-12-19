@@ -4,6 +4,7 @@
 @inject ICommonProviderSetupService CommonProviderSetupService
 @inject HttpProviderService HttpProviderService
 @inject NotificationService NotificationService
+@inject IServiceProvider ServiceProvider
 
 <div class="d-flex flex-column gap-7">
 	<div class="d-flex align-items-center gap-3">
@@ -29,6 +30,9 @@
 						TestResults="TestResults"
 						RefreshModelsErrors="RefreshModelsErrors"
 						UsageRefreshErrors="UsageRefreshErrors"
+						Notices="Notices"
+						DismissingNoticeId="@DismissingNoticeId"
+						OnDismissNotice="DismissNoticeAsync"
 						TestingId="@TestingId"
 						RefreshingModelsId="@RefreshingModelsId"
 						UpdatingCliId="@UpdatingCliId"
@@ -95,6 +99,8 @@
 	private ProviderType? InstallingProviderType { get; set; }
 	private ProviderType? SavingAuthenticationProviderType { get; set; }
 	private bool IsRefreshingCommonProviders { get; set; }
+	private List<ProviderNotice> Notices { get; set; } = new();
+	private Guid? DismissingNoticeId { get; set; }
 
 	// Delete confirmation state
 	private bool ShowDeleteModal { get; set; }
@@ -131,6 +137,54 @@
 		finally
 		{
 			IsLoading = false;
+		}
+
+		await LoadNoticesAsync();
+	}
+
+	/// <summary>
+	/// What the CLIs have said about themselves. Secondary to the page, so a failure leaves the
+	/// list empty instead of reporting an error.
+	/// </summary>
+	private async Task LoadNoticesAsync()
+	{
+		var noticeService = ServiceProvider.GetService<IProviderNoticeService>();
+		if (noticeService == null)
+		{
+			return;
+		}
+
+		try
+		{
+			Notices = (await noticeService.GetActiveAsync()).ToList();
+		}
+		catch (Exception)
+		{
+			Notices = new();
+		}
+	}
+
+	private async Task DismissNoticeAsync(ProviderNotice notice)
+	{
+		var noticeService = ServiceProvider.GetService<IProviderNoticeService>();
+		if (noticeService == null)
+		{
+			return;
+		}
+
+		DismissingNoticeId = notice.Id;
+		try
+		{
+			await noticeService.DismissAsync(notice.Id);
+			Notices = Notices.Where(item => item.Id != notice.Id).ToList();
+		}
+		catch (Exception ex)
+		{
+			NotificationService.ShowError($"Couldn't dismiss the notice: {ex.Message}");
+		}
+		finally
+		{
+			DismissingNoticeId = null;
 		}
 	}
 
@@ -209,6 +263,7 @@
 			await LoadModelsAsync();
 
 			UsageSummaries = await HttpProviderService.GetAllUsageSummariesAsync();
+			await LoadNoticesAsync();
 			NotificationService.ShowSuccess("Provider scan completed.");
 		}
 		catch (Exception ex)

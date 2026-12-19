@@ -1,0 +1,65 @@
+@* Something the provider's CLI said about itself: a feature it is retiring, or an option VibeSwarm
+   launches it with that it refused. It sits under the host row in amber until dismissed, and opens
+   for the full text, when and where it was seen, and the job that last carried it. *@
+
+<ListRow Icon="@(Notice.Kind == ProviderNoticeKind.RejectedOption ? "x-octagon" : "megaphone")" IconClass="fg-warning"
+		 Title="@Title" AttentionLine="@Notice.Message">
+	<p class="mb-0 text-break">@Notice.Message</p>
+	<dl class="d-flex flex-column gap-3 small mb-0">
+		<div class="d-flex justify-content-between gap-5">
+			<dt class="fw-normal fg-1">First seen</dt>
+			<dd class="mb-0 text-end">@Notice.FirstSeenAt.ToLocalTime().ToString("MMM d, h:mm tt")</dd>
+		</div>
+		@if (Notice.SeenCount > 1)
+		{
+			<div class="d-flex justify-content-between gap-5">
+				<dt class="fw-normal fg-1">Last seen</dt>
+				<dd class="mb-0 text-end">@Notice.LastSeenAt.ToLocalTime().ToString("MMM d, h:mm tt") · @Notice.SeenCount runs</dd>
+			</div>
+		}
+		@if (!string.IsNullOrWhiteSpace(Notice.CliVersion))
+		{
+			<div class="d-flex justify-content-between gap-5">
+				<dt class="fw-normal fg-1">CLI version</dt>
+				<dd class="mb-0 text-end">@Notice.CliVersion</dd>
+			</div>
+		}
+		<div class="d-flex justify-content-between gap-5">
+			<dt class="fw-normal fg-1">Seen in</dt>
+			<dd class="mb-0 text-end text-break">@SourceText</dd>
+		</div>
+	</dl>
+	<div class="d-flex flex-wrap align-items-center gap-3">
+		@if (Notice.LastJobId is { } jobId)
+		{
+			<a class="btn btn-sm btn-solid theme-secondary" href="@($"/jobs/view/{jobId}")">Open job</a>
+		}
+		<button type="button" class="btn-sm btn-link text-decoration-none px-0 ms-auto" disabled="@IsDismissing"
+				@onclick="() => OnDismiss.InvokeAsync(Notice)">
+			Dismiss
+		</button>
+	</div>
+</ListRow>
+
+@code {
+	[Parameter, EditorRequired]
+	public ProviderNotice Notice { get; set; } = null!;
+
+	[Parameter]
+	public bool IsDismissing { get; set; }
+
+	[Parameter]
+	public EventCallback<ProviderNotice> OnDismiss { get; set; }
+
+	private string Title => Notice.Kind == ProviderNoticeKind.RejectedOption
+		? "Refused a launch option"
+		: "Deprecation notice";
+
+	private string SourceText => Notice.Source switch
+	{
+		null or "" => "Job output",
+		"stderr" => "Error output of a job",
+		"seenNotifications" => "The CLI's own notices on this host",
+		var source => $"Job output ({source} event)"
+	};
+}
