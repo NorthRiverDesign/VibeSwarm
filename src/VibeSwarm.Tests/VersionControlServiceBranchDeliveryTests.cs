@@ -157,7 +157,51 @@ public sealed class VersionControlServiceBranchDeliveryTests
 		Assert.Equal("abc123def456", result.CommitHash);
 		Assert.Contains("locally", result.Output);
 		Assert.Contains(executor.GitCommands, command => command.StartsWith("worktree add --force -B \"main\" ", StringComparison.Ordinal) && command.EndsWith("\"origin/main\"", StringComparison.Ordinal));
-		Assert.DoesNotContain(executor.GitCommands, command => command == "push origin main");
+		Assert.DoesNotContain(executor.GitCommands, command => command.StartsWith("push ", StringComparison.Ordinal));
+		// A job finishing meanwhile must not take the merge's worktree for one its agent left.
+		Assert.True(VersionControlService.IsTemporaryMergeWorktree(executor.LastWorktreePath!));
+	}
+
+	[Fact]
+	public async Task MergeBranchAsync_RetriesAFetchThatLostARefLockRace()
+	{
+		var executor = new RecordingGitCommandExecutor();
+		executor.AddGitResult("rev-parse --is-inside-work-tree", new GitCommandResult { ExitCode = 0, Output = "true\n" });
+		executor.AddGitResult("fetch origin --prune", new GitCommandResult
+		{
+			ExitCode = 1,
+			Error = "error: cannot lock ref 'refs/remotes/origin/develop': Unable to create '/repo/.git/refs/remotes/origin/develop.lock': File exists.\n"
+		});
+		executor.AddGitResult("fetch origin --prune", new GitCommandResult { ExitCode = 0, Output = "fetch ok" });
+		executor.AddGitResult("rev-parse --verify refs/heads/feature/test", new GitCommandResult { ExitCode = 0, Output = "feature/test\n" });
+		executor.AddGitResult("rev-parse --verify refs/remotes/origin/main", new GitCommandResult { ExitCode = 0, Output = "origin/main\n" });
+		executor.AddGitResult("merge-base --is-ancestor \"feature/test\" \"origin/main\"", new GitCommandResult { ExitCode = 0 });
+
+		var service = new VersionControlService(executor, NullLogger<VersionControlService>.Instance);
+
+		var result = await service.MergeBranchAsync("/repo", "feature/test", "main", pushAfterMerge: false);
+
+		Assert.True(result.Success, result.Error);
+		Assert.Equal(2, executor.GitCommands.Count(command => command == "fetch origin --prune"));
+	}
+
+	[Fact]
+	public async Task MergeBranchAsync_DoesNotRetryAFetchThatCannotReachTheRemote()
+	{
+		var executor = new RecordingGitCommandExecutor();
+		executor.AddGitResult("rev-parse --is-inside-work-tree", new GitCommandResult { ExitCode = 0, Output = "true\n" });
+		executor.AddGitResult("fetch origin --prune", new GitCommandResult
+		{
+			ExitCode = 128,
+			Error = "fatal: unable to access 'https://example.com/repo.git/': Could not resolve host: example.com\n"
+		});
+
+		var service = new VersionControlService(executor, NullLogger<VersionControlService>.Instance);
+
+		var result = await service.MergeBranchAsync("/repo", "feature/test", "main", pushAfterMerge: false);
+
+		Assert.False(result.Success);
+		Assert.Single(executor.GitCommands, command => command == "fetch origin --prune");
 	}
 
 	[Fact]

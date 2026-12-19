@@ -3,6 +3,24 @@ namespace VibeSwarm.Shared.VersionControl;
 
 public sealed partial class VersionControlService
 {
+	/// <summary>
+	/// Directory-name prefix of the temporary worktrees merges and deploys run in. They live
+	/// outside the checkout and only exist for the length of one merge.
+	/// </summary>
+	public const string TemporaryMergeWorktreePrefix = "vibeswarm-merge-";
+
+	/// <summary>Short waits before retrying a fetch that lost a ref-lock race with another git process.</summary>
+	private static readonly TimeSpan[] MergeFetchLockRetryDelays = [TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(2)];
+
+	/// <summary>
+	/// Whether <paramref name="path"/> is a temporary worktree a merge or deploy is using, so a job
+	/// that ends meanwhile doesn't take it for one its agent left behind.
+	/// </summary>
+	public static bool IsTemporaryMergeWorktree(string path) =>
+		!string.IsNullOrWhiteSpace(path) &&
+		Path.GetFileName(Path.TrimEndingDirectorySeparator(path.Trim()))
+			.StartsWith(TemporaryMergeWorktreePrefix, StringComparison.Ordinal);
+
 	/// <inheritdoc />
 	public async Task<GitOperationResult> CreatePullRequestAsync(
 		string workingDirectory,
@@ -157,7 +175,7 @@ public sealed partial class VersionControlService
 		IReadOnlyList<MergeConflictResolution>? conflictResolutions = null,
 		bool preferRemoteSource = false)
 	{
-		var tempWorktreePath = Path.Combine(Path.GetTempPath(), $"vibeswarm-merge-{Guid.NewGuid():N}");
+		var tempWorktreePath = Path.Combine(Path.GetTempPath(), $"{TemporaryMergeWorktreePrefix}{Guid.NewGuid():N}");
 		var worktreeAdded = false;
 		GitOperationResult? operationResult = null;
 		string? cleanupFailureMessage = null;
@@ -177,7 +195,7 @@ public sealed partial class VersionControlService
 			}
 
 			progressCallback?.Invoke($"Fetching latest from {remoteName}...");
-			var fetchResult = await FetchAsync(workingDirectory, remoteName, prune: true, cancellationToken);
+			var fetchResult = await FetchForMergeAsync(workingDirectory, remoteName, cancellationToken);
 			if (!fetchResult.Success)
 			{
 				return GitOperationResult.Failed(fetchResult.Error ?? "Failed to fetch remote branches.");
@@ -210,7 +228,12 @@ public sealed partial class VersionControlService
 				? $"Preparing merge preview for {targetBranch}..."
 				: $"Preparing temporary merge worktree for {targetBranch}...");
 
-			var worktreeAddArguments = BuildTemporaryWorktreeAddArguments(tempWorktreePath, targetRef, previewOnly);
+			// A job may have the target branch checked out. Moving that branch would shift the
+			// ground under its work, so merge on a detached HEAD and push that to the remote
+			// branch instead; the job catches up with origin when it pushes.
+			var detached = previewOnly || (pushAfterMerge &&
+				await IsBranchCheckedOutAsync(workingDirectory, targetRef.LocalBranchName, cancellationToken));
+			var worktreeAddArguments = BuildTemporaryWorktreeAddArguments(tempWorktreePath, targetRef, detached);
 			var addWorktreeResult = await _commandExecutor.ExecuteAsync(
 				worktreeAddArguments,
 				workingDirectory,
@@ -228,8 +251,9 @@ public sealed partial class VersionControlService
 				? $"Checking whether {sourceBranch} can merge into {targetBranch}..."
 				: $"Merging {sourceBranch} into {targetBranch}...");
 
-			// git names a remote source "remote-tracking branch 'origin/x'"; say which branch went where instead.
-			var messageArgument = string.Equals(sourceRef, sourceBranch, StringComparison.Ordinal)
+			// git names a remote source "remote-tracking branch 'origin/x'", and a detached target
+			// "HEAD"; say which branch went where instead.
+			var messageArgument = string.Equals(sourceRef, sourceBranch, StringComparison.Ordinal) && !detached
 				? "--no-edit"
 				: $"-m \"{EscapeCommandArgument($"Merge branch '{sourceBranch}' into {targetBranch}")}\"";
 			var mergeArguments = previewOnly
@@ -276,7 +300,7 @@ public sealed partial class VersionControlService
 				if (pushAfterMerge)
 				{
 					progressCallback?.Invoke($"Pushing {targetBranch} to {remoteName}...");
-					var pushResult = await PushAsync(tempWorktreePath, remoteName, targetBranch, cancellationToken);
+					var pushResult = await PushAsync(tempWorktreePath, remoteName, BuildMergePushRefSpec(targetBranch), cancellationToken);
 					if (!pushResult.Success)
 					{
 						operationResult = GitOperationResult.Failed(
@@ -328,6 +352,32 @@ public sealed partial class VersionControlService
 
 		return operationResult ?? GitOperationResult.Failed("Merge operation did not produce a result.");
 	}
+
+	/// <summary>
+	/// Fetches before a merge. A job working in the same repository fetches and pushes too, and
+	/// two git processes updating one remote-tracking ref make one of them fail on the ref's lock,
+	/// so that failure is retried instead of failing the merge or deploy.
+	/// </summary>
+	private async Task<GitOperationResult> FetchForMergeAsync(string workingDirectory, string remoteName, CancellationToken cancellationToken)
+	{
+		for (var attempt = 0; ; attempt++)
+		{
+			var fetchResult = await FetchAsync(workingDirectory, remoteName, prune: true, cancellationToken);
+			if (fetchResult.Success || attempt >= MergeFetchLockRetryDelays.Length || !IsRefLockContention(fetchResult.Error))
+			{
+				return fetchResult;
+			}
+
+			_logger.LogInformation("Fetch before a merge in {WorkingDirectory} lost a ref-lock race; retrying", workingDirectory);
+			await Task.Delay(MergeFetchLockRetryDelays[attempt], cancellationToken);
+		}
+	}
+
+	internal static bool IsRefLockContention(string? error) =>
+		!string.IsNullOrEmpty(error) &&
+		(error.Contains("cannot lock ref", StringComparison.OrdinalIgnoreCase)
+			|| error.Contains("unable to update local ref", StringComparison.OrdinalIgnoreCase)
+			|| (error.Contains("Unable to create", StringComparison.Ordinal) && error.Contains(".lock", StringComparison.Ordinal)));
 
 	private async Task<string?> ResolveMergeSourceRefAsync(
 		string workingDirectory,
@@ -432,16 +482,36 @@ public sealed partial class VersionControlService
 		return null;
 	}
 
+	/// <summary>
+	/// The temporary worktree's HEAD, pushed to the target branch: the merge commit, whether the
+	/// worktree has the target branch checked out or is detached.
+	/// </summary>
+	private static string BuildMergePushRefSpec(string targetBranch) =>
+		$"\"HEAD:refs/heads/{EscapeCommandArgument(targetBranch)}\"";
+
+	private async Task<bool> IsBranchCheckedOutAsync(string workingDirectory, string branch, CancellationToken cancellationToken)
+	{
+		var result = await _commandExecutor.ExecuteAsync(
+			"worktree list --porcelain",
+			workingDirectory,
+			cancellationToken,
+			timeoutSeconds: 10);
+		var checkedOutLine = $"branch refs/heads/{branch}";
+		return result.Success && result.Output
+			.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+			.Contains(checkedOutLine, StringComparer.Ordinal);
+	}
+
 	private string BuildTemporaryWorktreeAddArguments(
 		string tempWorktreePath,
 		MergeTargetResolution targetRef,
-		bool previewOnly)
+		bool detached)
 	{
 		var escapedPath = EscapeCommandArgument(tempWorktreePath);
 		var escapedTargetBranch = EscapeCommandArgument(targetRef.LocalBranchName);
 		var escapedTargetRef = EscapeCommandArgument(targetRef.Reference);
 
-		if (previewOnly)
+		if (detached)
 		{
 			return $"worktree add --force --detach \"{escapedPath}\" \"{escapedTargetRef}\"";
 		}
@@ -632,7 +702,7 @@ public sealed partial class VersionControlService
 		if (pushAfterMerge)
 		{
 			progressCallback?.Invoke($"Pushing {targetBranch} to {remoteName}...");
-			var pushResult = await PushAsync(tempWorktreePath, remoteName, targetBranch, cancellationToken);
+			var pushResult = await PushAsync(tempWorktreePath, remoteName, BuildMergePushRefSpec(targetBranch), cancellationToken);
 			if (!pushResult.Success)
 			{
 				return GitOperationResult.Failed(

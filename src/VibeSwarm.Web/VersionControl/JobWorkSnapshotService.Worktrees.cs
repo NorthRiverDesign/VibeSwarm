@@ -10,7 +10,8 @@ namespace VibeSwarm.Shared.VersionControl;
 public sealed partial class JobWorkSnapshotService
 {
 	/// <summary>
-	/// Paths of the repository's linked worktrees, not counting the checkout itself.
+	/// Paths of the repository's linked worktrees, not counting the checkout itself or the
+	/// temporary worktree of a merge or deploy that is running alongside the job.
 	/// </summary>
 	public async Task<IReadOnlyList<string>> ListWorktreesAsync(string workingDirectory, CancellationToken cancellationToken = default)
 	{
@@ -25,6 +26,7 @@ public sealed partial class JobWorkSnapshotService
 			.Where(line => line.StartsWith("worktree ", StringComparison.Ordinal))
 			.Select(line => line["worktree ".Length..].Trim())
 			.Skip(1)
+			.Where(path => !VersionControlService.IsTemporaryMergeWorktree(path))
 			.ToList();
 	}
 
