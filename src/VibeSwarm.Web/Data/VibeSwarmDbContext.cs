@@ -249,6 +249,7 @@ public class VibeSwarmDbContext : IdentityDbContext<ApplicationUser, IdentityRol
 			entity.Property(e => e.Stage).HasConversion<string>();
 			entity.Property(e => e.UsernameCiphertext).HasMaxLength(4000);
 			entity.Property(e => e.PasswordCiphertext).HasMaxLength(4000);
+			entity.Property(e => e.TotpSecretCiphertext).HasMaxLength(4000);
 			entity.HasIndex(e => new { e.ProjectId, e.Name }).IsUnique();
 			entity.HasIndex(e => new { e.ProjectId, e.SortOrder });
 		});

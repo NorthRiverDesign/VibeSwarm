@@ -101,6 +101,13 @@ databases and the servers behind them. Each job gets them in its prompt and as `
 shell variables. Logins sit in the variables; only a web app's login is written into the prompt,
 since it gets typed into a browser.
 
+If a login asks for an authenticator (TOTP) code, paste its **2FA key**: the Base32 setup key or
+`otpauth://` link. A key the app's database keeps as plain Base32 can be pasted as is; one it
+encrypts must be decrypted first (or use the key shown at setup). Jobs get `APP_<NAME>_TOTP`, a
+command that asks VibeSwarm for the current code, so they can get past 2FA on an admin login. The
+key is stored encrypted and never reaches the agent; only the short-lived codes do. SMS, email and
+push sign-ins aren't covered.
+
 Add a **Server (SSH)** environment (`ssh://deploy@server.example.com`) to let jobs read
 production's logs, service status and config, or query its database from that host with the
 app's own settings, instead of guessing from the code. The server's secrets stay on the server:

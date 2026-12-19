@@ -46,11 +46,15 @@ public class ProjectEnvironmentCredentialService : IProjectEnvironmentCredential
 			{
 				environment.Username = null;
 				environment.Password = null;
+				environment.TotpSecret = null;
+				environment.HasTotpSecret = false;
 				continue;
 			}
 
 			environment.Username = Unprotect(environment.UsernameCiphertext, environment, "username");
 			environment.Password = null;
+			environment.TotpSecret = null;
+			environment.HasTotpSecret = !string.IsNullOrEmpty(environment.TotpSecretCiphertext);
 		}
 	}
 
@@ -67,11 +71,13 @@ public class ProjectEnvironmentCredentialService : IProjectEnvironmentCredential
 			{
 				environment.Username = null;
 				environment.Password = null;
+				environment.TotpSecret = null;
 				continue;
 			}
 
 			environment.Username = Unprotect(environment.UsernameCiphertext, environment, "username");
 			environment.Password = Unprotect(environment.PasswordCiphertext, environment, "password");
+			environment.TotpSecret = Unprotect(environment.TotpSecretCiphertext, environment, "2FA");
 		}
 	}
 
@@ -97,6 +103,8 @@ public class ProjectEnvironmentCredentialService : IProjectEnvironmentCredential
 			? _protector.Protect(environment.Username!)
 			: null;
 
+		PrepareTotpSecretForStorage(environment, existingEnvironment);
+
 		if (hasPassword)
 		{
 			environment.PasswordCiphertext = _protector.Protect(environment.Password!);
@@ -114,12 +122,38 @@ public class ProjectEnvironmentCredentialService : IProjectEnvironmentCredential
 		environment.Password = null;
 	}
 
+	/// <summary>
+	/// Encrypts a newly typed 2FA key; a blank one keeps the saved key unless asked to clear it.
+	/// </summary>
+	private void PrepareTotpSecretForStorage(ProjectEnvironment environment, ProjectEnvironment? existingEnvironment)
+	{
+		var secret = environment.TotpSecret?.Trim();
+		environment.TotpSecret = null;
+		if (!string.IsNullOrEmpty(secret))
+		{
+			environment.TotpSecretCiphertext = _protector.Protect(secret);
+		}
+		else if (!environment.ClearTotpSecret && !string.IsNullOrEmpty(existingEnvironment?.TotpSecretCiphertext))
+		{
+			environment.TotpSecretCiphertext = existingEnvironment.TotpSecretCiphertext;
+		}
+		else
+		{
+			environment.TotpSecretCiphertext = null;
+		}
+
+		environment.HasTotpSecret = environment.TotpSecretCiphertext != null;
+	}
+
 	private static void ClearCredentials(ProjectEnvironment environment)
 	{
 		environment.Username = null;
 		environment.Password = null;
 		environment.UsernameCiphertext = null;
 		environment.PasswordCiphertext = null;
+		environment.TotpSecret = null;
+		environment.TotpSecretCiphertext = null;
+		environment.HasTotpSecret = false;
 	}
 
 	/// <summary>

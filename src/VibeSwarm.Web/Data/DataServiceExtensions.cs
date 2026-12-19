@@ -43,6 +43,7 @@ public static class DataServiceExtensions
 		services.AddScoped<ISettingsService, SettingsService>();
 		services.AddSingleton<ProjectQueueHolds>();
 		services.AddSingleton<JobHelperSessions>();
+		services.AddSingleton<JobTotpSessions>();
 		services.AddScoped<IJobQueueControlService, JobQueueControlService>();
 		services.AddScoped<ICriticalErrorLogService, CriticalErrorLogService>();
 		services.AddScoped<ISkillService, SkillService>();

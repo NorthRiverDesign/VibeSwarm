@@ -79,6 +79,33 @@ public class ProjectEnvironment
 	[NotMapped]
 	public bool HasPassword => !string.IsNullOrEmpty(PasswordCiphertext) || !string.IsNullOrEmpty(Password);
 
+	/// <summary>
+	/// The login's authenticator (TOTP) key, as typed: Base32 or an otpauth:// link. Write-only
+	/// from the editor, and never handed to a job: jobs get the current code from VibeSwarm.
+	/// </summary>
+	[NotMapped]
+	[StringLength(1000)]
+	public string? TotpSecret { get; set; }
+
+	[NotMapped]
+	public bool ClearTotpSecret { get; set; }
+
+	/// <summary>Set by the server when a key is saved, so the editor can offer to keep or remove it.</summary>
+	[NotMapped]
+	public bool HasTotpSecret { get; set; }
+
+	[JsonIgnore]
+	[StringLength(4000)]
+	public string? TotpSecretCiphertext { get; set; }
+
+	/// <summary>
+	/// The command a run prints this login's current 2FA code with, set while a job starts. Null
+	/// when there is no key or the run can't reach VibeSwarm for codes.
+	/// </summary>
+	[NotMapped]
+	[JsonIgnore]
+	public string? TotpCommand { get; set; }
+
 	public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
 	/// <summary>

@@ -690,6 +690,16 @@ public static class PromptBuilder
 			sb.AppendLine($"  - A Server entry's _SSH variable runs a command there over ssh, unattended: \"${serverSshVariable}\" 'tail -n 200 /path/to/app.log'. Read its logs, service status and config there (setting names, never secret values), and query its database from that host with the app's own settings.");
 		}
 
+		var totpVariable = environments
+			.Select(ProjectEnvironmentVariables.GetTotpVariableName)
+			.FirstOrDefault(name => name != null);
+		if (totpVariable != null)
+		{
+			// The command asks VibeSwarm, which holds the key, so the agent only ever sees short-lived
+			// codes. Fixed text and a sanitized name, so it needs no escaping.
+			sb.AppendLine($"  - A _TOTP variable prints that login's current 2FA code: \"${totpVariable}\". Run it when sign-in asks for a code, enter the code straight away, and run it again for a fresh one if it is refused.");
+		}
+
 		// The budget covers the environment entries only, so the fixed guidance above never
 		// crowds out the environments themselves. Every entry's URL and login is placed before
 		// any notes, then notes fill what is left in order, shortened to fit: a long note never

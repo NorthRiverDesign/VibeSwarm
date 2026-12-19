@@ -727,6 +727,7 @@ public partial class JobProcessingService
                 _projectEnvironmentCredentialService.PopulateForExecution(job.Project);
             }
 
+            PrepareTotpCommands(job);
             var jobEnvironmentVariables = _projectEnvironmentCredentialService.BuildJobEnvironmentVariables(job.Project);
 
             // Snapshot which environments and Playwright access were exposed to this job
@@ -1721,6 +1722,7 @@ public partial class JobProcessingService
         finally
         {
             CloseUserMessages(job.Id, executionContext);
+            EndTotpCommands(job.Id);
             EndJobHelpers(job.Id);
             executionContext.TimeLimit?.Dispose();
             await ReleaseSwarmWorktreeAfterRunAsync(job.Id, executionContext);
