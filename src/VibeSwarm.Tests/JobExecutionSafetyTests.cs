@@ -945,6 +945,80 @@ public sealed class JobExecutionSafetyTests : IDisposable
 	}
 
 	[Fact]
+	public async Task ProcessJobAsync_StoresOnlyTheTailOfAHugeOutput_SoTheCompletionSaveStaysSmall()
+	{
+		// A long Claude run returns its whole stream-json stdout (13.7 MB in the job that hit
+		// MariaDB's 16 MB packet limit); the job keeps the end, where the result line is.
+		var workingPath = Directory.CreateTempSubdirectory("vibeswarm-huge-output-").FullName;
+		var jobId = Guid.NewGuid();
+		await using (var setupContext = CreateDbContext())
+		{
+			var project = new Project { Id = Guid.NewGuid(), Name = "Big", WorkingPath = workingPath };
+			var providerConfig = new Provider { Id = Guid.NewGuid(), Name = "Claude", Type = ProviderType.Claude, IsEnabled = true };
+			setupContext.AddRange(project, providerConfig, new Job
+			{
+				Id = jobId,
+				ProjectId = project.Id,
+				ProviderId = providerConfig.Id,
+				GoalPrompt = "Improve the home page",
+				Status = JobStatus.New,
+				SessionId = "session-1"
+			});
+			await setupContext.SaveChangesAsync();
+		}
+
+		var streamLine = "{\"type\":\"user\",\"message\":\"" + new string('x', 990) + "\"}";
+		const string resultLine = "{\"type\":\"result\",\"result\":\"Done.\\n<commit-summary>Add an animated tour</commit-summary>\"}";
+		var hugeOutput = string.Join('\n', Enumerable.Repeat(streamLine, 3 * JobOutputStorage.MaxOutputLength / streamLine.Length).Append(resultLine));
+		Assert.True(hugeOutput.Length > 2 * JobOutputStorage.MaxOutputLength);
+
+		var agent = new ScriptedProvider((_, _) => Task.FromResult(new ExecutionResult { Success = true, SessionId = "session-1", Output = hugeOutput }));
+		var jobService = new InteractionJobService();
+		var services = new ServiceCollection();
+		services.AddDbContext<VibeSwarmDbContext>(options => options.UseSqlite(_connection));
+		services.AddSingleton<IProjectMemoryService, NoOpProjectMemoryService>();
+		services.AddSingleton<IJobService>(jobService);
+		services.AddSingleton<IProviderService>(new StubProviderService());
+		var processingService = new JobProcessingService(
+			services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
+			NullLogger<JobProcessingService>.Instance,
+			new NotARepositoryVersionControlService(),
+			interactionResponseService: new InMemoryInteractionResponseService(),
+			projectEnvironmentCredentialService: new NoOpProjectEnvironmentCredentialService())
+		{
+			ProviderFactoryOverride = _ => agent
+		};
+
+		try
+		{
+			Job queuedJob;
+			await using (var queueContext = CreateDbContext())
+			{
+				queuedJob = await queueContext.Jobs
+					.Include(j => j.Project)
+					.Include(j => j.Provider)
+					.SingleAsync(j => j.Id == jobId);
+			}
+
+			await using var executionContext = CreateDbContext();
+			await InvokeProcessJobAsync(processingService, queuedJob, jobService, new StubProviderService(), executionContext, withJobCancellation: true)
+				.WaitAsync(TimeSpan.FromSeconds(60));
+		}
+		finally
+		{
+			Directory.Delete(workingPath, recursive: true);
+		}
+
+		await using var verificationContext = CreateDbContext();
+		var persistedJob = await verificationContext.Jobs.SingleAsync(j => j.Id == jobId);
+		Assert.Equal(JobStatus.Completed, persistedJob.Status);
+		Assert.NotNull(persistedJob.Output);
+		Assert.True(persistedJob.Output!.Length <= JobOutputStorage.MaxOutputLength);
+		Assert.EndsWith(resultLine, persistedJob.Output);
+		Assert.StartsWith(streamLine, persistedJob.Output);
+	}
+
+	[Fact]
 	public async Task ProcessJobAsync_AMessageSentAsTheAgentFinishes_KeepsTheSessionGoing()
 	{
 		JobProcessingService? processingService = null;
