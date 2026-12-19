@@ -354,7 +354,7 @@ public static class PromptBuilder
 		if (injectEfficiencyRules)
 		{
 			sb.AppendLine("SCOPE:");
-			sb.AppendLine("- Do only the requested work. Do not refactor, comment or annotate code you are not changing; note unrelated issues in your summary instead of fixing them.");
+			sb.AppendLine("- Do only the requested work. Do not refactor, comment or annotate code you are not changing; report unrelated issues instead of fixing them.");
 			sb.AppendLine();
 		}
 
@@ -362,27 +362,33 @@ public static class PromptBuilder
 		var buildStep = string.IsNullOrWhiteSpace(project.BuildCommand)
 			? "the appropriate build command and tests for this project"
 			: $"`{project.BuildCommand.Trim()}`";
+		// Told to fix every failure with nobody reviewing, an agent can get to green by skipping or
+		// loosening the test that caught a real bug, and then the bug is what gets committed.
 		sb.AppendLine(string.IsNullOrWhiteSpace(project.TestCommand)
-			? $"- Before finishing, run {buildStep} and fix any failures. The next queued job starts from this checkout."
-			: $"- Before finishing, run {buildStep}, then `{project.TestCommand.Trim()}`, and fix any failures. The next queued job starts from this checkout.");
+			? $"- Before finishing, run {buildStep} and fix any failures at their cause, not by skipping or loosening tests. The next queued job starts from this checkout."
+			: $"- Before finishing, run {buildStep}, then `{project.TestCommand.Trim()}`, and fix any failures at their cause, not by skipping or loosening tests. The next queued job starts from this checkout.");
 		// Installing dependencies rewrites lockfiles when the local tool version differs
 		// from the one that wrote them, and everything in the tree gets committed. That
 		// churn lands in every commit and reverses itself on the next machine.
-		sb.AppendLine("- Install dependencies without rewriting lockfiles (npm ci, composer install). Unless the task changes dependencies, restore any lockfile a build rewrote.");
+		sb.AppendLine("- Install dependencies without rewriting lockfiles (npm ci, composer install). Unless the task changes dependencies, restore lockfiles a build rewrote.");
 		sb.AppendLine();
 		// VibeSwarm owns git: it resets the checkout before each job and commits the working
 		// tree after it, with its own attribution settings, so agent commits only get in the way.
 		sb.AppendLine("COMPLETING THE JOB:");
-		sb.AppendLine("- Nobody is watching, so never stop to ask a question or wait for confirmation: make the reasonable call and keep going.");
+		// Claude Code's own prompt has agents confirm hard-to-reverse or outward-facing actions unless
+		// told to proceed without asking, which the first sentence does. The second keeps that from
+		// covering deletes or publishing that neither the task nor the <environments> stage rules
+		// (Local may be wiped, Development redeployed) allow.
+		sb.AppendLine("- Nobody is watching, so never stop to ask a question or wait for confirmation: make the reasonable call and keep going. Skip destructive or outward-facing steps the task and <environments> don't allow.");
 		// A task that is already done (dependencies already current, a check the project
 		// already passes) is still a success. Saying so keeps agents from inventing edits.
-		sb.AppendLine("- If the task needs no change, make none and say so in the summary; that is a success.");
-		sb.AppendLine("- Leave git to VibeSwarm unless the task says otherwise: do not commit, push, stash, reset, rebase, or switch branches. Bring back and remove any worktree you use.");
-		sb.AppendLine("- End with a short summary: what changed, how you verified it, assumptions, and anything left undone. Its last line is the commit subject: <commit-summary>A concise one-line description of what was implemented (aim for 72 chars; hard max 96 chars)</commit-summary>");
+		sb.AppendLine("- If the task needs no change, make none and say so; that is a success.");
+		sb.AppendLine("- Leave git to VibeSwarm unless the task says otherwise: do not commit, push, stash, reset, rebase or switch branches. Bring back and remove any worktree you use.");
+		sb.AppendLine("- End with a short summary: what changed, how you verified it, assumptions and anything left undone. Its last line is the commit subject: <commit-summary>A concise one-line description of what was implemented (aim for 72 chars; hard max 96 chars)</commit-summary>");
 		sb.AppendLine();
 		sb.AppendLine("SESSION ARTIFACTS:");
-		sb.AppendLine("- Anything left in the working tree may be committed. Put screenshots, browser traces, logs and scratch files in /tmp or the git-ignored .vibeswarm/ folder; if a tool can only write inside the repository, delete its output or list it in .git/info/exclude, not .gitignore.");
-		sb.AppendLine("- Keep plans, todo lists and session notes out of the repository (use your todo tool or /tmp), and do not add to agent instruction or memory files (CLAUDE.md, AGENTS.md, todo.md) unless the task asks.");
+		sb.AppendLine("- Anything left in the working tree may be committed. Put plans, notes, screenshots, traces, logs and scratch files in /tmp or the git-ignored .vibeswarm/; if a tool only writes inside the repository, delete its output or list it in .git/info/exclude, not .gitignore.");
+		sb.AppendLine("- Do not add to agent instruction or memory files (CLAUDE.md, AGENTS.md, todo.md) unless the task asks.");
 
 		// Environment stages, browser use and logins are described once, beside the URLs, in the
 		// task prompt's <environments> block.

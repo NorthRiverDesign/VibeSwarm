@@ -68,6 +68,23 @@ public sealed class BuildVerificationPromptTests
 	}
 
 	[Fact]
+	public void BuildSystemPromptRules_RulesOutShortcutsNobodyIsThereToCatch()
+	{
+		var rules = PromptBuilder.BuildSystemPromptRules(new Project
+		{
+			Name = "Generic Project",
+			WorkingPath = "/tmp/test",
+			Environments = []
+		});
+
+		// Unattended, a test skipped to get green or a destructive step taken without asking is
+		// only found after VibeSwarm has committed it.
+		Assert.NotNull(rules);
+		Assert.Contains("fix any failures at their cause, not by skipping or loosening tests", rules);
+		Assert.Contains("Skip destructive or outward-facing steps the task and <environments> don't allow.", rules);
+	}
+
+	[Fact]
 	public void BuildSystemPromptRules_KeepsSessionArtifactsOutOfTheRepository()
 	{
 		var rules = PromptBuilder.BuildSystemPromptRules(new Project
@@ -79,10 +96,10 @@ public sealed class BuildVerificationPromptTests
 
 		Assert.NotNull(rules);
 		Assert.Contains("SESSION ARTIFACTS:", rules);
-		Assert.Contains("screenshots, browser traces, logs and scratch files", rules);
+		Assert.Contains("screenshots, traces, logs and scratch files", rules);
 		Assert.Contains(".git/info/exclude, not .gitignore", rules);
-		Assert.Contains("Keep plans, todo lists and session notes out of the repository", rules);
-		Assert.Contains("do not add to agent instruction or memory files", rules);
+		Assert.Contains("Put plans, notes, screenshots", rules);
+		Assert.Contains("Do not add to agent instruction or memory files", rules);
 	}
 
 	[Fact]
@@ -133,7 +150,7 @@ public sealed class BuildVerificationPromptTests
 		Assert.NotNull(rules);
 		Assert.Contains("COMPLETING THE JOB:", rules);
 		Assert.Contains("never stop to ask a question or wait for confirmation", rules);
-		Assert.Contains("do not commit, push, stash, reset, rebase, or switch branches", rules);
+		Assert.Contains("do not commit, push, stash, reset, rebase or switch branches", rules);
 		Assert.Contains("The next queued job starts from this checkout.", rules);
 		Assert.Contains("End with a short summary", rules);
 		Assert.Contains("<commit-summary>", rules);
@@ -168,7 +185,7 @@ public sealed class BuildVerificationPromptTests
 		});
 
 		Assert.NotNull(rules);
-		Assert.Contains("Before finishing, run `dotnet build`, then `dotnet test`, and fix any failures.", rules);
+		Assert.Contains("Before finishing, run `dotnet build`, then `dotnet test`, and fix any failures at their cause, not by skipping or loosening tests.", rules);
 		Assert.Null(JobSummaryGenerator.ExtractCommitSummary(rules));
 		Assert.True(rules.Length <= 1700, $"System prompt rules grew to {rules.Length} characters.");
 	}

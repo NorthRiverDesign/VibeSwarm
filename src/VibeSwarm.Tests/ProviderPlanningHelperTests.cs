@@ -49,6 +49,8 @@ public sealed class ProviderPlanningHelperTests
 		var tools = ProviderPlanningHelper.PlanningDisallowedTools;
 
 		Assert.Contains("Bash", tools);
+		Assert.Contains("Monitor", tools);
+		Assert.Contains("EnterWorktree", tools);
 		Assert.Contains("Edit", tools);
 		Assert.Contains("Write", tools);
 		Assert.Contains("MultiEdit", tools);
