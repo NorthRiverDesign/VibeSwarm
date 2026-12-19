@@ -14,6 +14,13 @@ public interface IProjectReleaseService
 	/// conflicts on the development branch; deploying again afterwards goes through cleanly.
 	/// </summary>
 	Task<DeployResult> DeployAsync(Guid projectId, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// How many commits wait to deploy, keyed by project, for every project with both branches set
+	/// whose branches exist. Read from the last fetch, never fetching, so a list of projects can ask
+	/// without racing running jobs for the checkout's ref locks.
+	/// </summary>
+	Task<Dictionary<Guid, int>> GetPendingCountsAsync(CancellationToken cancellationToken = default);
 }
 
 public sealed class ProjectReleaseStatus

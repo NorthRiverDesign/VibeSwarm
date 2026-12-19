@@ -259,6 +259,39 @@ public sealed class ProjectReleaseTests : IDisposable
 		Assert.Null(PromptBuilder.BuildBranchMergeRules(null, BranchMergeOutcome.Conflicted, ["app.txt"]));
 	}
 
+	[Fact]
+	public async Task GetPendingCounts_CountsWhatTheLastFetchSawWithoutFetching()
+	{
+		await InitRepositoryAsync();
+		await CommitAndPushAsync(_repo, "develop", "a.txt", "a\n", "First change");
+		await CommitAndPushAsync(_repo, "develop", "b.txt", "b\n", "Second change");
+		await CommitAsync(_repo, "local.txt", "not pushed\n", "Local only");
+		await CommitAndPushAsync(_other, "develop", "c.txt", "c\n", "Not fetched here yet");
+		var trackingBefore = await GitAsync(_repo, "rev-parse origin/develop");
+		var (service, project) = await CreateServiceAsync();
+		var unconfigured = new Project { Id = Guid.NewGuid(), Name = "No release", WorkingPath = _repo, DevelopmentBranch = "develop" };
+		await using (var setup = CreateDbContext())
+		{
+			setup.Projects.Add(unconfigured);
+			await setup.SaveChangesAsync();
+		}
+
+		var counts = await service.GetPendingCountsAsync();
+
+		// Origin's develop as of the last fetch: the unpushed commit and the unfetched one don't count.
+		Assert.Equal(new Dictionary<Guid, int> { [project.Id] = 2 }, counts);
+		Assert.Equal(trackingBefore, await GitAsync(_repo, "rev-parse origin/develop"));
+	}
+
+	[Fact]
+	public async Task GetPendingCounts_LeavesOutAProjectWhoseBranchDoesNotExist()
+	{
+		await InitRepositoryAsync();
+		var (service, _) = await CreateServiceAsync(releaseBranch: "release");
+
+		Assert.Empty(await service.GetPendingCountsAsync());
+	}
+
 	private async Task CreateConflictAsync()
 	{
 		await CommitAndPushAsync(_other, "main", "app.txt", "one\nhotfix\nthree\n", "Hotfix on main");
