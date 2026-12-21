@@ -8,18 +8,22 @@ namespace VibeSwarm.Web.Services;
 
 /// <summary>
 /// A run's 2FA code commands: each enabled login with an authenticator key gets
-/// APP_&lt;NAME&gt;_TOTP, which asks VibeSwarm for the current code. The key never leaves VibeSwarm,
-/// so a job can get past an admin login's 2FA without the agent ever seeing the key.
+/// APP_&lt;NAME&gt;_TOTP, and each credential given to the job CRED_&lt;NAME&gt;_TOTP, which asks
+/// VibeSwarm for the current code. The key never leaves VibeSwarm, so a job can get past a login's
+/// 2FA without the agent ever seeing the key.
 /// </summary>
 public partial class JobProcessingService
 {
 	/// <summary>
-	/// Sets each enabled login's <see cref="ProjectEnvironment.TotpCommand"/> when its key decodes and
-	/// the run can reach VibeSwarm, and takes the decrypted keys off the environments either way.
+	/// Sets each enabled login's <see cref="ProjectEnvironment.TotpCommand"/>, and each run credential's
+	/// <see cref="Credential.TotpCommand"/>, when its key decodes and the run can reach VibeSwarm, and
+	/// takes the decrypted keys off them either way. Environment and credential ids are both Guids,
+	/// so one session holds every key of the run.
 	/// </summary>
 	private void PrepareTotpCommands(Job job)
 	{
 		var environments = job.Project?.Environments ?? [];
+		var credentials = job.RunCredentials;
 		var keys = new Dictionary<Guid, TotpKey>();
 		var withKeys = ProjectEnvironmentVariables.GetEnabled(environments)
 			.Where(environment => ProjectEnvironment.SupportsLogin(environment.Type) && !string.IsNullOrWhiteSpace(environment.TotpSecret))
@@ -36,10 +40,29 @@ public partial class JobProcessingService
 			}
 		}
 
+		var credentialsWithKeys = credentials.Where(credential => !string.IsNullOrWhiteSpace(credential.TotpSecret)).ToList();
+		foreach (var credential in credentialsWithKeys)
+		{
+			if (TotpCode.TryParse(credential.TotpSecret, out var key))
+			{
+				keys[credential.Id] = key;
+			}
+			else
+			{
+				_logger.LogWarning("The 2FA key saved for credential {Credential} isn't an authenticator key; job {JobId} gets no code for it", credential.Name, job.Id);
+			}
+		}
+
 		foreach (var environment in environments)
 		{
 			environment.TotpSecret = null;
 			environment.TotpCommand = null;
+		}
+
+		foreach (var credential in credentials)
+		{
+			credential.TotpSecret = null;
+			credential.TotpCommand = null;
 		}
 
 		if (keys.Count == 0)
@@ -77,6 +100,14 @@ public partial class JobProcessingService
 			if (commands.TryGetValue(environment.Id, out var command))
 			{
 				environment.TotpCommand = command;
+			}
+		}
+
+		foreach (var credential in credentialsWithKeys)
+		{
+			if (commands.TryGetValue(credential.Id, out var command))
+			{
+				credential.TotpCommand = command;
 			}
 		}
 	}

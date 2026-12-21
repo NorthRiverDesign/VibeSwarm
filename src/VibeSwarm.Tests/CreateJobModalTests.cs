@@ -317,6 +317,58 @@ public sealed class CreateJobModalTests
 	private static Provider NewProvider(string name, ProviderType type, bool isDefault = false)
 		=> new() { Id = Guid.NewGuid(), Name = name, Type = type, IsEnabled = true, IsDefault = isDefault };
 
+	[Fact]
+	public void CreateJobModal_TicksTheProjectsCredentials_AndSendsAPickOnlyWhenItDiffers()
+	{
+		using var context = CreateGoalPromptContext();
+		var project = new Project { Id = Guid.NewGuid(), Name = "Shop" };
+		var forge = new Credential { Id = Guid.NewGuid(), Name = "Laravel Forge", ProjectIds = [project.Id] };
+		var dns = new Credential { Id = Guid.NewGuid(), Name = "DNS" };
+		var off = new Credential { Id = Guid.NewGuid(), Name = "Old panel", IsEnabled = false, ProjectIds = [project.Id] };
+		context.Services.AddSingleton<ICredentialService>(new FakeCredentialService(forge, dns, off));
+		var job = new Job { ProjectId = project.Id };
+		var cut = context.Render<CreateJobModal>(parameters => parameters
+			.Add(component => component.IsVisible, true)
+			.Add(component => component.JobModel, job)
+			.Add(component => component.Project, project)
+			.Add(component => component.Branches, new List<GitBranchInfo>())
+			.Add(component => component.TemplateLibrary, [])
+			.Add(component => component.OnSubmit, EventCallback.Factory.Create(this, () => { })));
+
+		var forgeBox = $"#job-credential-{forge.Id:N}";
+		var dnsBox = $"#job-credential-{dns.Id:N}";
+		Assert.True(cut.Find(forgeBox).HasAttribute("checked"));
+		Assert.False(cut.Find(dnsBox).HasAttribute("checked"));
+		Assert.Empty(cut.FindAll($"#job-credential-{off.Id:N}"));
+		Assert.Contains("Laravel Forge · this project's", cut.Markup);
+
+		cut.Find("#goalPrompt").Input("Check the deploy log.");
+		cut.Find("form").Submit();
+		Assert.Null(job.CredentialIds);
+
+		cut.Find(dnsBox).Change(true);
+		cut.Find(forgeBox).Change(false);
+		cut.Find("form").Submit();
+		Assert.Equal([dns.Id], job.CredentialIds!);
+
+		cut.Find(dnsBox).Change(false);
+		cut.Find("form").Submit();
+		Assert.Equal([], job.CredentialIds!);
+
+		cut.Find(forgeBox).Change(true);
+		cut.Find("form").Submit();
+		Assert.Null(job.CredentialIds);
+	}
+
+	private sealed class FakeCredentialService(params Credential[] credentials) : ICredentialService
+	{
+		public Task<List<Credential>> GetAllAsync(CancellationToken cancellationToken = default) => Task.FromResult(credentials.ToList());
+		public Task<Credential?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(credentials.FirstOrDefault(credential => credential.Id == id));
+		public Task<Credential> CreateAsync(Credential credential, CancellationToken cancellationToken = default) => Task.FromResult(credential);
+		public Task<Credential> UpdateAsync(Credential credential, CancellationToken cancellationToken = default) => Task.FromResult(credential);
+		public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default) => Task.CompletedTask;
+	}
+
 	private sealed class FakeProfileService(params Profile[] profiles) : IProfileService
 	{
 		public Task<IEnumerable<Profile>> GetAllAsync(CancellationToken cancellationToken = default) => Task.FromResult<IEnumerable<Profile>>(profiles);

@@ -694,6 +694,25 @@ public class Job
     public int EnvironmentCount { get; set; }
 
     /// <summary>
+    /// The saved credentials this job may use, by id. Null gives the job its project's
+    /// credentials; a list, even an empty one, gives it exactly those.
+    /// </summary>
+    public List<Guid>? CredentialIds { get; set; }
+
+    /// <summary>
+    /// The names of the credentials the latest run was given, for the record. Never their values.
+    /// </summary>
+    [StringLength(1000)]
+    public string? CredentialNames { get; set; }
+
+    /// <summary>
+    /// The run's credentials, decrypted while it starts. Never saved or sent to the browser.
+    /// </summary>
+    [NotMapped]
+    [JsonIgnore]
+    public IReadOnlyList<Credential> RunCredentials { get; set; } = [];
+
+    /// <summary>
     /// Gets the deserialized environment snapshots from EnvironmentsJson.
     /// Returns an empty list if no environments were captured.
     /// </summary>

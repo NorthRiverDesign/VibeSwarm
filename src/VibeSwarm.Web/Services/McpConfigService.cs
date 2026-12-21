@@ -41,12 +41,16 @@ Task<string?> GenerateMcpConfigJsonAsync(Project? project = null, CancellationTo
 	/// The Chromium the Playwright MCP server launches (see <c>BrowserToolsLocator</c>). When set, the job gets
 	/// Playwright MCP even if its project has no web environment.
 	/// </param>
+	/// <param name="browserSecretsFilePath">
+	/// A dotenv file of secrets Playwright MCP fills in by name and masks on pages (see <c>JobBrowserSecrets</c>).
+	/// </param>
 	Task<McpExecutionResources?> GenerateExecutionResourcesAsync(
 		ProviderType providerType,
 		Project? project = null,
 		string? workingDirectory = null,
 		string? browserExecutablePath = null,
-		CancellationToken cancellationToken = default);
+		CancellationToken cancellationToken = default,
+		string? browserSecretsFilePath = null);
 
 /// <summary>
 /// Gets the CLI argument for injecting MCP config based on provider type.
@@ -143,7 +147,8 @@ DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
 		Project? project = null,
 		string? workingDirectory = null,
 		string? browserExecutablePath = null,
-		CancellationToken cancellationToken = default)
+		CancellationToken cancellationToken = default,
+		string? browserSecretsFilePath = null)
 	{
 		var projectMcpConfig = await LoadProjectMcpConfigAsync(project, workingDirectory, cancellationToken);
 		// For Copilot, the project's .mcp.json is layered at runtime via --additional-mcp-config
@@ -174,8 +179,8 @@ DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
 			filePath = CreateConfigFilePath(providerType, workingDirectory);
 			var playwrightEnvironment = CreatePlaywrightEnvironmentVariables(project, browserArtifactsDirectory);
 			var json = providerType == ProviderType.OpenCode
-				? JsonSerializer.Serialize(BuildOpenCodeConfig(project, browserExecutablePath, playwrightEnvironment, generatedProjectMcpConfig, reservedServerNames), JsonOptions)
-				: JsonSerializer.Serialize(BuildStandardMcpConfig(project, browserExecutablePath, playwrightEnvironment, generatedProjectMcpConfig, reservedServerNames), JsonOptions);
+				? JsonSerializer.Serialize(BuildOpenCodeConfig(project, browserExecutablePath, playwrightEnvironment, generatedProjectMcpConfig, reservedServerNames, browserSecretsFilePath), JsonOptions)
+				: JsonSerializer.Serialize(BuildStandardMcpConfig(project, browserExecutablePath, playwrightEnvironment, generatedProjectMcpConfig, reservedServerNames, browserSecretsFilePath), JsonOptions);
 
 			await File.WriteAllTextAsync(filePath, json, cancellationToken);
 			TrackTempFile(filePath);
@@ -305,17 +310,20 @@ return HasEnabledWebEnvironment(project) || projectMcpConfig?.McpServers.Count >
 		return HasEnabledWebEnvironment(project) || !string.IsNullOrWhiteSpace(browserExecutablePath);
 	}
 
-	private static string[] BuildPlaywrightArgs(string? browserExecutablePath)
+	private static string[] BuildPlaywrightArgs(string? browserExecutablePath, string? browserSecretsFilePath = null)
 	{
+		// A secret's name typed as text is filled in with its value, and the value is masked on pages,
+		// so an agent signs in with a saved credential without the password passing through it.
+		string[] secretArgs = string.IsNullOrWhiteSpace(browserSecretsFilePath) ? [] : ["--secrets", browserSecretsFilePath];
 		if (string.IsNullOrWhiteSpace(browserExecutablePath))
 		{
-			return PlaywrightCommandArgs;
+			return [.. PlaywrightCommandArgs, .. secretArgs];
 		}
 
 		// Launch the host's Chromium directly: the default Chrome channel doesn't exist on ARM Linux, and
 		// the MCP package's own Playwright may expect a different download than the one installed.
 		// --isolated keeps each job's profile in memory, so parallel jobs never fight over one.
-		return [.. PlaywrightCommandArgs, "--browser", "chromium", "--executable-path", browserExecutablePath, "--headless", "--isolated"];
+		return [.. PlaywrightCommandArgs, "--browser", "chromium", "--executable-path", browserExecutablePath, "--headless", "--isolated", .. secretArgs];
 	}
 
 	private static bool HasEnabledWebEnvironment(Project? project)
@@ -574,7 +582,8 @@ var fileName = $"opencode-mcp-{Guid.NewGuid():N}.json";
 		string? browserExecutablePath,
 		Dictionary<string, string>? playwrightEnvironment,
 		McpConfig? projectMcpConfig = null,
-		IEnumerable<string>? reservedServerNames = null)
+		IEnumerable<string>? reservedServerNames = null,
+		string? browserSecretsFilePath = null)
 	{
 		var config = new McpConfig
 		{
@@ -599,7 +608,7 @@ var fileName = $"opencode-mcp-{Guid.NewGuid():N}.json";
 		config.McpServers[serverName] = new McpServer
 		{
 			Command = "npx",
-			Args = BuildPlaywrightArgs(browserExecutablePath),
+			Args = BuildPlaywrightArgs(browserExecutablePath, browserSecretsFilePath),
 			Env = playwrightEnvironment
 		};
 		}
@@ -612,7 +621,8 @@ var fileName = $"opencode-mcp-{Guid.NewGuid():N}.json";
 		string? browserExecutablePath,
 		Dictionary<string, string>? playwrightEnvironment,
 		McpConfig? projectMcpConfig = null,
-		IEnumerable<string>? reservedServerNames = null)
+		IEnumerable<string>? reservedServerNames = null,
+		string? browserSecretsFilePath = null)
 	{
 		var config = new OpenCodeMcpConfig();
 
@@ -633,7 +643,7 @@ var fileName = $"opencode-mcp-{Guid.NewGuid():N}.json";
 		config.Mcp[serverName] = new OpenCodeMcpServer
 		{
 			Type = "local",
-			Command = ["npx", .. BuildPlaywrightArgs(browserExecutablePath)],
+			Command = ["npx", .. BuildPlaywrightArgs(browserExecutablePath, browserSecretsFilePath)],
 			Enabled = true,
 			Environment = playwrightEnvironment
 		};

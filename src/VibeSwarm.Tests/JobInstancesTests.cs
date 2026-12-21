@@ -67,6 +67,29 @@ public sealed class JobInstancesTests : IDisposable
 	}
 
 	[Fact]
+	public async Task CreateAsync_KeepsTheJobsCredentialPick_OnEveryCopy_AndNullForTheProjects()
+	{
+		using var scope = _rootProvider.CreateScope();
+		var dbContext = scope.ServiceProvider.GetRequiredService<VibeSwarmDbContext>();
+		var (project, provider) = await SeedAsync(dbContext);
+		var service = new JobService(dbContext, scope.ServiceProvider);
+		var forge = Guid.NewGuid();
+
+		var picked = await service.CreateAsync(new Job { ProjectId = project.Id, ProviderId = provider.Id, GoalPrompt = "- One\n- Two", RequestedInstances = 2, CredentialIds = [forge, forge, Guid.Empty] });
+		var none = await service.CreateAsync(new Job { ProjectId = project.Id, ProviderId = provider.Id, GoalPrompt = "Check nothing.", CredentialIds = [] });
+		var projects = await service.CreateAsync(new Job { ProjectId = project.Id, ProviderId = provider.Id, GoalPrompt = "Check the deploy.", CredentialNames = "stale" });
+
+		var jobs = await dbContext.Jobs.AsNoTracking().ToListAsync();
+		var copies = jobs.Where(job => job.SwarmId == picked.SwarmId).ToList();
+		Assert.Equal(2, copies.Count);
+		Assert.All(copies, copy => Assert.Equal([forge], copy.CredentialIds!));
+		Assert.Equal([], jobs.Single(job => job.Id == none.Id).CredentialIds!);
+		var followsProject = jobs.Single(job => job.Id == projects.Id);
+		Assert.Null(followsProject.CredentialIds);
+		Assert.Null(followsProject.CredentialNames);
+	}
+
+	[Fact]
 	public async Task CreateAsync_WithOneInstanceOrAnAgent_CreatesASingleJob()
 	{
 		using var scope = _rootProvider.CreateScope();

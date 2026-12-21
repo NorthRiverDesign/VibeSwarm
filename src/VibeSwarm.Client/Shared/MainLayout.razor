@@ -94,6 +94,10 @@
                 <i class="bi bi-person-badge"></i>
                 <span>Profiles</span>
             </NavLink>
+            <NavLink class="nav-link" href="/credentials">
+                <i class="bi bi-key"></i>
+                <span>Credentials</span>
+            </NavLink>
             <AuthorizeView Roles="Admin">
                 <Authorized>
                     <NavLink class="nav-link" href="/users">
@@ -377,7 +381,7 @@
         || CurrentPagePath.StartsWith(path + "/", StringComparison.OrdinalIgnoreCase));
 
     private static readonly string[] MoreTabPaths =
-        ["/more", "/swarm", "/scheduler", "/skills", "/templates", "/providers", "/inference", "/profiles", "/users", "/settings"];
+        ["/more", "/swarm", "/scheduler", "/skills", "/templates", "/providers", "/inference", "/profiles", "/credentials", "/users", "/settings"];
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

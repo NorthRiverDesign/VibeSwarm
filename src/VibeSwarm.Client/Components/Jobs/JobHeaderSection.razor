@@ -222,6 +222,13 @@
 					<dd class="mb-0 text-end text-break">@EnvironmentTooltip</dd>
 				</div>
 			}
+			@if (!string.IsNullOrWhiteSpace(CredentialNames))
+			{
+				<div class="d-flex justify-content-between gap-5">
+					<dt class="fw-normal fg-1 flex-shrink-0">Credentials</dt>
+					<dd class="mb-0 text-end text-break">@CredentialNames</dd>
+				</div>
+			}
 			@if (PlaywrightEnabled)
 			{
 				<div class="d-flex justify-content-between gap-5">
@@ -446,6 +453,10 @@
 
 	[Parameter]
 	public string? EnvironmentTooltip { get; set; }
+
+	/// <summary>The saved credentials the latest run was given, by name.</summary>
+	[Parameter]
+	public string? CredentialNames { get; set; }
 
 	private bool _isTitleExpanded;
 

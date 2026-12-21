@@ -137,6 +137,26 @@ else
 
 </AccordionSection>
 
+@if (_credentials.Count > 0)
+{
+<AccordionSection Title="Credentials" Icon="key"
+Summary="Logins this job may use on outside services"
+Badge="@CredentialsSummary" @bind-IsOpen="_openCredentialsSection">
+<div class="d-flex flex-column gap-3 mb-3">
+@foreach (var credential in _credentials)
+{
+	var checkboxId = $"job-credential-{credential.Id:N}";
+	<div class="form-field mb-0">
+		<input type="checkbox" class="check" id="@checkboxId" checked="@SelectedCredentialIds.Contains(credential.Id)"
+			   @onchange="e => ToggleCredential(credential.Id, e.Value is true)" />
+		<label for="@checkboxId" class="text-break">@credential.Name@(ProjectCredentialIds.Contains(credential.Id) ? " · this project's" : string.Empty)</label>
+	</div>
+}
+</div>
+<div class="form-text mb-5">The job signs in to these as you, and what it changes there is real. This project's credentials start ticked; <a href="/credentials">manage credentials</a>.</div>
+</AccordionSection>
+}
+
 <AccordionSection Title="Instances" Icon="copy"
 Summary="Run copies of this job side by side"
 Badge="@InstancesSummary" @bind-IsOpen="_openInstancesSection">
@@ -261,7 +281,31 @@ private string? InstancesNote
 }
 
 private bool _openDeliverySection;
+private bool _openCredentialsSection;
+private List<Credential> _credentials = [];
 private bool _previousIsVisible;
+
+/// <summary>The enabled credentials this project gives every job.</summary>
+private HashSet<Guid> ProjectCredentialIds
+{
+	get
+	{
+		var projectId = (_buildProject ?? Project)?.Id ?? JobModel.ProjectId;
+		return _credentials.Where(credential => credential.ProjectIds.Contains(projectId)).Select(credential => credential.Id).ToHashSet();
+	}
+}
+
+/// <summary>The credentials ticked: the job's own pick, or the project's when it has none.</summary>
+private HashSet<Guid> SelectedCredentialIds => FormModel.CredentialIds?.ToHashSet() ?? ProjectCredentialIds;
+
+private string? CredentialsSummary
+{
+	get
+	{
+		var count = SelectedCredentialIds.Count(id => _credentials.Any(credential => credential.Id == id));
+		return count == 0 ? null : count.ToString();
+	}
+}
 private CreateJobFormModel FormModel { get; set; } = new();
 private Guid? _selectedTemplateId;
 private bool _isApplyingTemplate;
@@ -273,6 +317,7 @@ protected override async Task OnParametersSetAsync()
 if (IsVisible && !_previousIsVisible)
 {
 await LoadProfilesAsync();
+await LoadCredentialsAsync();
 _buildProject = await ProjectExecutionDefaults.LoadWithBuildOrderAsync(Services, Project);
 FormModel = CreateJobFormModel.FromJob(JobModel);
 // A new job starts on the project's Build profile, which is also what the server gives a
@@ -282,6 +327,7 @@ if (JobProfiles.All(profile => profile.Id != FormModel.ProfileId))
 	FormModel.ProfileId = ProjectExecutionDefaults.GetBuildProfileId(_buildProject ?? Project, _profiles);
 }
 _openInstancesSection = FormModel.Instances > 1;
+_openCredentialsSection = FormModel.CredentialIds != null;
 _selectedTemplateId = JobModel.JobTemplateId;
 _templateStatusMessage = null;
 	}
@@ -307,6 +353,47 @@ private async Task LoadProfilesAsync()
 	{
 		_profiles = [];
 	}
+}
+
+// Resolved lazily so pages and tests that never show credentials need no registration.
+private async Task LoadCredentialsAsync()
+{
+	var credentialService = Services.GetService<ICredentialService>();
+	if (credentialService == null)
+	{
+		_credentials = [];
+		return;
+	}
+
+	try
+	{
+		_credentials = (await credentialService.GetAllAsync()).Where(credential => credential.IsEnabled).ToList();
+	}
+	catch
+	{
+		_credentials = [];
+	}
+}
+
+/// <summary>
+/// Ticks or unticks a credential. A pick that matches the project's own goes back to null, so the
+/// job follows the project's credentials as they are when it runs.
+/// </summary>
+private void ToggleCredential(Guid credentialId, bool selected)
+{
+	var selection = SelectedCredentialIds;
+	if (selected)
+	{
+		selection.Add(credentialId);
+	}
+	else
+	{
+		selection.Remove(credentialId);
+	}
+
+	FormModel.CredentialIds = selection.SetEquals(ProjectCredentialIds)
+		? null
+		: _credentials.Where(credential => selection.Contains(credential.Id)).Select(credential => credential.Id).ToList();
 }
 
 private async Task HandleSubmit()

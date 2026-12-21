@@ -346,6 +346,79 @@ namespace VibeSwarm.Web.Data.Migrations.MySql
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("VibeSwarm.Shared.Data.Credential", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("ApiTokenCiphertext")
+                        .HasMaxLength(8000)
+                        .HasColumnType("longtext");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateTime?>("LastUsedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("LastUsedJobId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("PasswordCiphertext")
+                        .HasMaxLength(4000)
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("TotpSecretCiphertext")
+                        .HasMaxLength(4000)
+                        .HasColumnType("longtext");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Url")
+                        .HasMaxLength(1000)
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("UsernameCiphertext")
+                        .HasMaxLength(4000)
+                        .HasColumnType("longtext");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Credentials");
+                });
+
+            modelBuilder.Entity("VibeSwarm.Shared.Data.CredentialProject", b =>
+                {
+                    b.Property<Guid>("CredentialId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("CredentialId", "ProjectId");
+
+                    b.HasIndex("ProjectId");
+
+                    b.ToTable("CredentialProjects");
+                });
+
             modelBuilder.Entity("VibeSwarm.Shared.Data.CriticalErrorLogEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -838,6 +911,14 @@ namespace VibeSwarm.Web.Data.Migrations.MySql
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<string>("CredentialIds")
+                        .HasMaxLength(2000)
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("CredentialNames")
+                        .HasMaxLength(1000)
+                        .HasColumnType("longtext");
 
                     b.Property<string>("CurrentActivity")
                         .HasColumnType("longtext");
@@ -2837,6 +2918,21 @@ namespace VibeSwarm.Web.Data.Migrations.MySql
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("VibeSwarm.Shared.Data.CredentialProject", b =>
+                {
+                    b.HasOne("VibeSwarm.Shared.Data.Credential", null)
+                        .WithMany("ProjectLinks")
+                        .HasForeignKey("CredentialId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("VibeSwarm.Shared.Data.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("VibeSwarm.Shared.Data.FolderManagerReport", b =>
                 {
                     b.HasOne("VibeSwarm.Shared.Data.ProjectFolder", null)
@@ -3250,6 +3346,11 @@ namespace VibeSwarm.Web.Data.Migrations.MySql
                         .IsRequired();
 
                     b.Navigation("Project");
+                });
+
+            modelBuilder.Entity("VibeSwarm.Shared.Data.Credential", b =>
+                {
+                    b.Navigation("ProjectLinks");
                 });
 
             modelBuilder.Entity("VibeSwarm.Shared.Data.Idea", b =>

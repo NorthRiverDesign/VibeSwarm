@@ -101,6 +101,11 @@ public static class PromptBuilder
 
 		var linkedProjectsSection = BuildLinkedProjectsSection(job.Project);
 		var environmentSection = BuildEnvironmentSection(job.Project);
+		// The 2FA guidance is said once: in <environments> when a login there has a key.
+		var credentialSection = BuildCredentialSection(
+			job.RunCredentials,
+			totpExplained: ProjectEnvironmentVariables.GetEnabled(job.Project.Environments)
+				.Any(environment => ProjectEnvironmentVariables.GetTotpVariableName(environment) != null));
 		var skillSection = BuildSkillSection(job.Project);
 		var sb = new StringBuilder();
 
@@ -124,6 +129,11 @@ public static class PromptBuilder
 		if (!string.IsNullOrWhiteSpace(environmentSection))
 		{
 			sb.Append(environmentSection);
+		}
+
+		if (!string.IsNullOrWhiteSpace(credentialSection))
+		{
+			sb.Append(credentialSection);
 		}
 
 		if (!string.IsNullOrWhiteSpace(skillSection))
@@ -701,55 +711,139 @@ public static class PromptBuilder
 			.FirstOrDefault(name => name != null);
 		if (totpVariable != null)
 		{
-			// The command asks VibeSwarm, which holds the key, so the agent only ever sees short-lived
-			// codes. Fixed text and a sanitized name, so it needs no escaping.
-			sb.AppendLine($"  - A _TOTP variable prints that login's current 2FA code: \"${totpVariable}\". Run it when sign-in asks for a code, enter the code straight away, and run it again for a fresh one if it is refused.");
+			sb.AppendLine(BuildTotpGuidance(totpVariable));
 		}
 
-		// The budget covers the environment entries only, so the fixed guidance above never
-		// crowds out the environments themselves. Every entry's URL and login is placed before
-		// any notes, then notes fill what is left in order, shortened to fit: a long note never
-		// costs another environment its line.
-		var entries = new List<(ProjectEnvironment Environment, string Line)>();
+		AppendBudgetedEntries(sb, environments.Select(environment => (BuildEnvironmentEntry(environment), environment.Description)).ToList(), "environment");
+		sb.AppendLine("</environments>");
+		return sb.ToString();
+	}
+
+	/// <summary>
+	/// Entry lines within the entries budget, so fixed guidance never crowds out the entries
+	/// themselves. Every entry's own line is placed before any notes, then notes fill what is left
+	/// in order, shortened to fit: a long note never costs another entry its line.
+	/// </summary>
+	private static void AppendBudgetedEntries(StringBuilder sb, IReadOnlyList<(string Line, string? Notes)> items, string noun)
+	{
+		var entries = new List<(string Line, string? Notes)>();
 		var entriesLength = 0;
-		foreach (var environment in environments)
+		foreach (var (line, notes) in items)
 		{
-			var escapedLine = EscapeXml(BuildEnvironmentEntry(environment));
+			var escapedLine = EscapeXml(line);
 			if (entriesLength + escapedLine.Length > MaxEnvironmentEntriesLength)
 			{
 				break;
 			}
 
-			entries.Add((environment, escapedLine));
+			entries.Add((escapedLine, notes));
 			entriesLength += escapedLine.Length;
 		}
 
-		foreach (var (environment, line) in entries)
+		foreach (var (line, notes) in entries)
 		{
 			var entryLine = line;
-			if (!string.IsNullOrWhiteSpace(environment.Description))
+			if (!string.IsNullOrWhiteSpace(notes))
 			{
-				var notes = FitEnvironmentNotes(environment.Description, MaxEnvironmentEntriesLength - entriesLength - EnvironmentNotesLabel.Length);
-				if (notes != null)
+				var fittedNotes = FitEnvironmentNotes(notes, MaxEnvironmentEntriesLength - entriesLength - EnvironmentNotesLabel.Length);
+				if (fittedNotes != null)
 				{
-					entryLine += EnvironmentNotesLabel + notes;
-					entriesLength += EnvironmentNotesLabel.Length + notes.Length;
+					entryLine += EnvironmentNotesLabel + fittedNotes;
+					entriesLength += EnvironmentNotesLabel.Length + fittedNotes.Length;
 				}
 			}
 
 			sb.AppendLine(entryLine);
 		}
 
-		var includedCount = entries.Count;
-		var omittedCount = environments.Count - includedCount;
+		var omittedCount = items.Count - entries.Count;
 		if (omittedCount > 0)
 		{
-			sb.AppendLine($"  {omittedCount} additional environment(s) omitted for brevity.");
+			sb.AppendLine($"  {omittedCount} additional {noun}(s) omitted for brevity.");
+		}
+	}
+
+	/// <summary>
+	/// The saved credentials a run was given: outside services the user lets the job act on, named
+	/// with the variables and browser secrets that hold their logins. Passwords and tokens are
+	/// named, never shown, so they stay out of the prompt and the transcript.
+	/// </summary>
+	internal static string BuildCredentialSection(IReadOnlyList<Credential>? credentials, bool totpExplained)
+	{
+		if (credentials == null || credentials.Count == 0)
+		{
+			return string.Empty;
 		}
 
-		sb.AppendLine("</environments>");
+		var sb = new StringBuilder();
+		sb.AppendLine("<credentials>");
+		sb.AppendLine("  The user's own accounts on outside services, given to this job. What you do with them is real and happens outside this repository: act there only as far as the task asks, and leave everything else as it is.");
+		sb.AppendLine("  - Each entry's Env lists the shell variables holding its address and login. Use them as variables in commands, and keep their values out of output, files, commits and summaries.");
+		var browserSecret = credentials.SelectMany(credential => credential.BrowserSecretNames).FirstOrDefault();
+		if (browserSecret != null)
+		{
+			// Playwright MCP swaps a secret's name for its value as it types and masks the value on
+			// pages, so the agent signs in without the password passing through it. Fixed text and a
+			// sanitized name (A-Z, 0-9, _), so it needs no escaping.
+			sb.AppendLine($"  - To sign in with Playwright MCP, type an entry's Browser secret by name as the text (e.g. {browserSecret}): the real value is filled in, and pages show it masked by its name.");
+		}
+
+		var totpVariable = credentials
+			.Select(CredentialVariables.GetTotpVariableName)
+			.FirstOrDefault(name => name != null);
+		if (totpVariable != null && !totpExplained)
+		{
+			sb.AppendLine(BuildTotpGuidance(totpVariable));
+		}
+
+		AppendBudgetedEntries(sb, credentials.Select(credential => (BuildCredentialEntry(credential), credential.Notes)).ToList(), "credential");
+		sb.AppendLine("</credentials>");
 		return sb.ToString();
 	}
+
+	/// <summary>
+	/// One credential's line, without its notes: name, address, username, and the variables and
+	/// browser secrets holding the rest. Never a password or token.
+	/// </summary>
+	private static string BuildCredentialEntry(Credential credential)
+	{
+		var lineBuilder = new StringBuilder();
+		lineBuilder.Append("  - ");
+		lineBuilder.Append(credential.Name);
+		if (!string.IsNullOrWhiteSpace(credential.Url))
+		{
+			lineBuilder.Append(" | URL: ");
+			lineBuilder.Append(credential.Url.Trim());
+		}
+
+		if (!string.IsNullOrWhiteSpace(credential.Username))
+		{
+			lineBuilder.Append(" | Username: ");
+			lineBuilder.Append(credential.Username);
+		}
+
+		var variableNames = CredentialVariables.GetVariables(credential).Select(variable => variable.Key).ToList();
+		if (variableNames.Count > 0)
+		{
+			lineBuilder.Append(" | Env: ");
+			lineBuilder.Append(string.Join(", ", variableNames));
+		}
+
+		if (credential.BrowserSecretNames.Count > 0)
+		{
+			lineBuilder.Append(" | Browser: ");
+			lineBuilder.Append(string.Join(", ", credential.BrowserSecretNames));
+		}
+
+		return lineBuilder.ToString();
+	}
+
+	/// <summary>
+	/// How to use a _TOTP command. The command asks VibeSwarm, which holds the key, so the agent only
+	/// ever sees short-lived codes. Fixed text and a sanitized name, so it needs no escaping.
+	/// </summary>
+	private static string BuildTotpGuidance(string totpVariable)
+		=> $"  - A _TOTP variable prints that login's current 2FA code: \"${totpVariable}\". Run it when sign-in asks for a code, enter the code straight away, and run it again for a fresh one if it is refused.";
 
 	/// <summary>
 	/// One environment's line, without its notes: kind, stage, name, URL, a web login (typed into

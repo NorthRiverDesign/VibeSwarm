@@ -111,7 +111,7 @@ installed, and **Install Playwright and Chromium** installs whatever is missing.
 into Playwright's shared cache (`~/.cache/ms-playwright` on Linux), with its system libraries
 when VibeSwarm can use `sudo` without a password. A system Chromium (such as Debian's
 `chromium` package on a Raspberry Pi) works too. Turn off **Give every job a browser** to keep
-it to projects with a web environment.
+it to projects with a web environment and jobs given a credential.
 
 ### Environments
 
@@ -137,6 +137,28 @@ key and never waits on a prompt. **Check access** reaches any environment the wa
 and saves a new server's host key. A **Set up local environment** job then matches the
 deployed server: its runtime and service versions, and the names of its settings, never their
 values.
+
+### Credentials
+
+**Credentials** (under More, or Configure in the sidebar) are logins for outside services that
+jobs can use on your behalf: a hosting panel such as Laravel Forge, a DNS provider, an admin site.
+Each holds an address, a username, and optionally a password, a 2FA key and an API token, all
+stored encrypted; the editor shows only whether a secret is saved. A credential isn't tied to one
+project. Tick the projects whose jobs always get it, or pick it for a single job under
+**Credentials** in **Create Job** (a job's pick replaces its project's).
+
+A job given a credential sees it in a `<credentials>` block of its prompt: name, address, username
+and notes, never the password or token. They reach it as `CRED_<NAME>_URL`, `_USERNAME`,
+`_PASSWORD` and `_TOKEN` shell variables, for CLIs and APIs, and as Playwright MCP secrets: the
+agent types `CRED_<NAME>_PASSWORD` into a sign-in form, the browser fills in the real value, and
+pages show it masked. A 2FA key works as it does for environments: `CRED_<NAME>_TOTP` prints the
+current code, and the key never leaves VibeSwarm. Each credential records the job that last used
+it, and a job lists the credentials it was given.
+
+The agent acts as you on that service, and what it changes there is real. Give a credential only
+to jobs and projects you trust with the account, and use notes to say what jobs may change. An
+agent can still print a variable it was given, so a credential is only as safe as the jobs it
+goes to. Database exports leave credentials out.
 
 ### Development and release branches
 
