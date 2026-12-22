@@ -8,7 +8,7 @@ namespace VibeSwarm.Web.Services;
 
 public class ProfileService : IProfileService
 {
-	/// <summary>Serializes <see cref="EnsureProviderDefaultsAsync"/>, so two callers can't both add a provider's default.</summary>
+	/// <summary>Serializes everything that adds or moves a provider's default, so two callers can't leave it with two.</summary>
 	private static readonly SemaphoreSlim DefaultsGate = new(1, 1);
 
 	private readonly VibeSwarmDbContext _dbContext;
@@ -149,6 +149,35 @@ public class ProfileService : IProfileService
 		return await GetByIdAsync(existing.Id, cancellationToken) ?? existing;
 	}
 
+	public async Task SetProviderDefaultAsync(Guid id, CancellationToken cancellationToken = default)
+	{
+		await DefaultsGate.WaitAsync(cancellationToken);
+		try
+		{
+			var profile = await _dbContext.Profiles.FirstOrDefaultAsync(candidate => candidate.Id == id, cancellationToken)
+				?? throw new InvalidOperationException($"Profile with ID {id} not found.");
+			var previousDefaults = await _dbContext.Profiles
+				.Where(candidate => candidate.IsProviderDefault && candidate.Id != id
+					&& candidate.ProviderId == profile.ProviderId && candidate.InferenceProviderId == profile.InferenceProviderId)
+				.ToListAsync(cancellationToken);
+			foreach (var previous in previousDefaults)
+			{
+				previous.IsProviderDefault = false;
+				previous.UpdatedAt = DateTime.UtcNow;
+			}
+
+			profile.IsProviderDefault = true;
+			profile.UpdatedAt = DateTime.UtcNow;
+
+			// One save, so the provider is never without a default.
+			await _dbContext.SaveChangesAsync(cancellationToken);
+		}
+		finally
+		{
+			DefaultsGate.Release();
+		}
+	}
+
 	public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
 	{
 		var profile = await _dbContext.Profiles.FirstOrDefaultAsync(candidate => candidate.Id == id, cancellationToken);
@@ -159,7 +188,7 @@ public class ProfileService : IProfileService
 
 		if (profile.IsProviderDefault)
 		{
-			throw new InvalidOperationException("A provider's default profile is removed with its provider.");
+			throw new InvalidOperationException("This is its provider's default profile. Make another profile the default first.");
 		}
 
 		// Nothing is left without a profile: every setting that used this one moves to its

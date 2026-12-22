@@ -181,8 +181,10 @@ A **profile** names one provider, one model and one reasoning level, such as *De
 schedule, auto-pilot, Start All, a role on the team) it asks for a profile rather than for a
 provider and a model. Every provider has a
 default profile that follows its own default model and reasoning. Add more on the **Profiles**
-page, or pick **New profile…** from any profile list. Editing a profile updates everything that
-uses it; deleting one moves what used it to its provider's default profile.
+page, or pick **New profile…** from any profile list. Open a profile there and press **Make
+default** to give its provider a different default; what already uses the old one stays on it.
+Editing a profile updates everything that uses it; deleting one moves what used it to its
+provider's default profile.
 
 Each project's settings show its **Team**: who works on its jobs.
 

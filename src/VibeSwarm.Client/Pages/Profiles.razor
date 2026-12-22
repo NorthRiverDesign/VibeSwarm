@@ -26,7 +26,7 @@ else
 	<div class="list-group rounded-9">
 		@foreach (var profile in _profiles)
 		{
-			<ProfileRow @key="profile.Id" Profile="profile" OnEdit="ShowEditModal" OnDelete="ShowDeleteConfirmation" />
+			<ProfileRow @key="profile.Id" Profile="profile" OnEdit="ShowEditModal" OnMakeDefault="MakeDefault" OnDelete="ShowDeleteConfirmation" />
 		}
 	</div>
 }
@@ -76,6 +76,19 @@ else
 	{
 		_editing = profile;
 		_showModal = true;
+	}
+
+	private async Task MakeDefault(Profile profile)
+	{
+		try
+		{
+			await ProfileService.SetProviderDefaultAsync(profile.Id);
+			await LoadAsync();
+		}
+		catch (Exception ex)
+		{
+			NotificationService.ShowError($"Failed to change the default profile: {ex.Message}");
+		}
 	}
 
 	private void ShowDeleteConfirmation(Profile profile)

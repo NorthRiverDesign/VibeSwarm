@@ -313,6 +313,32 @@ public sealed class DatabaseServiceTests : IDisposable
 		await dbContext.SaveChangesAsync();
 	}
 
+	[Fact]
+	public async Task ImportAsync_KeepsAnExportedDefaultProfile_AsAnOrdinaryOneWhereTheProviderHasItsOwn()
+	{
+		await using (var dbContext = CreateDbContext())
+		{
+			dbContext.Providers.Add(new Provider { Id = Guid.NewGuid(), Name = "Claude", Type = ProviderType.Claude, ConnectionMode = ProviderConnectionMode.CLI, IsEnabled = true });
+			await dbContext.SaveChangesAsync();
+			await ProfileService.EnsureProviderDefaultsAsync(dbContext);
+		}
+
+		await using (var dbContext = CreateDbContext())
+		{
+			await CreateService(dbContext).ImportAsync(new DatabaseExportDto
+			{
+				Profiles = [new ProfileExportDto { Name = "Deep thinker", ProviderName = "Claude", ReasoningEffort = "high", IsProviderDefault = true }],
+			});
+		}
+
+		await using (var dbContext = CreateDbContext())
+		{
+			var profiles = await dbContext.Profiles.OrderBy(profile => profile.Name).ToListAsync();
+			Assert.Equal([("Claude", true), ("Deep thinker", false)], profiles.Select(profile => (profile.Name, profile.IsProviderDefault)));
+			Assert.Equal("high", profiles[1].ReasoningEffort);
+		}
+	}
+
 	private VibeSwarmDbContext CreateDbContext() => new(_dbOptions);
 
 	private static DatabaseService CreateService(VibeSwarmDbContext dbContext, string? runtimeConfigurationPath = null)
