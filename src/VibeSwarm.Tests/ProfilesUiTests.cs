@@ -39,6 +39,35 @@ public sealed class ProfilesUiTests
 	}
 
 	[Fact]
+	public void ProfilesPage_MakesAnotherProfileItsProvidersDefault()
+	{
+		using var context = new BunitContext();
+		context.JSInterop.Mode = JSRuntimeMode.Loose;
+		context.Services.AddSingleton<IProfileService>(new FakeProfileService(
+		[
+			new Profile { Id = Guid.NewGuid(), Name = "Claude", ProviderId = Claude.Id, Provider = Claude, IsProviderDefault = true },
+			new Profile { Id = Guid.NewGuid(), Name = "Deep thinker", ProviderId = Claude.Id, Provider = Claude, ModelId = "opus" },
+			new Profile { Id = Guid.NewGuid(), Name = "OpenCode", ProviderId = OpenCode.Id, Provider = OpenCode, IsProviderDefault = true },
+		]));
+		context.Services.AddSingleton<IProviderService>(new FakeProviderService());
+		context.Services.AddSingleton<NotificationService>();
+		var cut = context.Render<Profiles>();
+		cut.WaitForAssertion(() => Assert.Equal(["Claude", "OpenCode"], DefaultRows(cut)));
+
+		cut.FindAll("button[aria-expanded]").Single(row => row.TextContent.Contains("Deep thinker")).Click();
+		cut.FindAll("button").Single(button => button.TextContent.Trim() == "Make default").Click();
+
+		cut.WaitForAssertion(() => Assert.Equal(["Deep thinker", "OpenCode"], DefaultRows(cut)));
+		Assert.DoesNotContain("Make default", cut.Markup);
+
+		static List<string> DefaultRows(IRenderedComponent<Profiles> cut)
+			=> cut.FindAll("button[aria-expanded]")
+				.Where(row => row.QuerySelectorAll("span").Any(span => span.TextContent == "Default"))
+				.Select(row => row.QuerySelector(".fw-medium")!.TextContent)
+				.ToList();
+	}
+
+	[Fact]
 	public void Team_IsOneSwitch_AndEachRoleTakesTheTeamsProfileOrTheProjectsOwn()
 	{
 		using var context = new BunitContext();
@@ -191,7 +220,7 @@ public sealed class ProfilesUiTests
 		cut.Find("button[aria-expanded]").Click();
 
 		Assert.Contains(">Default<", cut.Markup);
-		Assert.DoesNotContain("Delete", cut.Markup);
+		Assert.DoesNotContain(cut.FindAll("button"), button => button.TextContent.Trim() is "Delete" or "Make default");
 	}
 
 	[Fact]
@@ -226,6 +255,16 @@ public sealed class ProfilesUiTests
 		public Task<Profile?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(profiles.FirstOrDefault(profile => profile.Id == id));
 		public Task<Profile> CreateAsync(Profile profile, CancellationToken cancellationToken = default) => Task.FromResult(Created = profile);
 		public Task<Profile> UpdateAsync(Profile profile, CancellationToken cancellationToken = default) => Task.FromResult(profile);
+		public Task SetProviderDefaultAsync(Guid id, CancellationToken cancellationToken = default)
+		{
+			var providerId = profiles.Single(profile => profile.Id == id).ProviderId;
+			foreach (var profile in profiles.Where(profile => profile.ProviderId == providerId))
+			{
+				profile.IsProviderDefault = profile.Id == id;
+			}
+
+			return Task.CompletedTask;
+		}
 		public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default) => Task.CompletedTask;
 	}
 

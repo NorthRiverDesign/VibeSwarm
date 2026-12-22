@@ -556,6 +556,7 @@ public partial class JobService : IJobService
                 MaxExecutionMinutes = primaryJob.MaxExecutionMinutes,
                 MaxTokens = primaryJob.MaxTokens,
                 CreatedAt = primaryJob.CreatedAt,
+                CredentialIds = primaryJob.CredentialIds?.ToList(),
                 SwarmId = swarmId,
                 InstanceNumber = number,
             });
@@ -645,6 +646,13 @@ public partial class JobService : IJobService
         job.PlanningReasoningEffortUsed = ProviderCapabilities.NormalizeReasoningEffort(job.PlanningReasoningEffortUsed);
         job.Branch = string.IsNullOrWhiteSpace(job.Branch) ? null : job.Branch.Trim();
 		job.TargetBranch = string.IsNullOrWhiteSpace(job.TargetBranch) ? null : job.TargetBranch.Trim();
+		// Null keeps "the project's credentials"; a list names exactly which, so it stays a list.
+		job.CredentialIds = job.CredentialIds?
+			.Where(id => id != Guid.Empty)
+			.Distinct()
+			.Take(CredentialService.MaxPerJob)
+			.ToList();
+		job.CredentialNames = null;
 	}
 
 	private static IQueryable<Job> IncludeStatistics(IQueryable<Job> query)

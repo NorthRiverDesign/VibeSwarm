@@ -14,6 +14,12 @@ public interface IProfileService
 	/// </summary>
 	Task<Profile> UpdateAsync(Profile profile, CancellationToken cancellationToken = default);
 
+	/// <summary>
+	/// Makes the profile its provider's default in place of the one that was. Settings linked to
+	/// either profile keep their link.
+	/// </summary>
+	Task SetProviderDefaultAsync(Guid id, CancellationToken cancellationToken = default);
+
 	/// <summary>Deletes the profile. Every setting that used it moves to its provider's default profile.</summary>
 	Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
 }

@@ -149,6 +149,7 @@ public partial class JobProcessingService
 		Project? project,
 		string? workingDirectory,
 		string? browserExecutablePath,
+		string? browserSecretsFilePath,
         CancellationToken cancellationToken)
     {
         try
@@ -170,7 +171,8 @@ public partial class JobProcessingService
 				project,
 				workingDirectory,
 				browserExecutablePath,
-				cancellationToken);
+				cancellationToken,
+				browserSecretsFilePath);
 			if (!string.IsNullOrEmpty(resources?.ConfigFilePath))
 			{
 				_logger.LogDebug("Generated MCP config at {ConfigPath} for provider {ProviderId}", resources.ConfigFilePath, providerId);

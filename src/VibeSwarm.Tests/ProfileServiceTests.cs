@@ -404,6 +404,65 @@ public sealed class ProfileServiceTests : IDisposable
 	}
 
 	[Fact]
+	public async Task SetProviderDefault_MovesTheDefaultWithinItsProvider_AndFreesTheOldOne()
+	{
+		var (claude, _, _) = await SeedProvidersAsync();
+		var grok = await SeedGrokAsync();
+		Guid oldClaudeId, newClaudeId, newGrokId, projectId;
+		await using (var dbContext = CreateDbContext())
+		{
+			await ProfileService.EnsureProviderDefaultsAsync(dbContext);
+			oldClaudeId = (await dbContext.Profiles.SingleAsync(profile => profile.ProviderId == claude.Id)).Id;
+			var service = new ProfileService(dbContext);
+			newClaudeId = (await service.CreateAsync(new Profile { Name = "Deep thinker", ProviderId = claude.Id, ModelId = "opus" })).Id;
+			newGrokId = (await service.CreateAsync(new Profile { Name = "Grok research", InferenceProviderId = grok.Id, ModelId = "grok-4" })).Id;
+			var project = NewProject("Linked");
+			project.ProviderSelections.Add(new ProjectProvider { ProviderId = claude.Id, ProfileId = oldClaudeId, Priority = 0 });
+			dbContext.Projects.Add(project);
+			await dbContext.SaveChangesAsync();
+			projectId = project.Id;
+		}
+
+		await using (var dbContext = CreateDbContext())
+		{
+			var service = new ProfileService(dbContext);
+			await service.SetProviderDefaultAsync(newClaudeId);
+			await service.SetProviderDefaultAsync(newClaudeId);
+			await service.SetProviderDefaultAsync(newGrokId);
+			// The next start finds nothing missing.
+			await ProfileService.EnsureProviderDefaultsAsync(dbContext);
+		}
+
+		await using (var dbContext = CreateDbContext())
+		{
+			var defaults = await dbContext.Profiles.Where(profile => profile.IsProviderDefault).Select(profile => profile.Name).ToListAsync();
+			Assert.Equal(["Copilot", "Deep thinker", "Grok research", "OpenCode"], defaults.Order());
+
+			// What was linked to the old default stays on it until that profile is deleted.
+			Assert.Equal(oldClaudeId, (await dbContext.ProjectProviders.AsNoTracking().SingleAsync(entry => entry.ProjectId == projectId)).ProfileId);
+
+			var service = new ProfileService(dbContext);
+			var error = await Assert.ThrowsAsync<InvalidOperationException>(() => service.DeleteAsync(newClaudeId));
+			Assert.Contains("Make another profile the default first", error.Message);
+			await service.DeleteAsync(oldClaudeId);
+		}
+
+		await using (var dbContext = CreateDbContext())
+		{
+			var entry = await dbContext.ProjectProviders.SingleAsync(entry => entry.ProjectId == projectId);
+			Assert.Equal((newClaudeId, "opus"), (entry.ProfileId!.Value, entry.PreferredModelId));
+		}
+	}
+
+	[Fact]
+	public async Task SetProviderDefault_RefusesAProfileThatIsGone()
+	{
+		await using var dbContext = CreateDbContext();
+		var error = await Assert.ThrowsAsync<InvalidOperationException>(() => new ProfileService(dbContext).SetProviderDefaultAsync(Guid.NewGuid()));
+		Assert.Contains("not found", error.Message);
+	}
+
+	[Fact]
 	public async Task ProjectSave_KeepsTheJobReviewer_RefusesOneThatCantReview_AndADeletedOneFallsBack()
 	{
 		var (claude, _, openCode) = await SeedProvidersAsync();

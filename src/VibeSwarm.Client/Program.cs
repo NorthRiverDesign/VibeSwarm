@@ -46,6 +46,7 @@ builder.Services.AddScoped<ICommonProviderSetupService, HttpCommonProviderSetupS
 builder.Services.AddScoped<IProviderSignInService, HttpProviderSignInService>();
 builder.Services.AddScoped<IProviderNoticeService, HttpProviderNoticeService>();
 builder.Services.AddScoped<ISkillService, HttpSkillService>();
+builder.Services.AddScoped<ICredentialService, HttpCredentialService>();
 builder.Services.AddScoped<HttpSkillInstallerService>();
 builder.Services.AddScoped<ISkillInstallerService>(sp => sp.GetRequiredService<HttpSkillInstallerService>());
 builder.Services.AddScoped<IProfileService, HttpProfileService>();

@@ -299,7 +299,7 @@ public class DatabaseService : IDatabaseService
 		var providersByName = await _db.Providers.ToDictionaryAsync(p => p.Name, p => p, ct);
 
 		// Import profiles (require a matching provider by name). A provider keeps one default
-		// profile, so an exported default only arrives for a provider that has none yet.
+		// profile, so an exported default arrives as an ordinary profile when it has one already.
 		var existingProfileNames = (await _db.Profiles.Select(profile => profile.Name).ToListAsync(ct))
 			.ToHashSet(StringComparer.OrdinalIgnoreCase);
 		var inferenceProvidersByName = (await _db.InferenceProviders.ToListAsync(ct))
@@ -345,13 +345,9 @@ public class DatabaseService : IDatabaseService
 					: null;
 			}
 
-			if (profileDto.IsProviderDefault
-				&& await _db.Profiles.AnyAsync(profile => profile.IsProviderDefault
-					&& profile.ProviderId == providerId && profile.InferenceProviderId == inferenceProviderId, ct))
-			{
-				result.Skipped.Add($"Profile '{profileDto.Name}': its provider already has a default profile");
-				continue;
-			}
+			var becomesDefault = profileDto.IsProviderDefault
+				&& !await _db.Profiles.AnyAsync(profile => profile.IsProviderDefault
+					&& profile.ProviderId == providerId && profile.InferenceProviderId == inferenceProviderId, ct);
 
 			// Project settings only take a model the provider lists, so an unknown one falls back to the default.
 			var profileModelId = string.IsNullOrWhiteSpace(profileDto.ModelId) ? null : profileDto.ModelId.Trim();
@@ -371,7 +367,7 @@ public class DatabaseService : IDatabaseService
 				InferenceProviderId = inferenceProviderId,
 				ModelId = profileModelId,
 				ReasoningEffort = reasoningEffort,
-				IsProviderDefault = profileDto.IsProviderDefault,
+				IsProviderDefault = becomesDefault,
 				CreatedAt = DateTime.UtcNow,
 			});
 			existingProfileNames.Add(profileDto.Name);

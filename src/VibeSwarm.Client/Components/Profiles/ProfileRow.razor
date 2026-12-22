@@ -23,6 +23,7 @@
 			<button type="button" class="btn-sm btn-solid theme-secondary" @onclick="() => OnEdit.InvokeAsync(Profile)">Edit</button>
 			@if (!Profile.IsProviderDefault)
 			{
+				<button type="button" class="btn-sm btn-solid theme-secondary" @onclick="() => OnMakeDefault.InvokeAsync(Profile)">Make default</button>
 				<button type="button" class="btn-sm btn-link fg-danger text-decoration-none px-0 ms-auto" @onclick="() => OnDelete.InvokeAsync(Profile)">
 					<i class="bi bi-trash"></i>Delete
 				</button>
@@ -37,6 +38,10 @@
 
 	[Parameter]
 	public EventCallback<Profile> OnEdit { get; set; }
+
+	/// <summary>Raised to make this profile its provider's default.</summary>
+	[Parameter]
+	public EventCallback<Profile> OnMakeDefault { get; set; }
 
 	[Parameter]
 	public EventCallback<Profile> OnDelete { get; set; }
@@ -66,7 +71,7 @@
 
 			if (Profile.IsProviderDefault)
 			{
-				yield return ("Default", "This provider's default profile, kept while the provider exists");
+				yield return ("Default", "This provider's default profile. To delete it, make another one the default first.");
 			}
 		}
 	}

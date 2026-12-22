@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using VibeSwarm.Shared.Providers;
 using VibeSwarm.Shared.Utilities;
 using VibeSwarm.Shared.Validation;
@@ -33,6 +35,8 @@ public class VibeSwarmDbContext : IdentityDbContext<ApplicationUser, IdentityRol
 	public DbSet<Project> Projects { get; set; }
 	public DbSet<ProjectProvider> ProjectProviders { get; set; }
 	public DbSet<ProjectEnvironment> ProjectEnvironments { get; set; }
+	public DbSet<Credential> Credentials { get; set; }
+	public DbSet<CredentialProject> CredentialProjects { get; set; }
 	public DbSet<ProjectFolder> ProjectFolders { get; set; }
 	public DbSet<ProjectLink> ProjectLinks { get; set; }
 	public DbSet<FolderManagerReport> FolderManagerReports { get; set; }
@@ -267,6 +271,33 @@ public class VibeSwarmDbContext : IdentityDbContext<ApplicationUser, IdentityRol
 			entity.HasIndex(e => new { e.ProjectId, e.SortOrder });
 		});
 
+		modelBuilder.Entity<Credential>(entity =>
+		{
+			entity.HasKey(e => e.Id);
+			entity.Property(e => e.Name).IsRequired().HasMaxLength(Credential.NameMaxLength);
+			entity.Property(e => e.Url).HasMaxLength(1000);
+			entity.Property(e => e.Notes).HasMaxLength(Credential.NotesMaxLength);
+			entity.Property(e => e.UsernameCiphertext).HasMaxLength(4000);
+			entity.Property(e => e.PasswordCiphertext).HasMaxLength(4000);
+			entity.Property(e => e.TotpSecretCiphertext).HasMaxLength(4000);
+			entity.Property(e => e.ApiTokenCiphertext).HasMaxLength(8000);
+			entity.HasIndex(e => e.Name).IsUnique();
+			entity.HasMany(e => e.ProjectLinks)
+				.WithOne()
+				.HasForeignKey(link => link.CredentialId)
+				.OnDelete(DeleteBehavior.Cascade);
+		});
+
+		// The projects whose jobs always get a credential. Deleting either side drops the link.
+		modelBuilder.Entity<CredentialProject>(entity =>
+		{
+			entity.HasKey(e => new { e.CredentialId, e.ProjectId });
+			entity.HasOne<Project>()
+				.WithMany()
+				.HasForeignKey(e => e.ProjectId)
+				.OnDelete(DeleteBehavior.Cascade);
+		});
+
 		modelBuilder.Entity<JobSchedule>(entity =>
 		{
 			entity.HasKey(e => e.Id);
@@ -368,6 +399,18 @@ public class VibeSwarmDbContext : IdentityDbContext<ApplicationUser, IdentityRol
 			entity.HasIndex(e => e.SwarmId);
 			entity.HasIndex(e => new { e.JobScheduleId, e.ScheduledForUtc }).IsUnique();
 			entity.Property(e => e.EnvironmentsJson).HasMaxLength(4000);
+			// Stored as comma-separated ids: null (the project's credentials) stays distinct from an
+			// empty list (none), and no provider-specific JSON support is needed.
+			entity.Property(e => e.CredentialIds)
+				.HasConversion(new ValueConverter<List<Guid>?, string?>(
+					ids => CredentialIdList.Format(ids),
+					value => CredentialIdList.Parse(value)))
+				.Metadata.SetValueComparer(new ValueComparer<List<Guid>?>(
+					(left, right) => CredentialIdList.AreEqual(left, right),
+					ids => CredentialIdList.GetHashCode(ids),
+					ids => ids == null ? null : ids.ToList()));
+			entity.Property(e => e.CredentialIds).HasMaxLength(2000);
+			entity.Property(e => e.CredentialNames).HasMaxLength(1000);
 		});
 
 		modelBuilder.Entity<JobStatistics>(entity =>
@@ -757,7 +800,8 @@ public class VibeSwarmDbContext : IdentityDbContext<ApplicationUser, IdentityRol
 
 			foreach (var property in entityType.GetProperties())
 			{
-				if (property.ClrType != typeof(string)
+				// A value stored as text through a converter (Job.CredentialIds) counts as a string.
+				if ((property.GetValueConverter()?.ProviderClrType ?? property.ClrType) != typeof(string)
 					|| indexedColumns.Contains(property.Name)
 					|| property.GetMaxLength() is not >= LongTextThreshold)
 				{

@@ -33,6 +33,12 @@ public class HttpProfileService : IProfileService
 		return await response.ReadJsonAsync(profile, ct);
 	}
 
+	public async Task SetProviderDefaultAsync(Guid id, CancellationToken ct = default)
+	{
+		var response = await _http.PostAsync($"/api/profiles/{id}/set-default", null, ct);
+		await HttpResponseErrorHelper.EnsureSuccessAsync(response, ct, "Profile not found.");
+	}
+
 	public async Task DeleteAsync(Guid id, CancellationToken ct = default)
 	{
 		var response = await _http.DeleteAsync($"/api/profiles/{id}", ct);

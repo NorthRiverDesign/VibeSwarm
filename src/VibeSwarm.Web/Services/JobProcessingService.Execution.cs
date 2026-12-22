@@ -735,23 +735,28 @@ public partial class JobProcessingService
                 _projectEnvironmentCredentialService.PopulateForExecution(job.Project);
             }
 
+            job.RunCredentials = await LoadRunCredentialsAsync(job, cancellationToken);
             PrepareTotpCommands(job);
-            var jobEnvironmentVariables = _projectEnvironmentCredentialService.BuildJobEnvironmentVariables(job.Project);
+            var jobEnvironmentVariables = MergeEnvironmentVariables(
+                _projectEnvironmentCredentialService.BuildJobEnvironmentVariables(job.Project),
+                CredentialVariables.Build(job.RunCredentials));
 
             // Snapshot which environments and Playwright access were exposed to this job
             var environmentSnapshots = JobEnvironmentSnapshot.FromProject(job.Project);
             var hasWebEnvironment = environmentSnapshots.Any(e => e.Type == EnvironmentType.Web);
             // Browser for agents (Settings): every job gets Playwright MCP on the host's Chromium. Projects
-            // with a web environment always had Playwright, so they get the located Chromium either way.
-            var browserExecutablePath = (appSettings?.EnableBrowserTools ?? true) || hasWebEnvironment
+            // with a web environment, and jobs given a credential to sign in with, get it either way.
+            var browserExecutablePath = (appSettings?.EnableBrowserTools ?? true) || hasWebEnvironment || job.RunCredentials.Count > 0
                 ? BrowserToolsLocator.FindChromiumForJobs()
                 : null;
             job.PlaywrightEnabled = hasWebEnvironment || browserExecutablePath != null;
+            var browserSecretsFilePath = job.PlaywrightEnabled ? WriteBrowserSecrets(job) : null;
             job.EnvironmentCount = environmentSnapshots.Count;
             if (environmentSnapshots.Count > 0)
             {
                 job.EnvironmentsJson = System.Text.Json.JsonSerializer.Serialize(environmentSnapshots);
             }
+            job.CredentialNames = DescribeRunCredentials(job.RunCredentials);
 
             try
             {
@@ -763,6 +768,7 @@ public partial class JobProcessingService
                     jobForSnapshot.PlaywrightEnabled = job.PlaywrightEnabled;
                     jobForSnapshot.EnvironmentCount = job.EnvironmentCount;
                     jobForSnapshot.EnvironmentsJson = job.EnvironmentsJson;
+                    jobForSnapshot.CredentialNames = job.CredentialNames;
                     await snapshotDbContext.SaveChangesAsync(cancellationToken);
                 }
             }
@@ -943,7 +949,7 @@ public partial class JobProcessingService
 
             async Task<ExecutionResult> ExecuteTurnAsync(string promptToExecute, string? requestedSessionId)
             {
-                var mcpOptions = await GetMcpExecutionOptionsAsync(job.ProviderId, job.Project, workingDirectory, browserExecutablePath, cancellationToken);
+                var mcpOptions = await GetMcpExecutionOptionsAsync(job.ProviderId, job.Project, workingDirectory, browserExecutablePath, browserSecretsFilePath, cancellationToken);
                 var wantsOneHourCache = provider.Type == ProviderType.Claude && job.SwarmId != null;
                 var hasMcp = !string.IsNullOrEmpty(mcpOptions.McpConfigPath);
                 var preassignedSessionId = await TryPreassignSessionIdAsync(requestedSessionId);

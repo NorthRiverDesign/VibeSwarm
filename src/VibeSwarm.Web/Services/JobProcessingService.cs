@@ -325,6 +325,9 @@ public partial class JobProcessingService : BackgroundService
         _logger.LogInformation("Job Processing Service started (Worker: {WorkerId}, Max concurrent jobs: {MaxJobs})",
             _workerInstanceId, _maxConcurrentJobs);
 
+        // Before anything here can start a run: no run of this instance needs a secrets file yet.
+        await RemoveLeftoverBrowserSecretsAsync(stoppingToken);
+
         // Recover any orphaned jobs from previous runs on startup
         await RecoverOrphanedJobsAsync(stoppingToken);
 

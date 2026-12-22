@@ -34,6 +34,12 @@ public sealed class CreateJobFormModel : IValidatableObject
 	[StringLength(250)]
 	public string? TargetBranch { get; set; }
 
+	/// <summary>
+	/// The saved credentials the job may use (see <see cref="Job.CredentialIds"/>). Null leaves it
+	/// the project's credentials, as they are when it runs.
+	/// </summary>
+	public List<Guid>? CredentialIds { get; set; }
+
 	/// <summary>How many copies of the job run side by side (see <see cref="Job.RequestedInstances"/>).</summary>
 	[Range(1, ValidationLimits.JobInstancesMax, ErrorMessage = "Instances must be between {1} and {2}.")]
 	public int Instances { get; set; } = 1;
@@ -49,6 +55,7 @@ public sealed class CreateJobFormModel : IValidatableObject
 			Branch = job.Branch,
 			GitChangeDeliveryMode = job.GitChangeDeliveryMode,
 			TargetBranch = job.TargetBranch,
+			CredentialIds = job.CredentialIds?.ToList(),
 			Instances = Math.Clamp(job.RequestedInstances, 1, ValidationLimits.JobInstancesMax)
 		};
 	}
@@ -67,6 +74,7 @@ public sealed class CreateJobFormModel : IValidatableObject
 		job.GitChangeDeliveryMode = GitChangeDeliveryMode;
 		job.TargetBranch = string.IsNullOrWhiteSpace(TargetBranch) ? null : TargetBranch.Trim();
 		job.RequestedInstances = Math.Clamp(Instances, 1, ValidationLimits.JobInstancesMax);
+		job.CredentialIds = CredentialIds?.ToList();
 	}
 
 	public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)

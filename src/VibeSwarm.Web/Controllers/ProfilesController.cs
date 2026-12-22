@@ -61,6 +61,20 @@ public class ProfilesController : ControllerBase
 		}
 	}
 
+	[HttpPost("{id:guid}/set-default")]
+	public async Task<IActionResult> SetDefault(Guid id, CancellationToken ct)
+	{
+		try
+		{
+			await _profileService.SetProviderDefaultAsync(id, ct);
+			return Ok();
+		}
+		catch (InvalidOperationException ex)
+		{
+			return NotFound(new { error = ex.Message });
+		}
+	}
+
 	[HttpDelete("{id:guid}")]
 	public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
 	{

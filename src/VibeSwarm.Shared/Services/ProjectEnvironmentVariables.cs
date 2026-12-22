@@ -149,7 +149,8 @@ public static class ProjectEnvironmentVariables
 		return variables.Count > 0 ? variables : null;
 	}
 
-	private static string SanitizeName(string? name)
+	/// <summary>A name as a variable-name part: "Local Dev" becomes LOCAL_DEV, and a blank one ENV.</summary>
+	public static string SanitizeName(string? name)
 	{
 		if (string.IsNullOrWhiteSpace(name))
 		{

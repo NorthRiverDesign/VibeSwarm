@@ -51,7 +51,7 @@ else
 					   CanForceReset="@CanForceReset" IsForceResetting="@IsForceResetting" OnForceReset="ForceResetJob"
 					   CurrentActivity="@Job.CurrentActivity" LastActivityAt="@Job.LastActivityAt"
 					   PlaywrightEnabled="@Job.PlaywrightEnabled" EnvironmentCount="@Job.EnvironmentSnapshots.Count"
-					   EnvironmentTooltip="@BuildEnvironmentTooltip()" />
+					   EnvironmentTooltip="@BuildEnvironmentTooltip()" CredentialNames="@Job.CredentialNames" />
 
 	<JobStatusSection Job="@Job" IsPushed="@_changesPushed" BranchName="@_branchName" />
 

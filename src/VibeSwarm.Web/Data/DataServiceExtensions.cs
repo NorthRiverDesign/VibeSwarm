@@ -36,6 +36,9 @@ public static class DataServiceExtensions
 		services.AddSingleton<IEnvironmentAccessService>(sp => sp.GetRequiredService<EnvironmentAccessService>());
 		services.AddSingleton<IServerEnvironmentSsh>(sp => sp.GetRequiredService<EnvironmentAccessService>());
 		services.AddSingleton<IProjectEnvironmentCredentialService, ProjectEnvironmentCredentialService>();
+		services.AddScoped<CredentialService>();
+		services.AddScoped<ICredentialService>(sp => sp.GetRequiredService<CredentialService>());
+		services.AddScoped<IJobCredentialSource>(sp => sp.GetRequiredService<CredentialService>());
 		services.AddScoped<IProjectService, ProjectService>();
 		services.AddScoped<IJobService, JobService>();
 		services.AddScoped<IJobScheduleService, JobScheduleService>();

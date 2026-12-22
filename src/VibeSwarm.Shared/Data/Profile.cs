@@ -43,8 +43,9 @@ public class Profile
 	public string? ReasoningEffort { get; set; }
 
 	/// <summary>
-	/// The profile every provider gets, created with it and deleted with it. It starts on the
-	/// provider's default model and reasoning; its name, model and reasoning can be changed.
+	/// Marks the provider's default profile. Every provider has exactly one: it is created with
+	/// the provider, on its default model and reasoning, and any other profile on the provider
+	/// can take its place.
 	/// </summary>
 	public bool IsProviderDefault { get; set; }
 
