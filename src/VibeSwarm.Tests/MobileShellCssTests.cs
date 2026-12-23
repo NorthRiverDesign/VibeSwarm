@@ -111,7 +111,7 @@ public sealed class MobileShellCssTests
 		{
 			new[] { "Ideas", "IdeaListItem.razor" },
 			new[] { "Jobs", "JobSessionPanel.razor" },
-			new[] { "Jobs", "CreateJobModal.razor" },
+			new[] { "Common", "PromptEditor.razor" },
 			new[] { "Jobs", "EditJobModal.razor" },
 			new[] { "Projects", "ProjectChangesTab.razor" },
 		})

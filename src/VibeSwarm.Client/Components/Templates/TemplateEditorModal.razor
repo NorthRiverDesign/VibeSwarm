@@ -21,14 +21,9 @@
 			</div>
 
 			<div class="mb-5">
-				<label for="template-prompt" class="form-label">What should the agent do?</label>
-				<textarea id="template-prompt" class="form-control textarea-autogrow" rows="6"
-						  @bind="_draft.GoalPrompt" @bind:event="oninput" maxlength="@ValidationLimits.JobGoalPromptMaxLength"
-						  placeholder="Describe the task. It runs as written on every project you choose."></textarea>
-				<div class="form-text d-flex flex-wrap justify-content-between gap-3">
-					<span>The agent works inside each project's repository.</span>
-					<span>@((_draft.GoalPrompt?.Length ?? 0).ToString("N0")) / @ValidationLimits.JobGoalPromptMaxLength.ToString("N0")</span>
-				</div>
+				<PromptEditor Id="template-prompt" Label="Prompt" @bind-Value="_draft.GoalPrompt"
+							  Placeholder="Describe the task. It runs as written on every project you choose."
+							  Hint="The agent works inside each project's repository." />
 				<ValidationMessage For="() => _draft.GoalPrompt" class="fg-danger small" />
 			</div>
 

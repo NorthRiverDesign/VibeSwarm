@@ -415,6 +415,11 @@ textarea.textarea-autogrow {
 	max-height: 40dvh;
 }
 
+/* One of several fields in a stack (the sections of a prompt) starts a line shorter. */
+textarea.textarea-compact {
+	min-height: calc(2lh + 2 * var(--bs-control-padding-y) + 2 * var(--bs-control-border-width));
+}
+
 /* A number at the end of a list row, as in iOS Settings: the box is as wide as its number.
    (Not for selects: sized to content they leave out the room their arrow takes.) */
 .list-group-item input.setting-value {

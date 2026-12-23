@@ -321,7 +321,7 @@
             var job = PendingJobs[0];
             sb.AppendLine(job.Title ?? "Feature implementation");
             sb.AppendLine();
-            sb.AppendLine($"Job #{job.Id}: {TruncateTitle(job.GoalPrompt, 60)}");
+            sb.AppendLine($"Job #{job.Id}: {TruncateTitle(StructuredPrompt.GetHeadline(job.GoalPrompt), 60)}");
         }
         else
         {

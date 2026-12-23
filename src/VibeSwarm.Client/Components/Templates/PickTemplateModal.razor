@@ -124,7 +124,7 @@
 
 	private static string Excerpt(string prompt)
 	{
-		var firstLine = prompt.Split('\n', 2)[0].Trim();
+		var firstLine = StructuredPrompt.GetHeadline(prompt).Split('\n', 2)[0].Trim();
 		return firstLine.Length > 120 ? firstLine[..117] + "..." : firstLine;
 	}
 

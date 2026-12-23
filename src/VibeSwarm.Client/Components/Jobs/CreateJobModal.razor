@@ -45,13 +45,8 @@ else
 </div>
 
 <div class="mb-5">
-<label for="goalPrompt" class="form-label">Goal Prompt</label>
-<InputTextArea id="goalPrompt" @bind-Value="FormModel.GoalPrompt" @oninput="e => HandleGoalPromptInput(e, context)" class="form-control textarea-autogrow" rows="3"
-placeholder="Describe what you want the AI agent to accomplish..." maxlength="@ValidationLimits.JobGoalPromptMaxLength" />
-<div class="form-text d-flex flex-wrap justify-content-between gap-3">
-<span></span>
-<span id="goalPromptLength" class="@(IsGoalPromptOverLength ? "fg-danger" : null)">@GetGoalPromptLengthSummary()</span>
-</div>
+<PromptEditor Id="goalPrompt" Label="Goal Prompt" Value="@FormModel.GoalPrompt" ValueChanged="value => HandleGoalPromptChanged(value, context)"
+Placeholder="Describe what you want the AI agent to accomplish..." />
 <ValidationMessage For="@(() => FormModel.GoalPrompt)" class="fg-danger small" />
 </div>
 
@@ -169,7 +164,7 @@ Badge="@InstancesSummary" @bind-IsOpen="_openInstancesSection">
 }
 </InputSelect>
 <ValidationMessage For="@(() => FormModel.Instances)" class="fg-danger small" />
-<div class="form-text">Write the goal as a list: its items are split between copies, each running in its own worktree on the same profile, and each copy's work lands on the branch as it finishes. @InstancesNote</div>
+<div class="form-text">Write the goal as objectives or a list: its items are split between copies, each running in its own worktree on the same profile, and each copy's work lands on the branch as it finishes. @InstancesNote</div>
 </div>
 </AccordionSection>
 </div>
@@ -275,7 +270,7 @@ private string? InstancesNote
 		return items >= FormModel.Instances
 			? null
 			: items < 2
-				? "This goal has no list yet, so it runs once."
+				? "This goal has no objectives or list to split yet, so it runs once."
 				: $"This goal lists {items} items, so {items} copies run.";
 	}
 }
@@ -518,26 +513,17 @@ private void ApplyTemplateToJob(JobTemplate template)
 	}
 }
 
-private bool IsGoalPromptOverLength => (FormModel.GoalPrompt?.Length ?? 0) > ValidationLimits.JobGoalPromptMaxLength;
-
-// InputTextArea commits on change; keep the model current while typing so the count follows,
-// and revalidate here because the change event then sees no new value.
-private void HandleGoalPromptInput(ChangeEventArgs e, EditContext editContext)
+private void HandleGoalPromptChanged(string prompt, EditContext editContext)
 {
-	FormModel.GoalPrompt = e.Value?.ToString() ?? string.Empty;
+	FormModel.GoalPrompt = prompt;
 	editContext.NotifyFieldChanged(FieldIdentifier.Create(() => FormModel.GoalPrompt));
-}
-
-private string GetGoalPromptLengthSummary()
-{
-	return $"{FormModel.GoalPrompt?.Length ?? 0:N0}/{ValidationLimits.JobGoalPromptMaxLength:N0} characters";
 }
 
 private string GetEffectiveGoalPrompt() => FormModel.GoalPrompt?.Trim() ?? string.Empty;
 
 private static string BuildTemplateName(string prompt)
 {
-	var trimmed = prompt.Trim();
+	var trimmed = StructuredPrompt.GetHeadline(prompt);
 	if (string.IsNullOrEmpty(trimmed))
 	{
 		throw new ValidationException("Enter a goal prompt before saving a template.");
