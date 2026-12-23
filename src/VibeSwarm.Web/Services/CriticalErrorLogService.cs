@@ -30,6 +30,11 @@ public class CriticalErrorLogService : ICriticalErrorLogService
 		ArgumentNullException.ThrowIfNull(entry);
 
 		var normalizedEntry = Normalize(entry);
+		if (IsBrowserNoise(normalizedEntry))
+		{
+			return normalizedEntry;
+		}
+
 		using var scope = CreateScope();
 		var dbContext = GetDbContext(scope);
 		dbContext.CriticalErrorLogs.Add(normalizedEntry);
@@ -80,6 +85,11 @@ public class CriticalErrorLogService : ICriticalErrorLogService
 		var retentionDays = NormalizeRetentionDays(settings?.CriticalErrorLogRetentionDays ?? AppSettings.DefaultCriticalErrorLogRetentionDays);
 		var maxEntries = NormalizeMaxEntries(settings?.CriticalErrorLogMaxEntries ?? AppSettings.DefaultCriticalErrorLogMaxEntries);
 		var cutoff = DateTime.UtcNow.AddDays(-retentionDays);
+
+		// Notices stored before they were recognised as noise go too, whatever their age.
+		await dbContext.CriticalErrorLogs
+			.Where(entry => entry.Message.Contains(ResizeObserverNotice))
+			.ExecuteDeleteAsync(effectiveCancellationToken);
 
 		var expiredEntries = await dbContext.CriticalErrorLogs
 			.Where(entry => entry.CreatedAt < cutoff)
@@ -163,6 +173,16 @@ public class CriticalErrorLogService : ICriticalErrorLogService
 		Interlocked.Exchange(ref _lastRetentionRunTicks, nowTicks);
 		return true;
 	}
+
+	/// <summary>
+	/// Browser notices that arrive through the window error event but report nothing broken, so they are
+	/// never stored. "ResizeObserver loop …" only says an observer's callback changed the layout and the
+	/// rest is delivered a frame later; Bootstrap's menu positioning raises it on ordinary page loads.
+	/// </summary>
+	internal static bool IsBrowserNoise(CriticalErrorLogEntry entry)
+		=> entry.Message.Contains(ResizeObserverNotice, StringComparison.OrdinalIgnoreCase);
+
+	private const string ResizeObserverNotice = "ResizeObserver loop";
 
 	private static CriticalErrorLogEntry Normalize(CriticalErrorLogEntry entry)
 	{

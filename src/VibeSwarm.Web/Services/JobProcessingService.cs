@@ -3,7 +3,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
-using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Channels;
 using VibeSwarm.Shared.Data;
@@ -169,7 +168,7 @@ public partial class JobProcessingService : BackgroundService
         /// <summary>
         /// Accumulates console output during execution for storage in the database
         /// </summary>
-        public StringBuilder ConsoleOutputBuffer { get; } = new StringBuilder();
+        public CappedConsoleOutput ConsoleOutputBuffer { get; } = new(MaxOutputSize);
 
         /// <summary>
         /// Lock object for thread-safe access to ConsoleOutputBuffer
@@ -278,15 +277,7 @@ public partial class JobProcessingService : BackgroundService
             {
                 LiveOutput.Append(line, isError, broadcast);
 
-                if (ConsoleOutputBuffer.Length < MaxOutputSize)
-                {
-                    var prefix = isError ? "[ERR] " : "";
-                    ConsoleOutputBuffer.AppendLine($"{prefix}{line}");
-                }
-                else if (!ConsoleOutputBuffer.ToString().EndsWith("[output truncated]"))
-                {
-                    ConsoleOutputBuffer.AppendLine("\n... [output truncated] ...");
-                }
+                ConsoleOutputBuffer.AppendLine(isError ? $"[ERR] {line}" : line);
 
                 // Track recent lines for interaction detection
                 if (RecentOutputLines.Count >= MaxRecentLines)

@@ -733,6 +733,9 @@
             window.addEventListener('error', function (event) {
                 if (!event) return;
 
+                // Reports nothing broken: the browser delivers the remaining resize notifications a frame later.
+                if (event.message && event.message.indexOf('ResizeObserver loop') !== -1) return;
+
                 window.vibeSwarmDiagnostics.reportCriticalError({
                     source: 'client-startup',
                     category: 'window-error',

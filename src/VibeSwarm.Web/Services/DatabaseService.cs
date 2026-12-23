@@ -509,13 +509,11 @@ public class DatabaseService : IDatabaseService
 			JobMessagesCount = await _db.JobMessages.CountAsync(ct),
 			ProviderUsageRecordsCount = await _db.ProviderUsageRecords.CountAsync(ct),
 			CriticalErrorLogsCount = await _db.CriticalErrorLogs.CountAsync(ct),
-			CompletedJobsOlderThanRetentionCount = await _db.Jobs.CountAsync(
-				job => job.Status == JobStatus.Completed && (job.CompletedAt ?? job.CreatedAt) < retentionCutoff,
-				ct),
+			FinishedJobsOlderThanRetentionCount = await FinishedJobsOlderThan(retentionCutoff).CountAsync(ct),
 			ProviderUsageRecordsOlderThanRetentionCount = await _db.ProviderUsageRecords.CountAsync(
 				record => record.RecordedAt < retentionCutoff,
 				ct),
-			SupportsCompaction = string.Equals(provider, "sqlite", StringComparison.OrdinalIgnoreCase),
+			SupportsCompaction = provider is "sqlite" or "mysql",
 			MeasuredAtUtc = DateTime.UtcNow
 		};
 	}
@@ -580,7 +578,7 @@ public class DatabaseService : IDatabaseService
 		var result = request.Operation switch
 		{
 			DatabaseMaintenanceOperation.ApplyCriticalErrorLogRetention => await ApplyCriticalErrorLogRetentionAsync(ct),
-			DatabaseMaintenanceOperation.DeleteCompletedJobsOlderThanRetention => await DeleteCompletedJobsOlderThanRetentionAsync(ct),
+			DatabaseMaintenanceOperation.DeleteFinishedJobsOlderThanRetention => await DeleteFinishedJobsOlderThanRetentionAsync(ct),
 			DatabaseMaintenanceOperation.DeleteProviderUsageOlderThanRetention => await DeleteProviderUsageOlderThanRetentionAsync(ct),
 			DatabaseMaintenanceOperation.CompactDatabase => await CompactDatabaseAsync(provider, ct),
 			_ => throw new InvalidOperationException($"Unsupported maintenance operation '{request.Operation}'.")
@@ -612,29 +610,62 @@ public class DatabaseService : IDatabaseService
 		};
 	}
 
-	private async Task<DatabaseMaintenanceResult> DeleteCompletedJobsOlderThanRetentionAsync(CancellationToken ct)
+	private const int JobDeleteBatchSize = 50;
+
+	/// <summary>
+	/// Jobs that ended, whatever the outcome, before the cutoff. Paused and Stalled jobs can still be
+	/// resumed, so they are never old history.
+	/// </summary>
+	private IQueryable<Job> FinishedJobsOlderThan(DateTime cutoff)
+		=> _db.Jobs.Where(job =>
+			(job.Status == JobStatus.Completed || job.Status == JobStatus.Failed || job.Status == JobStatus.Cancelled)
+			&& (job.CompletedAt ?? job.CreatedAt) < cutoff);
+
+	private async Task<DatabaseMaintenanceResult> DeleteFinishedJobsOlderThanRetentionAsync(CancellationToken ct)
 	{
 		var retentionCutoff = DateTime.UtcNow.AddDays(-DatabaseMaintenanceDefaults.HistoryRetentionDays);
-		var jobs = await _db.Jobs
-			.Where(job => job.Status == JobStatus.Completed && (job.CompletedAt ?? job.CreatedAt) < retentionCutoff)
+
+		// Ids only: a job row carries megabytes of output, and loading every old one would not fit in memory.
+		// The database's own foreign keys remove each job's messages, statistics, steps and change sets.
+		var candidates = await FinishedJobsOlderThan(retentionCutoff)
+			.Select(job => new { job.Id, job.ProjectId })
 			.ToListAsync(ct);
 
-		if (jobs.Count == 0)
+		if (candidates.Count == 0)
 		{
 			return new DatabaseMaintenanceResult
 			{
-				Message = $"No completed jobs older than {DatabaseMaintenanceDefaults.HistoryRetentionDays} days were found."
+				Message = $"No finished jobs older than {DatabaseMaintenanceDefaults.HistoryRetentionDays} days were found."
 			};
 		}
 
-		_db.Jobs.RemoveRange(jobs);
-		await _db.SaveChangesAsync(ct);
-		await AttachmentFiles.DeleteJobFilesAsync(_db, jobs.Select(job => (job.Id, job.ProjectId)).ToList());
+		var deleted = new List<(Guid JobId, Guid ProjectId)>(candidates.Count);
+		foreach (var batch in candidates.Chunk(JobDeleteBatchSize))
+		{
+			var ids = batch.Select(job => job.Id).ToList();
+
+			// The status is checked again by the delete itself: a follow-up can put a finished job back to work.
+			await FinishedJobsOlderThan(retentionCutoff)
+				.Where(job => ids.Contains(job.Id))
+				.ExecuteDeleteAsync(ct);
+
+			var remaining = await _db.Jobs
+				.Where(job => ids.Contains(job.Id))
+				.Select(job => job.Id)
+				.ToListAsync(ct);
+			deleted.AddRange(batch
+				.Where(job => !remaining.Contains(job.Id))
+				.Select(job => (job.Id, job.ProjectId)));
+		}
+
+		await AttachmentFiles.DeleteJobFilesAsync(_db, deleted);
 
 		return new DatabaseMaintenanceResult
 		{
-			AffectedRows = jobs.Count,
-			Message = $"Deleted {jobs.Count} completed job{(jobs.Count == 1 ? string.Empty : "s")} older than {DatabaseMaintenanceDefaults.HistoryRetentionDays} days."
+			AffectedRows = deleted.Count,
+			Message = deleted.Count == 0
+				? $"No finished jobs older than {DatabaseMaintenanceDefaults.HistoryRetentionDays} days were found."
+				: $"Deleted {deleted.Count} finished job{(deleted.Count == 1 ? string.Empty : "s")} older than {DatabaseMaintenanceDefaults.HistoryRetentionDays} days. Compact the database to return the space to the disk."
 		};
 	}
 
@@ -665,9 +696,14 @@ public class DatabaseService : IDatabaseService
 
 	private async Task<DatabaseMaintenanceResult> CompactDatabaseAsync(string provider, CancellationToken ct)
 	{
+		if (string.Equals(provider, "mysql", StringComparison.OrdinalIgnoreCase))
+		{
+			return await CompactMySqlDatabaseAsync(ct);
+		}
+
 		if (!string.Equals(provider, "sqlite", StringComparison.OrdinalIgnoreCase))
 		{
-			throw new InvalidOperationException("Database compaction is currently supported only for SQLite databases.");
+			throw new InvalidOperationException("Database compaction is supported only for SQLite and MySQL databases.");
 		}
 
 		await ExecuteNonQueryAsync("PRAGMA wal_checkpoint(TRUNCATE);", ct);
@@ -676,6 +712,28 @@ public class DatabaseService : IDatabaseService
 		return new DatabaseMaintenanceResult
 		{
 			Message = "Compacted the SQLite database file and truncated the WAL where possible."
+		};
+	}
+
+	/// <summary>
+	/// InnoDB keeps the space of deleted rows inside each table's file. OPTIMIZE TABLE rebuilds the table,
+	/// which hands that space back to the disk and refreshes the sizes the storage summary reads.
+	/// </summary>
+	private async Task<DatabaseMaintenanceResult> CompactMySqlDatabaseAsync(CancellationToken ct)
+	{
+		var tables = await ExecuteStringListAsync(
+			"SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' ORDER BY table_name",
+			ct);
+
+		foreach (var table in tables)
+		{
+			await ExecuteNonQueryAsync($"OPTIMIZE TABLE `{table.Replace("`", "``", StringComparison.Ordinal)}`;", ct, MySqlRebuildTimeout);
+		}
+
+		return new DatabaseMaintenanceResult
+		{
+			AffectedRows = tables.Count,
+			Message = $"Rebuilt {tables.Count} table{(tables.Count == 1 ? string.Empty : "s")} and returned their unused space to the disk."
 		};
 	}
 
@@ -812,7 +870,10 @@ public class DatabaseService : IDatabaseService
 		}
 	}
 
-	private async Task ExecuteNonQueryAsync(string sql, CancellationToken ct)
+	/// <summary>Rebuilding a table full of job output takes far longer than the default command timeout allows.</summary>
+	private static readonly TimeSpan MySqlRebuildTimeout = TimeSpan.FromMinutes(15);
+
+	private async Task<List<string>> ExecuteStringListAsync(string sql, CancellationToken ct)
 	{
 		var connection = _db.Database.GetDbConnection();
 		var shouldClose = connection.State != ConnectionState.Open;
@@ -826,6 +887,44 @@ public class DatabaseService : IDatabaseService
 		{
 			await using var command = connection.CreateCommand();
 			command.CommandText = sql;
+			await using var reader = await command.ExecuteReaderAsync(ct);
+
+			var values = new List<string>();
+			while (await reader.ReadAsync(ct))
+			{
+				values.Add(reader.GetString(0));
+			}
+
+			return values;
+		}
+		finally
+		{
+			if (shouldClose)
+			{
+				await connection.CloseAsync();
+			}
+		}
+	}
+
+	private async Task ExecuteNonQueryAsync(string sql, CancellationToken ct, TimeSpan? timeout = null)
+	{
+		var connection = _db.Database.GetDbConnection();
+		var shouldClose = connection.State != ConnectionState.Open;
+
+		if (shouldClose)
+		{
+			await connection.OpenAsync(ct);
+		}
+
+		try
+		{
+			await using var command = connection.CreateCommand();
+			command.CommandText = sql;
+			if (timeout is { } commandTimeout)
+			{
+				command.CommandTimeout = (int)commandTimeout.TotalSeconds;
+			}
+
 			await command.ExecuteNonQueryAsync(ct);
 		}
 		finally

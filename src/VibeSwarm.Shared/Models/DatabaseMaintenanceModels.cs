@@ -17,7 +17,7 @@ public class DatabaseStorageSummary
 	public int JobMessagesCount { get; set; }
 	public int ProviderUsageRecordsCount { get; set; }
 	public int CriticalErrorLogsCount { get; set; }
-	public int CompletedJobsOlderThanRetentionCount { get; set; }
+	public int FinishedJobsOlderThanRetentionCount { get; set; }
 	public int ProviderUsageRecordsOlderThanRetentionCount { get; set; }
 	public bool SupportsCompaction { get; set; }
 	public DateTime MeasuredAtUtc { get; set; } = DateTime.UtcNow;
@@ -26,7 +26,7 @@ public class DatabaseStorageSummary
 public enum DatabaseMaintenanceOperation
 {
 	ApplyCriticalErrorLogRetention,
-	DeleteCompletedJobsOlderThanRetention,
+	DeleteFinishedJobsOlderThanRetention,
 	DeleteProviderUsageOlderThanRetention,
 	CompactDatabase
 }

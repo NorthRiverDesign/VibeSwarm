@@ -43,7 +43,7 @@ public sealed class DatabaseServiceTests : IDisposable
 		Assert.Equal(2, summary.JobMessagesCount);
 		Assert.Equal(2, summary.ProviderUsageRecordsCount);
 		Assert.Equal(2, summary.CriticalErrorLogsCount);
-		Assert.Equal(1, summary.CompletedJobsOlderThanRetentionCount);
+		Assert.Equal(1, summary.FinishedJobsOlderThanRetentionCount);
 		Assert.Equal(1, summary.ProviderUsageRecordsOlderThanRetentionCount);
 		Assert.Equal(Path.GetFullPath(_databasePath), summary.Location);
 	}
@@ -72,7 +72,7 @@ public sealed class DatabaseServiceTests : IDisposable
 			var service = CreateService(dbContext);
 			var result = await service.RunMaintenanceAsync(new DatabaseMaintenanceRequest
 			{
-				Operation = DatabaseMaintenanceOperation.DeleteCompletedJobsOlderThanRetention
+				Operation = DatabaseMaintenanceOperation.DeleteFinishedJobsOlderThanRetention
 			});
 
 			Assert.Equal(1, result.AffectedRows);
@@ -107,6 +107,65 @@ public sealed class DatabaseServiceTests : IDisposable
 		Assert.Single(await verificationContext.Jobs.ToListAsync());
 		Assert.Single(await verificationContext.JobMessages.ToListAsync());
 		Assert.Single(await verificationContext.ProviderUsageRecords.ToListAsync());
+	}
+
+	[Fact]
+	public async Task DeleteFinishedJobs_RemovesOldFailedAndCancelledJobs_AndKeepsResumableOnes()
+	{
+		await SeedDatabaseAsync();
+
+		Guid failedJobId;
+		await using (var dbContext = CreateDbContext())
+		{
+			var projectId = await dbContext.Projects.Select(project => project.Id).SingleAsync();
+			var providerId = await dbContext.Providers.Select(provider => provider.Id).SingleAsync();
+
+			Job OldJob(JobStatus status) => new()
+			{
+				Id = Guid.NewGuid(),
+				ProjectId = projectId,
+				ProviderId = providerId,
+				GoalPrompt = $"Old {status} job",
+				Status = status,
+				CreatedAt = DateTime.UtcNow.AddDays(-45),
+				CompletedAt = status is JobStatus.Failed or JobStatus.Cancelled ? DateTime.UtcNow.AddDays(-40) : null
+			};
+
+			var failedJob = OldJob(JobStatus.Failed);
+			failedJobId = failedJob.Id;
+			dbContext.Jobs.AddRange(failedJob, OldJob(JobStatus.Cancelled), OldJob(JobStatus.Paused), OldJob(JobStatus.Stalled));
+			dbContext.JobMessages.Add(new JobMessage
+			{
+				Id = Guid.NewGuid(),
+				JobId = failedJob.Id,
+				Role = MessageRole.Assistant,
+				Content = "Failed transcript",
+				CreatedAt = DateTime.UtcNow.AddDays(-40)
+			});
+			await dbContext.SaveChangesAsync();
+		}
+
+		await using (var dbContext = CreateDbContext())
+		{
+			var service = CreateService(dbContext);
+
+			Assert.Equal(3, (await service.GetStorageSummaryAsync()).FinishedJobsOlderThanRetentionCount);
+
+			var result = await service.RunMaintenanceAsync(new DatabaseMaintenanceRequest
+			{
+				Operation = DatabaseMaintenanceOperation.DeleteFinishedJobsOlderThanRetention
+			});
+
+			Assert.Equal(3, result.AffectedRows);
+		}
+
+		await using var verificationContext = CreateDbContext();
+		var remainingStatuses = await verificationContext.Jobs.Select(job => job.Status).ToListAsync();
+		Assert.Equal(
+			[JobStatus.Completed, JobStatus.Stalled, JobStatus.Paused],
+			remainingStatuses.OrderBy(status => status).ToList());
+		Assert.False(await verificationContext.JobMessages.AnyAsync(message => message.JobId == failedJobId));
+		Assert.Equal(0, (await CreateService(verificationContext).GetStorageSummaryAsync()).FinishedJobsOlderThanRetentionCount);
 	}
 
 	[Fact]
