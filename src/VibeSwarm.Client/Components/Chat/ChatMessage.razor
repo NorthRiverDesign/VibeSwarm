@@ -50,22 +50,19 @@
 					{
 						<pre class="chat-tool-code white-space-pre-wrap m-0 p-3 rounded small text-break overflow-auto">@call.RawInput</pre>
 					}
-					@if (IsCombinedToolActivity)
+					@if (IsCombinedToolActivity && Output.Text.Length > 0)
 					{
 						<div class="d-flex flex-column gap-1">
 							<div class="small opacity-75">Output</div>
-							@foreach (var image in Output.Images)
-							{
-								<img src="@image" alt="Image output" loading="lazy" class="d-block align-self-start max-w-100 h-auto max-height-50dvh rounded border" />
-							}
-							@if (Output.Text.Length > 0)
-							{
-								<pre class="chat-tool-code white-space-pre-wrap m-0 p-3 rounded small text-break overflow-auto">@TruncateOutput(Output.Text, 500)</pre>
-							}
+							<pre class="chat-tool-code white-space-pre-wrap m-0 p-3 rounded small text-break overflow-auto">@TruncateOutput(Output.Text, 500)</pre>
 						</div>
 					}
 				</div>
 			</details>
+			@if (ShowImages)
+			{
+				<ChatImages Images="Images" OnOpen="OnOpenImage" />
+			}
 		}
 		else if (Role == MessageRole.ToolResult)
 		{
@@ -73,17 +70,16 @@
 				<summary class="fw-semibold small opacity-75">
 					<i class="bi bi-arrow-return-right me-1"></i>@GetToolDisplayName()
 				</summary>
-				@* A returned image, such as a screenshot, shows as the picture, never its base64. *@
-				@foreach (var image in Output.Images)
-				{
-					<img src="@image" alt="Image output" loading="lazy" class="d-block max-w-100 h-auto max-height-50dvh mt-3 rounded border" />
-				}
-				@if (Output.Images.Count == 0 || Output.Text.Length > 0)
+				@if (Images.Count == 0 || Output.Text.Length > 0)
 				{
 					<pre class="chat-tool-code white-space-pre-wrap m-0 mt-3 p-3 rounded small text-break overflow-auto"
 						style="max-height: 150px;">@TruncateOutput(Output.Text, 500)</pre>
 				}
 			</details>
+			@if (ShowImages)
+			{
+				<ChatImages Images="Images" OnOpen="OnOpenImage" />
+			}
 		}
 		else
 		{
@@ -120,6 +116,17 @@
 
 	[Parameter]
 	public string? ToolOutput { get; set; }
+
+	/// <summary>What was saved with a tool's result; its images show like the ones in <see cref="ToolOutput"/>.</summary>
+	[Parameter]
+	public IEnumerable<JobMessageAttachment>? ToolAttachments { get; set; }
+
+	/// <summary>False inside a group of tool calls, which shows all their images itself.</summary>
+	[Parameter]
+	public bool ShowImages { get; set; } = true;
+
+	[Parameter]
+	public EventCallback<ChatImage> OnOpenImage { get; set; }
 
 	[Parameter]
 	public DateTime Timestamp { get; set; }
@@ -160,7 +167,7 @@
 
 	private bool IsCombinedToolActivity
 		=> Role == MessageRole.ToolUse
-			&& !string.IsNullOrWhiteSpace(ToolOutput);
+			&& (!string.IsNullOrWhiteSpace(ToolOutput) || Images.Count > 0);
 
 	private ToolCallView ToolCall => _toolCall ??= ToolCallFormatter.Format(ToolName, ToolInput);
 	private ToolCallView? _toolCall;
@@ -168,10 +175,14 @@
 	private ToolOutputContent Output => _output ??= ToolOutputContent.Parse(ToolOutput ?? Content);
 	private ToolOutputContent? _output;
 
+	private IReadOnlyList<ChatImage> Images => _images ??= ChatImage.FromTool(ToolName, ToolInput, ToolOutput, ToolAttachments);
+	private IReadOnlyList<ChatImage>? _images;
+
 	protected override void OnParametersSet()
 	{
 		_toolCall = null;
 		_output = null;
+		_images = null;
 	}
 
 	private static string TruncateOutput(string text, int maxLength)

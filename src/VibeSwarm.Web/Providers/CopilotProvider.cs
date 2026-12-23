@@ -1140,12 +1140,14 @@ public class CopilotProvider : CliProviderBase
                                 && toolNamesById.TryGetValue(content.ToolUseId, out var toolName)
                                 ? toolName
                                 : content.ToolUseId;
+                            var toolResult = ToolResultReader.ReadClaude(content.Content);
                             result.Messages.Add(new ExecutionMessage
                             {
                                 Role = content.IsError == true ? "tool_error" : "tool_result",
-                                Content = content.Content ?? "",
+                                Content = toolResult.Text ?? "",
                                 ToolName = resolvedToolName,
-                                ToolOutput = content.Content,
+                                ToolOutput = toolResult.Text,
+                                Images = toolResult.Images,
                                 Timestamp = DateTime.UtcNow
                             });
                         }
@@ -1387,23 +1389,15 @@ public class CopilotProvider : CliProviderBase
                         : completedId;
                 var succeeded = !data.TryGetProperty("success", out var success)
                     || success.ValueKind != JsonValueKind.False;
-                var output = data.TryGetProperty("result", out var toolResult)
-                    && toolResult.ValueKind == JsonValueKind.Object
-                        ? ReadString(toolResult, "content")
-                        : null;
-                if (output == null
-                    && data.TryGetProperty("error", out var toolError)
-                    && toolError.ValueKind == JsonValueKind.Object)
-                {
-                    output = ReadString(toolError, "message");
-                }
+                var completedResult = ToolResultReader.ReadCopilot(data);
 
                 result.Messages.Add(new ExecutionMessage
                 {
                     Role = succeeded ? "tool_result" : "tool_error",
-                    Content = output ?? "",
+                    Content = completedResult.Text ?? "",
                     ToolName = completedName,
-                    ToolOutput = output,
+                    ToolOutput = completedResult.Text,
+                    Images = completedResult.Images,
                     Timestamp = DateTime.UtcNow
                 });
                 break;

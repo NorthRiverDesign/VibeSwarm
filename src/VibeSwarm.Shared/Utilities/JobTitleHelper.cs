@@ -4,8 +4,12 @@ public static class JobTitleHelper
 {
 	public static string? BuildSafeJobTitle(string? title, string? goalPrompt)
 	{
-		var source = string.IsNullOrWhiteSpace(title) ? goalPrompt : title;
-		var normalized = source?.Trim();
+		return Shorten(string.IsNullOrWhiteSpace(title) ? StructuredPrompt.GetHeadline(goalPrompt) : title);
+	}
+
+	private static string? Shorten(string? text)
+	{
+		var normalized = text?.Trim();
 		if (string.IsNullOrWhiteSpace(normalized))
 		{
 			return null;
@@ -22,7 +26,8 @@ public static class JobTitleHelper
 			return true;
 		}
 
-		var promptDerivedTitle = BuildSafeJobTitle(null, goalPrompt);
-		return string.Equals(normalizedTitle, promptDerivedTitle, StringComparison.Ordinal);
+		// Older jobs took their title from the prompt's opening characters, tags included.
+		return string.Equals(normalizedTitle, BuildSafeJobTitle(null, goalPrompt), StringComparison.Ordinal)
+			|| string.Equals(normalizedTitle, Shorten(goalPrompt), StringComparison.Ordinal);
 	}
 }

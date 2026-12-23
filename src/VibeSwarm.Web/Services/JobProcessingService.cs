@@ -3,7 +3,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
-using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Channels;
 using VibeSwarm.Shared.Data;
@@ -59,6 +58,8 @@ public partial class JobProcessingService : BackgroundService
     private readonly Dictionary<Guid, JobExecutionContext> _runningJobs = new();
     // Read by job pages without _jobsLock, which is held while jobs are being started.
     private readonly ConcurrentDictionary<Guid, JobLiveOutputTail> _liveOutputs = new();
+    // Each running job's project, read by the dashboard's metrics without _jobsLock.
+    private readonly ConcurrentDictionary<Guid, Guid> _runningJobProjects = new();
     // Open while a job's agent is working, so job pages can steer it.
     private readonly ConcurrentDictionary<Guid, JobMessageInbox> _messageInboxes = new();
     private readonly SemaphoreSlim _jobsLock = new(1, 1);
@@ -167,7 +168,7 @@ public partial class JobProcessingService : BackgroundService
         /// <summary>
         /// Accumulates console output during execution for storage in the database
         /// </summary>
-        public StringBuilder ConsoleOutputBuffer { get; } = new StringBuilder();
+        public CappedConsoleOutput ConsoleOutputBuffer { get; } = new(MaxOutputSize);
 
         /// <summary>
         /// Lock object for thread-safe access to ConsoleOutputBuffer
@@ -276,15 +277,7 @@ public partial class JobProcessingService : BackgroundService
             {
                 LiveOutput.Append(line, isError, broadcast);
 
-                if (ConsoleOutputBuffer.Length < MaxOutputSize)
-                {
-                    var prefix = isError ? "[ERR] " : "";
-                    ConsoleOutputBuffer.AppendLine($"{prefix}{line}");
-                }
-                else if (!ConsoleOutputBuffer.ToString().EndsWith("[output truncated]"))
-                {
-                    ConsoleOutputBuffer.AppendLine("\n... [output truncated] ...");
-                }
+                ConsoleOutputBuffer.AppendLine(isError ? $"[ERR] {line}" : line);
 
                 // Track recent lines for interaction detection
                 if (RecentOutputLines.Count >= MaxRecentLines)
@@ -464,6 +457,9 @@ public partial class JobProcessingService : BackgroundService
     public JobLiveOutput? GetLiveOutput(Guid jobId, long afterSequence)
         => _liveOutputs.TryGetValue(jobId, out var liveOutput) ? liveOutput.GetSince(afterSequence) : null;
 
+    /// <summary>The jobs running in this process now, each with its project.</summary>
+    public IReadOnlyDictionary<Guid, Guid> GetRunningJobProjects() => new Dictionary<Guid, Guid>(_runningJobProjects);
+
     /// <summary>
     /// Hands a message to the job's working agent: its current turn stops and the session carries
     /// on with the message. False when the job isn't running here or its agent has finished.
@@ -578,6 +574,7 @@ public partial class JobProcessingService : BackgroundService
                     ProviderId = job.ProviderId
                 };
                 _liveOutputs[job.Id] = context.LiveOutput;
+                _runningJobProjects[job.Id] = job.ProjectId;
 
                 // Start job processing in background
                 context.Task = Task.Run(async () =>
@@ -648,6 +645,7 @@ public partial class JobProcessingService : BackgroundService
             {
                 _runningJobs.Remove(kvp.Key);
                 _liveOutputs.TryRemove(new KeyValuePair<Guid, JobLiveOutputTail>(kvp.Key, kvp.Value.LiveOutput));
+                _runningJobProjects.TryRemove(kvp.Key, out _);
                 kvp.Value.CancellationTokenSource?.Dispose();
                 _logger.LogDebug("Removed completed job {JobId} from running jobs tracking", kvp.Key);
 

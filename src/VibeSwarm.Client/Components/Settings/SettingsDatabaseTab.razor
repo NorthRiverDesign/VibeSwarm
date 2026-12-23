@@ -179,10 +179,10 @@ Size: @FormatBytes(_databaseMaintenanceResult.SizeBeforeBytes) -> @FormatBytes(_
 
 <div class="border rounded-5 p-5 d-flex flex-column md:flex-row md:align-items-center justify-content-between gap-5">
 <div>
-<div class="fw-semibold">Delete completed jobs older than @DatabaseMaintenanceDefaults.HistoryRetentionDays days</div>
-<div class="small fg-1">Removes old completed jobs and their stored transcript rows. Current candidates: @(DatabaseSummary?.CompletedJobsOlderThanRetentionCount ?? 0).</div>
+<div class="fw-semibold">Delete finished jobs older than @DatabaseMaintenanceDefaults.HistoryRetentionDays days</div>
+<div class="small fg-1">Removes old completed, failed and cancelled jobs with their transcripts and attachments. Current candidates: @(DatabaseSummary?.FinishedJobsOlderThanRetentionCount ?? 0).</div>
 </div>
-<button type="button" class="btn-solid theme-danger btn-sm" @onclick='() => OpenDatabaseMaintenanceModal(DatabaseMaintenanceOperation.DeleteCompletedJobsOlderThanRetention)' disabled="@_isRunningDatabaseMaintenance">
+<button type="button" class="btn-solid theme-danger btn-sm" @onclick='() => OpenDatabaseMaintenanceModal(DatabaseMaintenanceOperation.DeleteFinishedJobsOlderThanRetention)' disabled="@_isRunningDatabaseMaintenance">
 <i class="bi bi-trash3"></i>Delete Old Jobs
 </button>
 </div>
@@ -200,7 +200,7 @@ Size: @FormatBytes(_databaseMaintenanceResult.SizeBeforeBytes) -> @FormatBytes(_
 <div class="border rounded-5 p-5 d-flex flex-column md:flex-row md:align-items-center justify-content-between gap-5">
 <div>
 <div class="fw-semibold">Compact database</div>
-<div class="small fg-1">Runs SQLite compaction to reclaim unused space after cleanup. This is only available for SQLite databases.</div>
+<div class="small fg-1">Rebuilds the database to return unused space to the disk. Run it after a cleanup, while no jobs are running.</div>
 </div>
 <button type="button" class="btn-solid theme-primary btn-sm" @onclick='() => OpenDatabaseMaintenanceModal(DatabaseMaintenanceOperation.CompactDatabase)' disabled="@(_isRunningDatabaseMaintenance || DatabaseSummary?.SupportsCompaction != true)">
 <i class="bi bi-arrows-collapse"></i>Compact
@@ -376,7 +376,7 @@ OnConfirm="RunDatabaseMigration" />
 		var days = DatabaseMaintenanceDefaults.HistoryRetentionDays;
 		return
 		[
-			("Jobs", DatabaseSummary.JobsCount, $"{DatabaseSummary.CompletedJobsOlderThanRetentionCount:N0} completed more than {days} days ago"),
+			("Jobs", DatabaseSummary.JobsCount, $"{DatabaseSummary.FinishedJobsOlderThanRetentionCount:N0} finished more than {days} days ago"),
 			("Messages", DatabaseSummary.JobMessagesCount, "Stored session transcript rows"),
 			("Usage records", DatabaseSummary.ProviderUsageRecordsCount, $"{DatabaseSummary.ProviderUsageRecordsOlderThanRetentionCount:N0} older than {days} days"),
 			("Critical error logs", DatabaseSummary.CriticalErrorLogsCount, "Kept for the retention period set in Crash reports")
@@ -592,7 +592,7 @@ OnConfirm="RunDatabaseMigration" />
 	private string GetDatabaseMaintenanceModalTitle() => _pendingDatabaseMaintenanceOperation switch
 	{
 		DatabaseMaintenanceOperation.ApplyCriticalErrorLogRetention => "Apply Log Retention",
-		DatabaseMaintenanceOperation.DeleteCompletedJobsOlderThanRetention => "Delete Old Completed Jobs",
+		DatabaseMaintenanceOperation.DeleteFinishedJobsOlderThanRetention => "Delete Old Jobs",
 		DatabaseMaintenanceOperation.DeleteProviderUsageOlderThanRetention => "Delete Old Provider Usage",
 		DatabaseMaintenanceOperation.CompactDatabase => "Compact Database",
 		_ => "Confirm Cleanup"
@@ -601,23 +601,23 @@ OnConfirm="RunDatabaseMigration" />
 	private string GetDatabaseMaintenanceModalMessage() => _pendingDatabaseMaintenanceOperation switch
 	{
 		DatabaseMaintenanceOperation.ApplyCriticalErrorLogRetention => "Apply the configured critical error log retention policy now?",
-		DatabaseMaintenanceOperation.DeleteCompletedJobsOlderThanRetention => $"Delete completed jobs older than {DatabaseMaintenanceDefaults.HistoryRetentionDays} days?",
+		DatabaseMaintenanceOperation.DeleteFinishedJobsOlderThanRetention => $"Delete finished jobs older than {DatabaseMaintenanceDefaults.HistoryRetentionDays} days?",
 		DatabaseMaintenanceOperation.DeleteProviderUsageOlderThanRetention => $"Delete provider usage records older than {DatabaseMaintenanceDefaults.HistoryRetentionDays} days?",
-		DatabaseMaintenanceOperation.CompactDatabase => "Compact the SQLite database file now?",
+		DatabaseMaintenanceOperation.CompactDatabase => "Compact the database now?",
 		_ => "Run the selected cleanup operation?"
 	};
 
 	private string? GetDatabaseMaintenanceModalSubMessage() => _pendingDatabaseMaintenanceOperation switch
 	{
-		DatabaseMaintenanceOperation.DeleteCompletedJobsOlderThanRetention => "This also removes stored messages and provider-attempt rows for those completed jobs.",
-		DatabaseMaintenanceOperation.CompactDatabase => "Compaction can take a moment on larger databases and is only available for SQLite.",
+		DatabaseMaintenanceOperation.DeleteFinishedJobsOlderThanRetention => "Completed, failed and cancelled jobs go, with their messages, attachments and screenshots. Their commits stay in git.",
+		DatabaseMaintenanceOperation.CompactDatabase => "Compaction can take a minute or two on larger databases.",
 		_ => null
 	};
 
 	private string GetDatabaseMaintenanceConfirmText() => _pendingDatabaseMaintenanceOperation switch
 	{
 		DatabaseMaintenanceOperation.ApplyCriticalErrorLogRetention => "Apply Retention",
-		DatabaseMaintenanceOperation.DeleteCompletedJobsOlderThanRetention => "Delete Jobs",
+		DatabaseMaintenanceOperation.DeleteFinishedJobsOlderThanRetention => "Delete Jobs",
 		DatabaseMaintenanceOperation.DeleteProviderUsageOlderThanRetention => "Delete Usage",
 		DatabaseMaintenanceOperation.CompactDatabase => "Compact",
 		_ => "Confirm"
@@ -625,7 +625,7 @@ OnConfirm="RunDatabaseMigration" />
 
 	private string GetDatabaseMaintenanceButtonClass() => _pendingDatabaseMaintenanceOperation switch
 	{
-		DatabaseMaintenanceOperation.DeleteCompletedJobsOlderThanRetention => "btn-solid theme-danger",
+		DatabaseMaintenanceOperation.DeleteFinishedJobsOlderThanRetention => "btn-solid theme-danger",
 		DatabaseMaintenanceOperation.DeleteProviderUsageOlderThanRetention => "btn-solid theme-danger",
 		DatabaseMaintenanceOperation.CompactDatabase => "btn-solid theme-primary",
 		_ => "btn-solid theme-secondary"

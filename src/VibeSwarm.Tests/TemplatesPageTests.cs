@@ -39,6 +39,21 @@ public sealed class TemplatesPageTests
 	}
 
 	[Fact]
+	public void OpenedTemplate_ShowsAnXmlPromptAsSections_OnThePageAndInAProjectsPicker()
+	{
+		var template = new JobTemplate { Id = Guid.NewGuid(), Name = "Forms", GoalPrompt = "<summary>Check the forms.</summary>\n<objective>Label fields</objective>\n<objective>Fix overflow</objective>" };
+		using var context = CreateContext(new FakeJobTemplateService([template]));
+
+		var page = context.Render<Templates>();
+		page.WaitForElement("button.list-group-item").Click();
+		var picker = context.Render<PickTemplateModal>(parameters => parameters.Add(component => component.IsVisible, true));
+		picker.WaitForElement("button.list-group-item").Click();
+
+		page.WaitForAssertion(() => Assert.Equal(["Label fields", "Fix overflow"], page.FindAll("ol > li").Select(item => item.TextContent)));
+		picker.WaitForAssertion(() => Assert.Equal(["Label fields", "Fix overflow"], picker.FindAll("ol > li").Select(item => item.TextContent)));
+	}
+
+	[Fact]
 	public void TemplatesPage_EmptyLibrary_OffersToWriteOne()
 	{
 		using var context = CreateContext(new FakeJobTemplateService([]));

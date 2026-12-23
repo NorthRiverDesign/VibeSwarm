@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using VibeSwarm.Shared.Data;
 using VibeSwarm.Shared.Providers;
 using VibeSwarm.Shared.Services;
+using VibeSwarm.Shared.Utilities;
 
 namespace VibeSwarm.Web.Services;
 
@@ -252,11 +253,12 @@ public partial class JobProcessingService
     /// Saves a run's conversation to the job's message feed. A provider that echoes its prompt
     /// back as a user message is repeating VibeSwarm's composed prompt, not anything the user
     /// said; the user's own messages (follow-ups, answers to questions) are recorded when sent.
+    /// Images the tools returned are kept as the message's attachments.
     /// </summary>
     private async Task SaveRunMessagesAsync(IJobService jobService, Guid jobId, ExecutionResult result)
     {
-        var messages = result.Messages
-            .Select(m => new JobMessage
+        var saved = result.Messages
+            .Select(m => (Message: new JobMessage
             {
                 Role = ParseMessageRole(m.Role),
                 Content = m.Content,
@@ -264,17 +266,47 @@ public partial class JobProcessingService
                 ToolInput = m.ToolInput,
                 ToolOutput = m.ToolOutput,
                 CreatedAt = m.Timestamp
-            })
-            .Where(m => m.Role != MessageRole.User)
+            }, m.Images))
+            .Where(entry => entry.Message.Role != MessageRole.User)
             .ToList();
 
-        if (messages.Count == 0)
+        if (saved.Count == 0)
         {
             return;
         }
 
+        await KeepScreenshotsAsync(jobId, saved.Where(entry => entry.Images.Count > 0).ToList());
+
+        var messages = saved.Select(entry => entry.Message).ToList();
         await jobService.AddMessagesAsync(jobId, messages, CancellationToken.None);
         await NotifyJobMessageAddedAsync(jobId);
+    }
+
+    /// <summary>
+    /// Saves the images a run's tools returned beside its messages, unless the setting is off. The
+    /// messages matter more than their pictures, so a failure here only costs the pictures.
+    /// </summary>
+    private async Task KeepScreenshotsAsync(Guid jobId, IReadOnlyList<(JobMessage Message, IReadOnlyList<ToolResultImage> Images)> results)
+    {
+        if (results.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            await JobScreenshots.AttachAsync(
+                scope.ServiceProvider.GetRequiredService<VibeSwarmDbContext>(),
+                scope.ServiceProvider.GetRequiredService<IProjectMemoryService>(),
+                jobId,
+                results,
+                CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to keep the screenshots of job {JobId}", jobId);
+        }
     }
 
     private static MessageRole ParseMessageRole(string role)

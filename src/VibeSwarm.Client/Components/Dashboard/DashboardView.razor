@@ -42,15 +42,15 @@
         var usage = BusiestLimit;
 
         <section class="row g-3" aria-label="At a glance">
-            <div class="col-6 xl:col-3">
+            <div class="@StatTileClass">
                 <DashboardStatTile Label="Running" Value="@RunningDashboardJobs.Count.ToString(CultureInfo.InvariantCulture)"
                                    Unit="@Pluralize(RunningDashboardJobs.Count, "job")" Note="@GetRunningNote()" />
             </div>
-            <div class="col-6 xl:col-3">
+            <div class="@StatTileClass">
                 <DashboardStatTile Label="Queue" Value="@QueuedIdeaCount.ToString(CultureInfo.InvariantCulture)"
                                    Unit="@Pluralize(QueuedIdeaCount, "idea")" Note="@GetQueueNote()" />
             </div>
-            <div class="col-6 xl:col-3">
+            <div class="@StatTileClass">
                 <DashboardStatTile Label="@($"Success · {GetRangeShortLabel()}")"
                                    Value="@(SuccessRate is int rate ? $"{rate}%" : "—")"
                                    Note="@GetSuccessNote()"
@@ -76,7 +76,7 @@
                     }
                 </DashboardStatTile>
             </div>
-            <div class="col-6 xl:col-3">
+            <div class="@StatTileClass">
                 <DashboardStatTile Label="Usage limit"
                                    Value="@(usage is null ? "—" : $"{usage.PercentUsed}%")"
                                    ValueClass="@(usage is null ? null : UsageMeter.GetTextColorClass(usage.PercentUsed))"
@@ -94,6 +94,23 @@
                     }
                 </DashboardStatTile>
             </div>
+            @if (ShowSystemMetrics)
+            {
+                <div class="@StatTileClass">
+                    <DashboardStatTile Label="CPU" Value="@(SystemMetrics?.CpuPercent is double cpu ? ResourceUsageLine.FormatPercent(cpu) : "—")"
+                                       Unit="@(SystemMetrics?.CpuPercent is null ? null : "used")"
+                                       Note="@GetJobsShareNote(usage => usage.CpuPercent is double percent ? ResourceUsageLine.FormatPercent(percent) : null)">
+                        @SystemMeter("CPU", SystemMetrics?.CpuPercent)
+                    </DashboardStatTile>
+                </div>
+                <div class="@StatTileClass">
+                    <DashboardStatTile Label="Memory" Value="@(SystemMetrics is null ? "—" : FormatGigabytes(SystemMetrics.MemoryUsedBytes))"
+                                       Unit="@(SystemMetrics is null ? null : $"of {FormatGigabytes(SystemMetrics.MemoryTotalBytes)} GB")"
+                                       Note="@GetJobsShareNote(usage => ResourceUsageLine.FormatMemory(usage.MemoryBytes))">
+                        @SystemMeter("Memory", MemoryPercent)
+                    </DashboardStatTile>
+                </div>
+            }
         </section>
     }
 
@@ -101,7 +118,7 @@
         <div class="d-flex flex-column gap-7 min-w-0">
             @if (RunningDashboardJobs.Any())
             {
-                <DashboardRunningJobsSection Items="@RunningDashboardJobs" />
+                <DashboardRunningJobsSection Items="@RunningDashboardJobs" SystemMetrics="@SystemMetrics" />
             }
 
             @if (IdeasStatus is not null &&
@@ -205,8 +222,21 @@
                                     <span class="@state.DotClass"></span>
                                     <span class="visually-hidden">@state.Status</span>
                                 </Leading>
+                                <Detail>
+                                    @if (state.IsRunning)
+                                    {
+                                        <span class="d-block small text-truncate tabular-nums @state.TextClass">@state.Text</span>
+                                    }
+                                    @if (SystemMetrics?.GetProjectUsage(item.Project.Id) is { } projectUsage)
+                                    {
+                                        <ResourceUsageLine Usage="@projectUsage" />
+                                    }
+                                </Detail>
                                 <Trailing>
-                                    <span class="small text-nowrap flex-shrink-0 tabular-nums @state.TextClass">@state.Text</span>
+                                    @if (!state.IsRunning)
+                                    {
+                                        <span class="small text-nowrap flex-shrink-0 tabular-nums @state.TextClass">@state.Text</span>
+                                    }
                                 </Trailing>
                             </ListRow>
                         }
@@ -291,8 +321,11 @@
 @code {
     private sealed record StatusPart(string Text, string CssClass);
 
-    /// <summary>How a project row shows its last job: a dot, words for screen readers, and short trailing text.</summary>
-    private sealed record ProjectRowState(string DotClass, string Status, string Text, string TextClass);
+    /// <summary>
+    /// How a project row shows its last job: a dot, words for screen readers, and short trailing
+    /// text, which moves to a line of its own while the job runs, to leave its usage the width.
+    /// </summary>
+    private sealed record ProjectRowState(string DotClass, string Status, string Text, string TextClass, bool IsRunning = false);
 
     /// <summary>What the page showed when last left, drawn at once on the next visit while it reloads.</summary>
     private sealed record DashboardSnapshot(
@@ -345,6 +378,17 @@
     private DashboardHeadlines.UsageHeadline? BusiestLimit => DashboardHeadlines.BusiestLimit(
         VisibleProviders.Select(provider => (provider.Name, GetUsageSummary(provider.Id))), DateTime.UtcNow);
 
+    private static readonly TimeSpan SystemMetricsInterval = TimeSpan.FromSeconds(5);
+    private readonly CancellationTokenSource _systemMetricsCts = new();
+    private ISystemMetricsService? _systemMetricsService;
+    private SystemMetrics? SystemMetrics { get; set; }
+    // Shown before the first reading, so the tiles don't push the page down when it arrives.
+    private bool ShowSystemMetrics => _systemMetricsService is not null && SystemMetrics?.IsSupported != false;
+    private string StatTileClass => ShowSystemMetrics ? "col-6 lg:col-4 2xl:col-2" : "col-6 xl:col-3";
+    private double? MemoryPercent => SystemMetrics is { MemoryTotalBytes: > 0 } metrics
+        ? 100.0 * metrics.MemoryUsedBytes / metrics.MemoryTotalBytes
+        : null;
+
     private GlobalIdeasProcessingStatus? IdeasStatus { get; set; }
     private int QueuedIdeaCount => IdeasStatus?.TotalQueueIdeas ?? 0;
     private bool ShowStartAllModal { get; set; }
@@ -355,6 +399,8 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _systemMetricsService = ServiceProvider.GetService<ISystemMetricsService>();
+
         // Back from the background: the job pushes sent meanwhile were lost, so reload.
         _appResumeService = ServiceProvider.GetService<AppResumeService>();
         if (_appResumeService is not null)
@@ -434,10 +480,75 @@
         if (firstRender)
         {
             _ = InitializeSignalRSafeAsync();
+            _ = PollSystemMetricsAsync(_systemMetricsCts.Token);
         }
 
         return Task.CompletedTask;
     }
+
+    /// <summary>
+    /// Keeps the host's and the jobs' usage current while the page is open. A failed reading
+    /// blanks the figures, as old ones would pass for live, and the next one brings them back.
+    /// </summary>
+    private async Task PollSystemMetricsAsync(CancellationToken cancellationToken)
+    {
+        if (_systemMetricsService is null)
+        {
+            return;
+        }
+
+        try
+        {
+            using var timer = new PeriodicTimer(SystemMetricsInterval);
+            do
+            {
+                try
+                {
+                    SystemMetrics = await _systemMetricsService.GetAsync(cancellationToken);
+                }
+                catch (Exception) when (!cancellationToken.IsCancellationRequested)
+                {
+                    SystemMetrics = null;
+                }
+
+                StateHasChanged();
+            }
+            while (ShowSystemMetrics && await timer.WaitForNextTickAsync(cancellationToken));
+        }
+        catch (OperationCanceledException)
+        {
+            // Left the page
+        }
+    }
+
+    private string GetJobsShareNote(Func<ResourceUsage, string?> format)
+    {
+        if (SystemMetrics is null)
+        {
+            return "Measuring…";
+        }
+
+        return SystemMetrics.GetTotalUsage() is { } total && format(total) is string share
+            ? $"Jobs use {share}"
+            : "No job processes";
+    }
+
+    private static string FormatGigabytes(long bytes)
+    {
+        var gigabytes = bytes / (double)(1L << 30);
+        return gigabytes.ToString(gigabytes < 100 ? "0.#" : "0", CultureInfo.InvariantCulture);
+    }
+
+    private RenderFragment SystemMeter(string label, double? percent) => __builder =>
+    {
+        var value = (int)Math.Round(percent ?? 0);
+        <div class="dashboard-spark d-flex align-items-center">
+            <div class="progress progress-sm flex-grow-1" role="progressbar" aria-valuenow="@value"
+                 aria-valuemin="0" aria-valuemax="100" aria-label="@label">
+                <div class="progress-bar @UsageMeter.GetProgressBarClass(value)" style="width: @(value)%"></div>
+            </div>
+        </div>
+    };
 
     private static string? Pluralize(int count, string noun) => count switch
     {
@@ -544,7 +655,7 @@
         if (running is not null)
         {
             var elapsed = DateTime.UtcNow - (running.Job.StartedAt ?? running.Job.CreatedAt);
-            return new ProjectRowState("live-dot", "Running", $"Running · {TokenHelper.FormatDuration(elapsed)}", "fg-success fw-semibold");
+            return new ProjectRowState("live-dot", "Running", $"Running · {TokenHelper.FormatDuration(elapsed)}", "fg-success fw-semibold", IsRunning: true);
         }
 
         if (item.LatestJob is not { } job)
@@ -971,6 +1082,9 @@
         {
             _appResumeService.Resumed -= QueueDashboardRefreshAsync;
         }
+
+        _systemMetricsCts.Cancel();
+        _systemMetricsCts.Dispose();
 
         SignalRCts?.Cancel();
         SignalRCts?.Dispose();

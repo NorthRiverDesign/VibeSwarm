@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using VibeSwarm.Shared.Data;
+using VibeSwarm.Shared.Utilities;
 using VibeSwarm.Shared.VersionControl;
 using VibeSwarm.Shared.VersionControl.Models;
 
@@ -42,7 +43,8 @@ public partial class JobDetail : ComponentBase
                     if (string.IsNullOrWhiteSpace(_uncommittedCommitMessage))
                     {
                         var prefix = Job.Status == JobStatus.Failed ? "WIP (partial):" : "WIP (cancelled):";
-                        var goalSummary = Job.GoalPrompt.Length > 60 ? Job.GoalPrompt[..60] + "..." : Job.GoalPrompt;
+                        var goal = StructuredPrompt.GetHeadline(Job.GoalPrompt);
+                        var goalSummary = goal.Length > 60 ? goal[..60] + "..." : goal;
                         _uncommittedCommitMessage = $"{prefix} {goalSummary}";
                     }
                 }

@@ -101,6 +101,58 @@ public sealed class CriticalErrorLogServiceTests : IDisposable
 		Assert.Equal("Recent entry", entries[0].Message);
 	}
 
+	[Fact]
+	public async Task LogAsync_DoesNotStoreResizeObserverNotices()
+	{
+		await using var dbContext = CreateDbContext();
+		var service = CreateService(dbContext);
+
+		await service.LogAsync(new CriticalErrorLogEntry
+		{
+			Source = "client-startup",
+			Category = "window-error",
+			Message = "ResizeObserver loop completed with undelivered notifications."
+		});
+		await service.LogAsync(new CriticalErrorLogEntry
+		{
+			Source = "client-startup",
+			Category = "window-error",
+			Message = "TypeError: undefined is not an object"
+		});
+
+		var entry = Assert.Single(await dbContext.CriticalErrorLogs.ToListAsync());
+		Assert.Equal("TypeError: undefined is not an object", entry.Message);
+	}
+
+	[Fact]
+	public async Task ApplyRetentionPolicyAsync_RemovesResizeObserverNoticesStoredEarlier()
+	{
+		await using var dbContext = CreateDbContext();
+		dbContext.CriticalErrorLogs.AddRange(
+			new CriticalErrorLogEntry
+			{
+				Id = Guid.NewGuid(),
+				Source = "client-startup",
+				Category = "window-error",
+				Message = "ResizeObserver loop completed with undelivered notifications.",
+				CreatedAt = DateTime.UtcNow
+			},
+			new CriticalErrorLogEntry
+			{
+				Id = Guid.NewGuid(),
+				Source = "client",
+				Category = "render-crash",
+				Message = "Unhandled exception rendering component",
+				CreatedAt = DateTime.UtcNow
+			});
+		await dbContext.SaveChangesAsync();
+
+		await CreateService(dbContext).ApplyRetentionPolicyAsync();
+
+		var entry = Assert.Single(await dbContext.CriticalErrorLogs.AsNoTracking().ToListAsync());
+		Assert.Equal("render-crash", entry.Category);
+	}
+
 	private VibeSwarmDbContext CreateDbContext() => new(_dbOptions);
 
 	private static CriticalErrorLogService CreateService(VibeSwarmDbContext dbContext)

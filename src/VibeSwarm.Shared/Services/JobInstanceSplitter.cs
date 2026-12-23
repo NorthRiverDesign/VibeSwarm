@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using VibeSwarm.Shared.Utilities;
 
 namespace VibeSwarm.Shared.Services;
 
@@ -12,8 +13,8 @@ public static partial class JobInstanceSplitter
 	private static partial Regex TopLevelItem();
 
 	/// <summary>
-	/// The goal's top-level list items, in order. Lines indented under an item stay with it;
-	/// a blank or unindented line ends it.
+	/// The goal's objectives when it is tagged with two or more, else its top-level list items, in
+	/// order. Lines indented under an item stay with it; a blank or unindented line ends it.
 	/// </summary>
 	public static IReadOnlyList<string> GetListItems(string? goal)
 	{
@@ -21,6 +22,14 @@ public static partial class JobInstanceSplitter
 		if (string.IsNullOrWhiteSpace(goal))
 		{
 			return items;
+		}
+
+		var objectives = StructuredPrompt.GetObjectives(goal);
+		if (objectives.Count > 1)
+		{
+			return objectives
+				.Select(objective => string.Join(' ', objective.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)))
+				.ToList();
 		}
 
 		string? current = null;

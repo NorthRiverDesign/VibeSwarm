@@ -956,7 +956,7 @@ public class OpenCodeProvider : CliProviderBase
                         ? inputProp.GetRawText()
                         : null;
                 var failed = ReadString(state, "status") == "error";
-                var toolOutput = failed ? ReadString(state, "error") : ReadString(state, "output");
+                var toolResult = ToolResultReader.ReadOpenCode(state);
 
                 result.Messages.Add(new ExecutionMessage
                 {
@@ -969,9 +969,10 @@ public class OpenCodeProvider : CliProviderBase
                 result.Messages.Add(new ExecutionMessage
                 {
                     Role = failed ? "tool_error" : "tool_result",
-                    Content = toolOutput ?? string.Empty,
+                    Content = toolResult.Text ?? string.Empty,
                     ToolName = toolName,
-                    ToolOutput = toolOutput,
+                    ToolOutput = toolResult.Text,
+                    Images = toolResult.Images,
                     Timestamp = DateTime.UtcNow
                 });
                 progress?.Report(new ExecutionProgress

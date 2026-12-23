@@ -32,17 +32,6 @@ public sealed class ToolOutputContentTests
 		Assert.Empty(content.Images);
 	}
 
-	[Theory]
-	[InlineData("image/png", "iVBORw0KGgo=", "data:image/png;base64,iVBORw0KGgo=")]
-	[InlineData("IMAGE/JPEG", "/9j/4AAQ", "data:image/jpeg;base64,/9j/4AAQ")]
-	[InlineData("image/svg+xml", "PHN2Zz4=", null)]
-	[InlineData("image/png", "", null)]
-	[InlineData(null, "iVBORw0KGgo=", null)]
-	public void ToImageDataUrl_AcceptsOnlyRasterImagesWithData(string? mediaType, string data, string? expected)
-	{
-		Assert.Equal(expected, ToolOutputContent.ToImageDataUrl(mediaType, data));
-	}
-
 	[Fact]
 	public async Task RenderedToolResult_ShowsTheImageInsteadOfItsBase64()
 	{

@@ -25,7 +25,7 @@
 						<ListRow @key="template.Id" Icon="file-earmark-text" Title="@template.Name"
 								 Subtitle="@(template.Description ?? Excerpt(template.GoalPrompt))"
 								 AttentionLine="@(_skipReasons.GetValueOrDefault(template.Id))">
-							<div class="small white-space-pre-wrap text-break bg-1 rounded-5 p-3 max-height-50dvh overflow-auto">@template.GoalPrompt</div>
+							<PromptView Text="@template.GoalPrompt" />
 							@if (TemplateFacts.Describe(template) is { } overrides)
 							{
 								<div class="small fg-1">@overrides</div>
@@ -124,7 +124,7 @@
 
 	private static string Excerpt(string prompt)
 	{
-		var firstLine = prompt.Split('\n', 2)[0].Trim();
+		var firstLine = StructuredPrompt.GetHeadline(prompt).Split('\n', 2)[0].Trim();
 		return firstLine.Length > 120 ? firstLine[..117] + "..." : firstLine;
 	}
 

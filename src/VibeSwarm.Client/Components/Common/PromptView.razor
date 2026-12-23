@@ -1,0 +1,59 @@
+@* Shows a saved prompt for reading. One that PromptEditor opens as XML shows as labelled sections,
+   with repeated tags such as objectives as one numbered list; any other shows as it was written. *@
+
+@if (StructuredPrompt.IsStructured(Text))
+{
+	<div class="@BoxClass d-flex flex-column gap-5">
+		@foreach (var (tag, texts) in GroupSections(StructuredPrompt.Parse(Text)))
+		{
+			<div>
+				<div class="text-eyebrow mb-1">@LabelFor(tag, texts.Count)</div>
+				@if (texts.Count == 1)
+				{
+					<div class="white-space-pre-wrap">@texts[0]</div>
+				}
+				else
+				{
+					<ol class="mb-0 ps-7 d-flex flex-column gap-3">
+						@foreach (var text in texts)
+						{
+							<li class="white-space-pre-wrap">@text</li>
+						}
+					</ol>
+				}
+			</div>
+		}
+	</div>
+}
+else
+{
+	<div class="@BoxClass white-space-pre-wrap">@Text</div>
+}
+
+@code {
+	private const string BoxClass = "small text-break bg-1 rounded-5 p-3 max-height-50dvh overflow-auto";
+
+	[Parameter, EditorRequired] public string? Text { get; set; }
+
+	/// <summary>Joins neighbouring sections with the same tag, so the prompt's order is kept.</summary>
+	private static List<(string Tag, List<string> Texts)> GroupSections(IReadOnlyList<PromptSection> sections)
+	{
+		var groups = new List<(string Tag, List<string> Texts)>();
+		foreach (var section in sections)
+		{
+			if (groups.Count == 0 || !IsTag(groups[^1].Tag, section.Tag))
+			{
+				groups.Add((section.Tag ?? string.Empty, []));
+			}
+
+			groups[^1].Texts.Add(section.Text);
+		}
+
+		return groups;
+	}
+
+	private static string LabelFor(string tag, int count)
+		=> count > 1 && IsTag(tag, StructuredPrompt.ObjectiveTag) ? "objectives" : tag;
+
+	private static bool IsTag(string? tag, string? other) => string.Equals(tag, other, StringComparison.OrdinalIgnoreCase);
+}

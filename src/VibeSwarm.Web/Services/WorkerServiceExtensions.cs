@@ -18,6 +18,7 @@ public static class WorkerServiceExtensions
 		services.AddSingleton<IJobCoordinatorService, JobCoordinatorService>();
 		services.AddSingleton<ProcessSupervisor>();
 		services.AddSingleton<JobProcessingService>();
+		services.AddSingleton<ISystemMetricsService, SystemMetricsService>();
 		services.AddScoped<JobScheduleProcessor>();
 
 		// Background services

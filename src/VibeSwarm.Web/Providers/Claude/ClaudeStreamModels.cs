@@ -120,8 +120,10 @@ public class ClaudeContentBlock
 	[JsonPropertyName("tool_use_id")]
 	public string? ToolUseId { get; set; }
 
+	/// <summary>A string, or an array of blocks when the tool returned images or several texts.
+	/// Read it with <see cref="VibeSwarm.Shared.Utilities.ToolResultReader.ReadClaude"/>.</summary>
 	[JsonPropertyName("content")]
-	public string? Content { get; set; }
+	public System.Text.Json.JsonElement? Content { get; set; }
 
 	[JsonPropertyName("is_error")]
 	public bool? IsError { get; set; }

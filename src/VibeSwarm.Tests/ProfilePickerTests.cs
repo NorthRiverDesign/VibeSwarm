@@ -207,13 +207,14 @@ public sealed class ProfilePickerTests
 		Assert.Empty(cut.FindAll("#template-reasoning"));
 
 		cut.Find("#template-name").Change("Audit");
-		cut.Find("#template-prompt").Input("Audit the auth code.");
+		cut.Find("textarea[id^='template-prompt-summary']").Input("Audit the auth code.");
 		cut.Find("#template-profile").Change(Deep.Id.ToString());
 		cut.Find("form").Submit();
 
 		// Only the profile is sent; the server fills in what it holds.
 		var saved = Assert.Single(templates.Created);
 		Assert.Equal((Deep.Id, null, null), (saved.ProfileId, saved.ProviderId, saved.ModelId));
+		Assert.Equal("<summary>Audit the auth code.</summary>", saved.GoalPrompt);
 	}
 
 	[Fact]

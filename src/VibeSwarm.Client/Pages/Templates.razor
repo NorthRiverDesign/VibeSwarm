@@ -37,7 +37,7 @@ else
 				{
 					<div class="small fg-1">@template.Description</div>
 				}
-				<div class="small white-space-pre-wrap text-break bg-1 rounded-5 p-3 max-height-50dvh overflow-auto">@template.GoalPrompt</div>
+				<PromptView Text="@template.GoalPrompt" />
 				<div class="small fg-1">@(TemplateFacts.Describe(template) ?? "Uses each project's provider, branch and delivery.")</div>
 
 				<div>

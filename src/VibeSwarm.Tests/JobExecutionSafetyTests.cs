@@ -8,6 +8,7 @@ using VibeSwarm.Shared.Inference;
 using VibeSwarm.Shared.Models;
 using VibeSwarm.Shared.Providers;
 using VibeSwarm.Shared.Services;
+using VibeSwarm.Shared.Utilities;
 using VibeSwarm.Shared.VersionControl;
 using VibeSwarm.Shared.VersionControl.Models;
 using VibeSwarm.Web.Services;
@@ -663,6 +664,66 @@ public sealed class JobExecutionSafetyTests : IDisposable
 		Assert.Equal(JobStatus.Failed, persistedJob.Status);
 		Assert.True(JobTimeLimit.IsStopMessage(persistedJob.ErrorMessage), persistedJob.ErrorMessage);
 		Assert.Null(persistedJob.ResumeFromStatus);
+	}
+
+	/// <summary>
+	/// The dashboard finds a job's processes by the tag. The Copilot SDK replaces the CLI's whole
+	/// environment with the variables it is given, so an SDK run must go without.
+	/// </summary>
+	[Theory]
+	[InlineData(ProviderConnectionMode.CLI, true)]
+	[InlineData(ProviderConnectionMode.SDK, false)]
+	public async Task ProcessJobAsync_TagsOnlyACliRunsProcessesWithTheJob(ProviderConnectionMode connectionMode, bool isTagged)
+	{
+		var workingPath = Directory.CreateTempSubdirectory("vibeswarm-process-tag-").FullName;
+		var jobId = Guid.NewGuid();
+		Provider providerConfig;
+		await using (var setupContext = CreateDbContext())
+		{
+			var project = new Project { Id = Guid.NewGuid(), Name = "Tag Project", WorkingPath = workingPath };
+			providerConfig = new Provider { Id = Guid.NewGuid(), Name = "Copilot", Type = ProviderType.Copilot, ConnectionMode = connectionMode, IsEnabled = true };
+			setupContext.AddRange(project, providerConfig, new Job
+			{
+				Id = jobId,
+				ProjectId = project.Id,
+				ProviderId = providerConfig.Id,
+				GoalPrompt = "Add a settings page",
+				Status = JobStatus.New
+			});
+			await setupContext.SaveChangesAsync();
+		}
+
+		var agent = new RecordingProvider { Id = providerConfig.Id, Type = providerConfig.Type, ConnectionMode = connectionMode };
+		var services = new ServiceCollection();
+		services.AddDbContext<VibeSwarmDbContext>(options => options.UseSqlite(_connection));
+		services.AddSingleton<IProjectMemoryService, NoOpProjectMemoryService>();
+		services.AddSingleton<IJobService>(new StubJobService(isCancellationRequested: false));
+		services.AddSingleton<IProviderService>(new StubProviderService());
+		var processingService = new JobProcessingService(
+			services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
+			NullLogger<JobProcessingService>.Instance,
+			new NotARepositoryVersionControlService(),
+			projectEnvironmentCredentialService: new NoOpProjectEnvironmentCredentialService())
+		{
+			ProviderFactoryOverride = _ => agent
+		};
+
+		try
+		{
+			await using var executionContext = CreateDbContext();
+			var job = await executionContext.Jobs.Include(j => j.Project).Include(j => j.Provider).SingleAsync(j => j.Id == jobId);
+			await InvokeProcessJobAsync(processingService, job, new StubJobService(isCancellationRequested: false), new StubProviderService(), executionContext, withJobCancellation: true)
+				.WaitAsync(TimeSpan.FromSeconds(60));
+		}
+		finally
+		{
+			Directory.Delete(workingPath, recursive: true);
+		}
+
+		Assert.NotEmpty(agent.Runs);
+		Assert.All(agent.Runs, run => Assert.Equal(
+			isTagged ? jobId.ToString() : null,
+			run.Options.EnvironmentVariables?.GetValueOrDefault(JobProcessTag.VariableName)));
 	}
 
 	[Fact]
@@ -2023,6 +2084,29 @@ public sealed class JobExecutionSafetyTests : IDisposable
 		Assert.Equal("Nothing needed changing.", jobService.SavedMessages[0].Content);
 		Assert.Equal(startedAt.AddSeconds(1), jobService.SavedMessages[0].CreatedAt);
 		Assert.Equal("bash", jobService.SavedMessages[2].ToolName);
+	}
+
+	[Fact]
+	public async Task SaveRunMessagesAsync_SavesTheMessagesWhenTheirScreenshotsCannotBeKept()
+	{
+		// No database or project services: keeping the image fails.
+		var serviceProvider = new ServiceCollection().BuildServiceProvider();
+		var processingService = new JobProcessingService(
+			serviceProvider.GetRequiredService<IServiceScopeFactory>(),
+			NullLogger<JobProcessingService>.Instance,
+			new NoOpVersionControlService(),
+			projectEnvironmentCredentialService: new NoOpProjectEnvironmentCredentialService());
+		var jobService = new RecordingMessagesJobService();
+		var result = new ExecutionResult
+		{
+			Messages = [new ExecutionMessage { Role = "tool_result", ToolName = "Read", Images = [ToolResultImage.Create("image/png", "iVBORw0KGgo=")!] }]
+		};
+
+		var method = typeof(JobProcessingService).GetMethod("SaveRunMessagesAsync", BindingFlags.Instance | BindingFlags.NonPublic);
+		Assert.NotNull(method);
+		await (Task)method.Invoke(processingService, [jobService, Guid.NewGuid(), result])!;
+
+		Assert.Empty(Assert.Single(jobService.SavedMessages).Attachments);
 	}
 
 	[Fact]

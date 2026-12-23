@@ -58,12 +58,13 @@ public sealed class CreateJobModalTests
 		var submitted = false;
 		var job = new Job { ProviderId = provider.Id };
 		var cut = RenderGoalPromptModal(context, provider, job, () => submitted = true);
+		UseRawText(cut);
 
 		Assert.Equal($"0/{ValidationLimits.JobGoalPromptMaxLength:N0} characters", cut.Find("#goalPromptLength").TextContent);
 		Assert.Equal(ValidationLimits.JobGoalPromptMaxLength.ToString(), cut.Find("#goalPrompt").GetAttribute("maxlength"));
 
 		var prompt = new string('a', 5000);
-		cut.Find("#goalPrompt").Input(prompt);
+		EnterRawGoal(cut, prompt);
 
 		Assert.Equal($"{5000:N0}/{ValidationLimits.JobGoalPromptMaxLength:N0} characters", cut.Find("#goalPromptLength").TextContent);
 
@@ -74,6 +75,48 @@ public sealed class CreateJobModalTests
 	}
 
 	[Fact]
+	public void CreateJobModal_GoalWrittenAsSections_SubmitsTaggedPromptThatInstancesCanSplit()
+	{
+		using var context = CreateGoalPromptContext();
+		var provider = new Provider { Id = Guid.NewGuid(), Name = "GitHub Copilot", Type = ProviderType.Copilot, IsEnabled = true };
+		var job = new Job();
+		var cut = RenderGoalPromptModal(context, provider, job, () => { });
+		cut.Find("#instances").Change("2");
+
+		cut.Find("textarea[id^='goalPrompt-summary']").Input("Tidy the settings page");
+		cut.Find("textarea[id^='goalPrompt-objective']").Input("Group related settings");
+		Assert.Contains("This goal has no objectives or list to split yet, so it runs once.", cut.Markup);
+		cut.Find("button[aria-label='Add Objective']").Click();
+		cut.FindAll("textarea[id^='goalPrompt-objective']")[1].Input("Drop unused ones");
+
+		Assert.DoesNotContain("so it runs once", cut.Markup);
+		cut.Find("form").Submit();
+		Assert.Equal(
+			"<summary>Tidy the settings page</summary>\n<objective>Group related settings</objective>\n<objective>Drop unused ones</objective>",
+			job.GoalPrompt);
+	}
+
+	[Fact]
+	public void CreateJobModal_ApplyingATemplate_ShowsItsPromptTheWayItWasWritten()
+	{
+		using var context = CreateGoalPromptContext();
+		var tagged = new JobTemplate { Id = Guid.NewGuid(), Name = "Tagged", GoalPrompt = "<summary>Check the forms</summary>\n<objective>Label every field</objective>" };
+		var plain = new JobTemplate { Id = Guid.NewGuid(), Name = "Plain", GoalPrompt = "Bring dependencies up to date." };
+		var cut = context.Render<CreateJobModal>(parameters => parameters
+			.Add(component => component.IsVisible, true)
+			.Add(component => component.JobModel, new Job())
+			.Add(component => component.Branches, new List<GitBranchInfo>())
+			.Add(component => component.TemplateLibrary, [tagged, plain]));
+
+		cut.Find("#jobTemplate").Change(plain.Id.ToString());
+		Assert.Equal(plain.GoalPrompt, cut.Find("#goalPrompt").GetAttribute("value"));
+
+		cut.Find("#jobTemplate").Change(tagged.Id.ToString());
+		Assert.Empty(cut.FindAll("#goalPrompt"));
+		Assert.Equal("Label every field", cut.Find("textarea[id^='goalPrompt-objective']").GetAttribute("value"));
+	}
+
+	[Fact]
 	public void CreateJobModal_GoalPromptOverTheLimit_IsRejected()
 	{
 		using var context = CreateGoalPromptContext();
@@ -81,7 +124,7 @@ public sealed class CreateJobModalTests
 		var submitted = false;
 		var cut = RenderGoalPromptModal(context, provider, new Job { ProviderId = provider.Id }, () => submitted = true);
 
-		cut.Find("#goalPrompt").Input(new string('a', ValidationLimits.JobGoalPromptMaxLength + 1));
+		EnterRawGoal(cut, new string('a', ValidationLimits.JobGoalPromptMaxLength + 1));
 		cut.Find("form").Submit();
 
 		Assert.False(submitted);
@@ -99,7 +142,7 @@ public sealed class CreateJobModalTests
 		cut.Find("form").Submit();
 		Assert.Contains("Goal prompt is required.", cut.Markup);
 
-		cut.Find("#goalPrompt").Input("Fix the flaky test");
+		EnterRawGoal(cut, "Fix the flaky test");
 
 		Assert.DoesNotContain("Goal prompt is required.", cut.Markup);
 	}
@@ -136,7 +179,7 @@ public sealed class CreateJobModalTests
 		Assert.Empty(cut.FindAll("#model"));
 		Assert.Empty(cut.FindAll("#reasoning"));
 
-		cut.Find("#goalPrompt").Input("Fix the flaky test");
+		EnterRawGoal(cut, "Fix the flaky test");
 		cut.Find("form").Submit();
 
 		// The job names the profile and leaves the provider, model and reasoning to the server.
@@ -172,7 +215,7 @@ public sealed class CreateJobModalTests
 			Assert.Contains("The builder works this job alone", cut.Markup);
 		}
 
-		cut.Find("#goalPrompt").Input("Fix the flaky test");
+		EnterRawGoal(cut, "Fix the flaky test");
 		cut.Find("form").Submit();
 
 		Assert.Equal(turnTheTeamOff, job.RunSolo);
@@ -222,7 +265,7 @@ public sealed class CreateJobModalTests
 
 		cut.Find("#jobProfile").Change(profile.Id.ToString());
 		cut.Find("#instances").Change("3");
-		cut.Find("#goalPrompt").Input("- One\n- Two\n- Three");
+		EnterRawGoal(cut, "- One\n- Two\n- Three");
 		cut.Find("form").Submit();
 
 		Assert.True(submitted);
@@ -255,7 +298,7 @@ public sealed class CreateJobModalTests
 
 		cut.Find("#jobReviewProfile").Change(grok.Id.ToString());
 		Assert.Contains("follows up anything left undone", cut.Markup);
-		cut.Find("#goalPrompt").Input("Add a greeting");
+		EnterRawGoal(cut, "Add a greeting");
 		cut.Find("form").Submit();
 
 		Assert.Equal(grok.Id, job.ReviewProfileId);
@@ -283,7 +326,7 @@ public sealed class CreateJobModalTests
 
 		Assert.Equal("No review", cut.Find("#jobReviewProfile option").TextContent);
 		Assert.Contains("with no plan and no review", cut.Markup);
-		cut.Find("#goalPrompt").Input("Fix the flaky test");
+		EnterRawGoal(cut, "Fix the flaky test");
 		cut.Find("form").Submit();
 		Assert.Null(job.ReviewProfileId);
 	}
@@ -309,7 +352,7 @@ public sealed class CreateJobModalTests
 		Assert.Contains("follows up anything left undone", cut.Markup);
 
 		// The server gives the job the project's reviewer; the form leaves it to do so.
-		cut.Find("#goalPrompt").Input("Add a greeting");
+		EnterRawGoal(cut, "Add a greeting");
 		cut.Find("form").Submit();
 		Assert.Null(job.ReviewProfileId);
 	}
@@ -342,7 +385,7 @@ public sealed class CreateJobModalTests
 		Assert.Empty(cut.FindAll($"#job-credential-{off.Id:N}"));
 		Assert.Contains("Laravel Forge · this project's", cut.Markup);
 
-		cut.Find("#goalPrompt").Input("Check the deploy log.");
+		EnterRawGoal(cut, "Check the deploy log.");
 		cut.Find("form").Submit();
 		Assert.Null(job.CredentialIds);
 
@@ -377,6 +420,16 @@ public sealed class CreateJobModalTests
 		public Task<Profile> UpdateAsync(Profile updated, CancellationToken cancellationToken = default) => Task.FromResult(updated);
 		public Task SetProviderDefaultAsync(Guid id, CancellationToken cancellationToken = default) => Task.CompletedTask;
 		public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default) => Task.CompletedTask;
+	}
+
+	/// <summary>A new job's prompt opens as XML sections; these tests write it as raw text.</summary>
+	private static void UseRawText(IRenderedComponent<CreateJobModal> cut)
+		=> cut.FindAll("[aria-label='Prompt format'] button").Single(button => button.TextContent == "Raw text").Click();
+
+	private static void EnterRawGoal(IRenderedComponent<CreateJobModal> cut, string prompt)
+	{
+		UseRawText(cut);
+		cut.Find("#goalPrompt").Input(prompt);
 	}
 
 	private static BunitContext CreateGoalPromptContext()

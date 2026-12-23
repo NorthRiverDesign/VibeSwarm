@@ -478,7 +478,7 @@ public static partial class JobSummaryGenerator
 			return context;
 
 		// Extract a brief subject from the prompt (first meaningful clause)
-		context.Subject = ExtractSubject(goalPrompt);
+		context.Subject = ExtractSubject(StructuredPrompt.GetHeadline(goalPrompt));
 
 		return context;
 	}

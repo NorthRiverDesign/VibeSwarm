@@ -135,6 +135,9 @@ else
 						</div>
 					</BrowserToolsPanel>
 				</ListRow>
+				<SwitchRow Id="keepJobScreenshots" Icon="image" Title="Keep screenshots"
+						   Subtitle="@(_settings.KeepJobScreenshots ? "Saved in each job's messages until you delete it" : "Only shown while a job runs")"
+						   @bind-Value="_settings.KeepJobScreenshots" @bind-Value:after="SaveAsync" />
 			</div>
 		</section>
 

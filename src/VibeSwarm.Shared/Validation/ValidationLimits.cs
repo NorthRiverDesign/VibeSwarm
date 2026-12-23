@@ -55,6 +55,9 @@ public static class ValidationLimits
 	public const int IdeaAttachmentFileNameMaxLength = 255;
 	public const int IdeaAttachmentContentTypeMaxLength = 200;
 	public const int IdeaAttachmentRelativePathMaxLength = 500;
+
+	/// <summary>The most images, such as screenshots, kept from one run's messages.</summary>
+	public const int JobScreenshotMaxCount = 100;
 	public const int CriticalErrorLogFieldMaxLength = 100;
 	public const int CriticalErrorLogMessageMaxLength = 1000;
 	public const int CriticalErrorLogDetailsMaxLength = 8000;

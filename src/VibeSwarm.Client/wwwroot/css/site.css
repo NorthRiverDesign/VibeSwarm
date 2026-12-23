@@ -415,6 +415,11 @@ textarea.textarea-autogrow {
 	max-height: 40dvh;
 }
 
+/* One of several fields in a stack (the sections of a prompt) starts a line shorter. */
+textarea.textarea-compact {
+	min-height: calc(2lh + 2 * var(--bs-control-padding-y) + 2 * var(--bs-control-border-width));
+}
+
 /* A number at the end of a list row, as in iOS Settings: the box is as wide as its number.
    (Not for selects: sized to content they leave out the room their arrow takes.) */
 .list-group-item input.setting-value {
@@ -1562,6 +1567,8 @@ small, .small {
 /* Image thumbnail sizes used in attachment chips */
 .attachment-thumb { width: 2.25rem; height: 2.25rem; }
 .attachment-thumb-sm { width: 1.5rem; height: 1.5rem; }
+/* A screenshot in the transcript: one height for wide and tall ones, cropped to the page's top. */
+.chat-image-thumb { height: 10rem; min-width: 5rem; object-position: top; }
 .brand-icon { width: 2rem; height: 2rem; }
 
 /* ── Live pulsing dot (animation — no Bootstrap equivalent) ── */

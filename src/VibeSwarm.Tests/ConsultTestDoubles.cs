@@ -28,9 +28,9 @@ internal sealed class RecordingProvider : IProvider
 	public Task<bool> TestConnectionAsync(CancellationToken cancellationToken = default) => Task.FromResult(true);
 	public Task<string> ExecuteAsync(string prompt, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 	public Task<ExecutionResult> ExecuteWithSessionAsync(string prompt, string? sessionId = null, string? workingDirectory = null, IProgress<ExecutionProgress>? progress = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-	public Task<ProviderInfo> GetProviderInfoAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
-	public Task<UsageLimits> GetUsageLimitsAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
-	public Task<SessionSummary> GetSessionSummaryAsync(string? sessionId, string? workingDirectory = null, string? fallbackOutput = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+	public Task<ProviderInfo> GetProviderInfoAsync(CancellationToken cancellationToken = default) => Task.FromResult(new ProviderInfo());
+	public Task<UsageLimits> GetUsageLimitsAsync(CancellationToken cancellationToken = default) => Task.FromResult(new UsageLimits());
+	public Task<SessionSummary> GetSessionSummaryAsync(string? sessionId, string? workingDirectory = null, string? fallbackOutput = null, CancellationToken cancellationToken = default) => Task.FromResult(new SessionSummary());
 	public Task<PromptResponse> GetPromptResponseAsync(string prompt, string? workingDirectory = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 	public Task<CliUpdateResult> UpdateCliAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
 	public Task<UsageLimits?> RefreshUsageLimitsAsync(CancellationToken cancellationToken = default) => Task.FromResult<UsageLimits?>(null);

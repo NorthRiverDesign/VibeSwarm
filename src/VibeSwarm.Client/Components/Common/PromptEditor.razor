@@ -1,0 +1,259 @@
+@* Writes a prompt as XML sections (a summary, objectives, and a goal or context if they help) or as
+   raw text. The value is one string either way: sections are only a way to edit it, so an existing
+   prompt made of flat tags opens as sections and any other opens as raw text. *@
+
+<div class="@Class">
+	<div class="d-flex align-items-center gap-3 mb-3">
+		<label for="@(_isRaw ? Id : _sections.FirstOrDefault()?.Id)" class="form-label mb-0 me-auto">@Label</label>
+		<div class="btn-group btn-group-sm flex-shrink-0" role="group" aria-label="Prompt format">
+			<button type="button" class="btn-solid @(_isRaw ? "theme-secondary" : "theme-primary")"
+					aria-pressed="@(_isRaw ? "false" : "true")" @onclick="ShowSectionsAsync">XML</button>
+			<button type="button" class="btn-solid @(_isRaw ? "theme-primary" : "theme-secondary")"
+					aria-pressed="@(_isRaw ? "true" : "false")" @onclick="ShowRawAsync">Raw text</button>
+		</div>
+	</div>
+
+	@if (_isRaw)
+	{
+		<textarea id="@Id" class="form-control textarea-autogrow" rows="3" maxlength="@MaxLength" placeholder="@Placeholder"
+				  value="@_value" @oninput="HandleRawInputAsync"></textarea>
+	}
+	else
+	{
+		<div class="d-flex flex-column gap-3">
+			@foreach (var section in _sections)
+			{
+				var label = LabelFor(section);
+				<div @key="section">
+					<div class="d-flex align-items-center gap-3">
+						<label for="@section.Id" class="small fw-medium fg-1 me-auto text-truncate">@label</label>
+						<button type="button" class="btn-sm btn-link fg-2 px-5" title="Remove" aria-label="@($"Remove {label}")"
+								@onclick="() => RemoveAsync(section)">
+							<i class="bi bi-x-lg"></i>
+						</button>
+					</div>
+					<textarea id="@section.Id" @ref="section.Element" class="form-control textarea-autogrow textarea-compact" rows="2"
+							  maxlength="@MaxLength" placeholder="@PlaceholderFor(section.Tag)"
+							  @bind="section.Text" @bind:event="oninput" @bind:after="HandleSectionInputAsync"></textarea>
+				</div>
+			}
+			<div class="d-flex flex-wrap gap-3">
+				@* Objective leads: it is added most, and stays put while the others drop out. *@
+				@foreach (var preset in Presets.Where(CanAdd).Reverse())
+				{
+					<button type="button" class="btn-sm btn-outline theme-secondary" aria-label="@($"Add {preset.Label}")"
+							@onclick="() => Add(preset.Tag)">
+						<i class="bi bi-plus-lg"></i>@preset.Label
+					</button>
+				}
+				@if (_removed != null)
+				{
+					<button type="button" class="btn-sm btn-link px-1" @onclick="UndoRemoveAsync">
+						<i class="bi bi-arrow-counterclockwise"></i>Undo remove
+					</button>
+				}
+			</div>
+		</div>
+	}
+
+	<div class="form-text d-flex flex-wrap justify-content-between gap-3 mt-3">
+		<span>@(Hint ?? (_isRaw ? null : "Empty sections are left out."))</span>
+		<span id="@($"{Id}Length")" class="@(_value.Length > MaxLength ? "fg-danger" : null)">@($"{_value.Length:N0}/{MaxLength:N0} characters")</span>
+	</div>
+</div>
+
+@code {
+	private sealed record Preset(string Tag, string Label, string Placeholder);
+
+	private sealed class SectionField
+	{
+		public required string Id { get; init; }
+		public required string Tag { get; init; }
+		public string Text { get; set; } = string.Empty;
+		public ElementReference Element { get; set; }
+	}
+
+	// In the order they are written, which is also where an added section goes.
+	private static readonly Preset[] Presets =
+	[
+		new(StructuredPrompt.SummaryTag, "Summary", "What should the agent do?"),
+		new(StructuredPrompt.GoalTag, "Goal", "What does a good result look like?"),
+		new(StructuredPrompt.ContextTag, "Context", "Background the agent should know"),
+		new(StructuredPrompt.ObjectiveTag, "Objective", "One thing to get done")
+	];
+
+	/// <summary>Id of the raw text field; the sections and the character count build theirs from it.</summary>
+	[Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+
+	[Parameter] public string Label { get; set; } = "Prompt";
+	[Parameter] public string? Value { get; set; }
+	[Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+	/// <summary>Shown in the empty raw text field.</summary>
+	[Parameter] public string? Placeholder { get; set; }
+
+	/// <summary>Shown under the fields, before the character count.</summary>
+	[Parameter] public string? Hint { get; set; }
+
+	[Parameter] public int MaxLength { get; set; } = VibeSwarm.Shared.Validation.ValidationLimits.JobGoalPromptMaxLength;
+	[Parameter] public string? Class { get; set; }
+
+	private List<SectionField> _sections = [];
+	private bool _isRaw;
+	private int _sectionsCreated;
+	private SectionField? _focusNext;
+	private (int Index, SectionField Section)? _removed;
+
+	// The prompt as last given or sent. A Value that differs came from the parent (a dialog that
+	// opened, a template that was applied), so the fields are read from it again.
+	private string _value = string.Empty;
+	private bool _hasLoaded;
+
+	// What the raw text was before it became sections, so a tap on XML can be taken back.
+	private string? _rawBeforeSections;
+
+	protected override void OnParametersSet()
+	{
+		var value = Value ?? string.Empty;
+		if (_hasLoaded && value == _value)
+		{
+			return;
+		}
+
+		_hasLoaded = true;
+		_value = value;
+		_rawBeforeSections = null;
+		_removed = null;
+		_isRaw = !string.IsNullOrWhiteSpace(value) && !StructuredPrompt.IsStructured(value);
+		if (!_isRaw)
+		{
+			LoadSections();
+		}
+	}
+
+	protected override async Task OnAfterRenderAsync(bool firstRender)
+	{
+		if (_focusNext is { } section)
+		{
+			_focusNext = null;
+			await section.Element.FocusAsync();
+		}
+	}
+
+	/// <summary>Fills the fields from the prompt. Untagged text becomes the summary, or context when there is one.</summary>
+	private void LoadSections()
+	{
+		var parsed = StructuredPrompt.Parse(_value);
+		var hasSummary = parsed.Any(section => IsTag(section.Tag, StructuredPrompt.SummaryTag));
+		_sections = [];
+		foreach (var section in parsed)
+		{
+			var tag = section.Tag ?? (hasSummary ? StructuredPrompt.ContextTag : StructuredPrompt.SummaryTag);
+			hasSummary |= section.Tag == null;
+			_sections.Add(CreateSection(tag, section.Text));
+		}
+
+		if (parsed.Count == 0)
+		{
+			_sections.Add(CreateSection(StructuredPrompt.SummaryTag));
+		}
+
+		if (parsed.All(section => section.Tag == null))
+		{
+			_sections.Add(CreateSection(StructuredPrompt.ObjectiveTag));
+		}
+	}
+
+	private SectionField CreateSection(string tag, string text = "")
+		=> new() { Id = $"{Id}-{tag}-{++_sectionsCreated}", Tag = tag, Text = text };
+
+	private async Task ShowSectionsAsync()
+	{
+		if (!_isRaw)
+		{
+			return;
+		}
+
+		_isRaw = false;
+		_removed = null;
+		LoadSections();
+		if (!string.IsNullOrWhiteSpace(_value) && !StructuredPrompt.IsStructured(_value))
+		{
+			var raw = _value;
+			await SendAsync(BuildPrompt());
+			_rawBeforeSections = raw;
+		}
+	}
+
+	private async Task ShowRawAsync()
+	{
+		_isRaw = true;
+		if (_rawBeforeSections is { } raw)
+		{
+			await SendAsync(raw);
+		}
+	}
+
+	private Task HandleRawInputAsync(ChangeEventArgs e) => SendAsync(e.Value?.ToString() ?? string.Empty);
+
+	private Task HandleSectionInputAsync() => SendAsync(BuildPrompt());
+
+	private void Add(string tag)
+	{
+		var section = CreateSection(tag);
+		var rank = RankOf(tag);
+		_sections.Insert(_sections.FindLastIndex(existing => RankOf(existing.Tag) <= rank) + 1, section);
+		_removed = null;
+		_focusNext = section;
+	}
+
+	private Task RemoveAsync(SectionField section)
+	{
+		var index = _sections.IndexOf(section);
+		_sections.RemoveAt(index);
+		_removed = string.IsNullOrWhiteSpace(section.Text) ? null : (index, section);
+		return SendAsync(BuildPrompt());
+	}
+
+	private Task UndoRemoveAsync()
+	{
+		if (_removed is var (index, section))
+		{
+			_sections.Insert(Math.Min(index, _sections.Count), section);
+			_removed = null;
+		}
+
+		return SendAsync(BuildPrompt());
+	}
+
+	private string BuildPrompt() => StructuredPrompt.Build(_sections.Select(section => new PromptSection(section.Tag, section.Text)));
+
+	private Task SendAsync(string value)
+	{
+		_rawBeforeSections = null;
+		_value = value;
+		return ValueChanged.InvokeAsync(value);
+	}
+
+	/// <summary>Objectives repeat; every other section is offered until the prompt has it.</summary>
+	private bool CanAdd(Preset preset)
+		=> preset.Tag == StructuredPrompt.ObjectiveTag || !_sections.Any(section => IsTag(section.Tag, preset.Tag));
+
+	private string LabelFor(SectionField section)
+	{
+		var name = Presets.FirstOrDefault(preset => IsTag(section.Tag, preset.Tag))?.Label ?? section.Tag;
+		var alike = _sections.Where(other => IsTag(other.Tag, section.Tag)).ToList();
+		return alike.Count == 1 ? name : $"{name} {alike.IndexOf(section) + 1}";
+	}
+
+	private static string? PlaceholderFor(string tag) => Presets.FirstOrDefault(preset => IsTag(tag, preset.Tag))?.Placeholder;
+
+	// A tag of the user's own sorts last, so nothing added is placed after it by mistake.
+	private static int RankOf(string tag)
+	{
+		var index = Array.FindIndex(Presets, preset => IsTag(tag, preset.Tag));
+		return index < 0 ? Presets.Length : index;
+	}
+
+	private static bool IsTag(string? tag, string? other) => string.Equals(tag, other, StringComparison.OrdinalIgnoreCase);
+}

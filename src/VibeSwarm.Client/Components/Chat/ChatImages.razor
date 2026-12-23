@@ -1,0 +1,23 @@
+@* The images a tool returned, such as screenshots, as thumbnails that stay in view while the tool
+   call itself is collapsed. Tapping one opens it full size. *@
+@if (Images.Count > 0)
+{
+	<div class="d-flex flex-wrap gap-3 mt-3">
+		@foreach (var image in Images)
+		{
+			<button type="button" class="border-0 p-0 bg-transparent max-w-100 rounded cursor-pointer touch-manipulation"
+					aria-label="@($"View {image.Caption}")" title="@image.Caption" @onclick="() => OnOpen.InvokeAsync(image)">
+				<img src="@image.Source" alt="@image.Caption" loading="lazy"
+					 class="chat-image-thumb d-block max-w-100 object-fit-cover rounded border" />
+			</button>
+		}
+	</div>
+}
+
+@code {
+	[Parameter, EditorRequired]
+	public IReadOnlyList<ChatImage> Images { get; set; } = [];
+
+	[Parameter]
+	public EventCallback<ChatImage> OnOpen { get; set; }
+}

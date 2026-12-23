@@ -310,10 +310,12 @@
                                                              ToolOutput="@toolEntry.Message.ToolOutput" Timestamp="@toolEntry.Message.CreatedAt"
                                                              Source="@toolEntry.Message.Source" Level="@toolEntry.Message.Level"
                                                              DisplayVariant="@toolEntry.Message.DisplayVariant"
+                                                             ToolAttachments="@toolEntry.Message.Attachments" ShowImages="false"
                                                              ProviderName="@ProviderName" UserName="@UserName" />
                                             }
                                         </div>
                                     </details>
+                                    <ChatImages Images="GetToolImages(entry)" OnOpen="OpenImage" />
                                 </div>
                                 <div class="d-flex gap-3 mt-1 px-3 small fg-secondary">
                                     <span class="fw-medium"><i class="bi bi-tools me-1"></i>Tool Calls</span>
@@ -326,6 +328,7 @@
                             <ChatMessage Role="@entry.Message.Role" Content="@entry.Message.Content" ToolName="@entry.Message.ToolName"
                                          ToolInput="@entry.Message.ToolInput" ToolOutput="@entry.Message.ToolOutput" Timestamp="@entry.Message.CreatedAt"
                                          Source="@entry.Message.Source" Level="@entry.Message.Level" DisplayVariant="@entry.Message.DisplayVariant"
+                                         ToolAttachments="@entry.Message.Attachments" OnOpenImage="OpenImage"
                                          ProviderName="@ProviderName" UserName="@UserName">
                                 @if (entry.Message.Attachments is { Count: > 0 } messageAttachments)
                                 {
@@ -753,6 +756,11 @@
     // Kept between drafts on the page, so the same actions are ready to ask for again.
     private readonly HashSet<string> _followUpDraftActions = new(StringComparer.Ordinal);
     private HashSet<MessageRole> _hiddenRoles = new();
+
+    // The image stays set after closing, so the dialog keeps it through its exit animation.
+    private ChatImage? _openImage;
+    private bool _isImageOpen;
+    private bool _isImageActualSize;
     private ElementReference _sessionOutputContainer;
     private string? _lastAutoScrollStateKey;
     private bool _showGoalPromptModal;
@@ -1702,7 +1710,8 @@
             TokenCount = toolUseMessage.TokenCount ?? toolResultMessage.TokenCount,
             Source = toolUseMessage.Source,
             Level = toolUseMessage.Level,
-            DisplayVariant = toolUseMessage.DisplayVariant
+            DisplayVariant = toolUseMessage.DisplayVariant,
+            Attachments = toolResultMessage.Attachments
         }, IsCombinedToolActivity: true);
         return true;
     }
@@ -1805,6 +1814,18 @@
     {
         var toolName = entry.Message.ToolName?.Trim();
         return string.IsNullOrWhiteSpace(toolName) ? "unknown_tool" : toolName;
+    }
+
+    private static IReadOnlyList<ChatImage> GetToolImages(SessionDisplayEntry group)
+        => group.ToolEntries!
+            .SelectMany(entry => ChatImage.FromTool(entry.Message.ToolName, entry.Message.ToolInput, entry.Message.ToolOutput, entry.Message.Attachments))
+            .ToList();
+
+    private void OpenImage(ChatImage image)
+    {
+        _openImage = image;
+        _isImageOpen = true;
+        _isImageActualSize = false;
     }
 
     private static string GetEntryTimestampText(SessionDisplayEntry entry)
@@ -1943,4 +1964,18 @@
         </button>
         <button type="button" class="btn-solid theme-secondary" @onclick="CloseGoalPromptModal">Close</button>
     </FooterContent>
+</ModalDialog>
+
+<ModalDialog IsVisible="_isImageOpen" Title="@(_openImage?.Caption ?? "Screenshot")" Icon="image" Size="ModalDialog.ModalSize.ExtraLarge"
+             BodyClass="p-0" OnClose="() => _isImageOpen = false">
+    @if (_openImage != null)
+    {
+        @* Fits the dialog at first; a tap shows the actual size, to scroll around and read small text. *@
+        <div class="overflow-auto overscroll-contain">
+            <button type="button" class="d-block w-100 border-0 p-0 bg-transparent" aria-label="Actual size"
+                    aria-pressed="@(_isImageActualSize ? "true" : "false")" @onclick="() => _isImageActualSize = !_isImageActualSize">
+                <img src="@_openImage.Source" alt="@_openImage.Caption" class="d-block mx-auto @(_isImageActualSize ? null : "max-w-100 h-auto")" />
+            </button>
+        </div>
+    }
 </ModalDialog>

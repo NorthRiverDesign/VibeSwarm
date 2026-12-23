@@ -141,7 +141,7 @@ public sealed class PlatformHelperKillTests : IDisposable
 	[InlineData("claude")]
 	public void ParseProcessStat_CountsFieldsFromTheLastParenthesis(string name)
 	{
-		var stat = $"4242 ({name}) S 17 4242 4242 0 -1 4194560 120 0 0 0 3 1 0 0 20 0 7 0 987654 12345 678 18446744073709551615 1 1 0 0 0 0 0 4096 0 0 0 0 17 2 0 0 0 0 0";
+		var stat = $"4242 ({name}) S 17 4242 4242 0 -1 4194560 120 0 0 0 3 1 40 200 20 0 7 0 987654 12345 678 18446744073709551615 1 1 0 0 0 0 0 4096 0 0 0 0 17 2 0 0 0 0 0";
 
 		var parsed = PlatformHelper.ParseProcessStat(stat);
 
@@ -151,6 +151,9 @@ public sealed class PlatformHelperKillTests : IDisposable
 		Assert.Equal(4242, parsed.Value.ProcessGroupId);
 		Assert.Equal('S', parsed.Value.State);
 		Assert.Equal(987654UL, parsed.Value.StartTime);
+		Assert.Equal(name, parsed.Value.Name);
+		Assert.Equal(244, parsed.Value.CpuTicks);
+		Assert.Equal(678, parsed.Value.ResidentPages);
 	}
 
 	[Theory]

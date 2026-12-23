@@ -153,6 +153,24 @@ public sealed class JobInstancesTests : IDisposable
 	}
 
 	[Fact]
+	public void Splitter_DividesObjectives_NotTheListsInsideThem()
+	{
+		const string goal = """
+			<summary>Tidy the app</summary>
+			<objective>Header</objective>
+			<objective>
+			Footer:
+			- Copyright line
+			- Links
+			</objective>
+			<objective>Sidebar</objective>
+			""";
+
+		Assert.Equal(["Header", "Footer: - Copyright line - Links"], JobInstanceSplitter.GetPart(goal, 1, 2));
+		Assert.Equal(["Sidebar"], JobInstanceSplitter.GetPart(goal, 2, 2));
+	}
+
+	[Fact]
 	public void InstancePrompt_NamesThisInstancesPartOrAsksItToTakeAShare()
 	{
 		var listed = PromptBuilder.BuildInstanceSystemPromptContext("- One\n- Two", 2, 2);

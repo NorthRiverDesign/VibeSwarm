@@ -449,6 +449,93 @@ public sealed class DashboardPageTests
 	}
 
 	[Fact]
+	public void Dashboard_ShowsHostUsage_AndEachRunningProjectsShare()
+	{
+		var running = CreateRunningJobInfo("Beta", "Beta active job", JobStatus.Processing, DateTime.UtcNow.AddMinutes(-5));
+		var beta = CreateProjectInfo("Beta", DateTime.UtcNow.AddHours(-1));
+		beta.Project.Id = running.Project.Id;
+		using var context = CreateInteractiveContext([], new UsageRefreshHandler([]),
+			new FakeProjectService([beta, CreateProjectInfo("Alpha", DateTime.UtcNow.AddHours(-2))], [running]));
+		context.Services.AddSingleton<ISystemMetricsService>(new FakeSystemMetricsService(new SystemMetrics
+		{
+			IsSupported = true,
+			CpuPercent = 61.6,
+			MemoryUsedBytes = 3L << 30,
+			MemoryTotalBytes = 8L << 30,
+			Jobs =
+			[
+				new JobResourceUsage { JobId = running.Job.Id, ProjectId = running.Project.Id, CpuPercent = 25, MemoryBytes = (512L << 20) + 300_000, ReceivedBytesPerSecond = 2100, SentBytesPerSecond = 100 },
+				new JobResourceUsage { JobId = Guid.NewGuid(), ProjectId = running.Project.Id, CpuPercent = 5, MemoryBytes = 256L << 20 }
+			]
+		}));
+
+		var cut = context.Render<DashboardView>();
+
+		cut.WaitForAssertion(() =>
+		{
+			var tiles = cut.FindComponents<DashboardStatTile>().ToDictionary(tile => tile.Instance.Label, tile => tile.Instance);
+			Assert.Equal(("62%", "used", "Jobs use 30%"), (tiles["CPU"].Value, tiles["CPU"].Unit, tiles["CPU"].Note));
+			Assert.Equal(("3", "of 8 GB", "Jobs use 768 MB"), (tiles["Memory"].Value, tiles["Memory"].Unit, tiles["Memory"].Note));
+
+			// The running row shows its own job; the project's row adds up both of its jobs.
+			var jobLine = Assert.Single(cut.FindAll("section[aria-label='Running now'] .column-gap-3.flex-wrap")).TextContent;
+			Assert.Contains("CPU 25%", jobLine);
+			Assert.Contains("512 MB", jobLine);
+			Assert.Contains("2 KB/s", jobLine);
+			Assert.Contains("100 B/s", jobLine);
+			var projectLine = Assert.Single(cut.FindAll("section[aria-label='Active projects'] .column-gap-3.flex-wrap")).TextContent;
+			Assert.Contains("CPU 30%", projectLine);
+			Assert.Contains("Running · 5m", cut.Find("section[aria-label='Active projects'] .fg-success").TextContent);
+			Assert.Contains("768 MB", projectLine);
+		});
+	}
+
+	[Fact]
+	public void Dashboard_LeavesUsageOut_ForAJobWithNothingToMeasure()
+	{
+		var running = CreateRunningJobInfo("Beta", "SDK job", JobStatus.Processing, DateTime.UtcNow.AddMinutes(-5));
+		using var context = CreateInteractiveContext([], new UsageRefreshHandler([]), new FakeProjectService([], [running]));
+		context.Services.AddSingleton<ISystemMetricsService>(new FakeSystemMetricsService(new SystemMetrics { IsSupported = true, CpuPercent = 5, MemoryTotalBytes = 8L << 30 }));
+
+		var cut = context.Render<DashboardView>();
+
+		cut.WaitForAssertion(() =>
+		{
+			Assert.Contains("SDK job", cut.Markup);
+			Assert.Contains("No job processes", cut.Markup);
+		});
+		Assert.Empty(cut.FindComponents<ResourceUsageLine>());
+	}
+
+	[Fact]
+	public void Dashboard_HidesTheSystemTiles_WhereTheHostCannotBeMeasured()
+	{
+		using var context = CreateInteractiveContext([], new UsageRefreshHandler([]), new FakeProjectService([]));
+		context.Services.AddSingleton<ISystemMetricsService>(new FakeSystemMetricsService(new SystemMetrics()));
+
+		var cut = context.Render<DashboardView>();
+
+		cut.WaitForAssertion(() => Assert.Equal(
+			["Running", "Queue", "Success · 7 days", "Usage limit"],
+			cut.FindComponents<DashboardStatTile>().Select(tile => tile.Instance.Label)));
+	}
+
+	[Fact]
+	public void Dashboard_KeepsWorking_WhenAReadingFails()
+	{
+		using var context = CreateInteractiveContext([], new UsageRefreshHandler([]), new FakeProjectService([CreateProjectInfo("Alpha")]));
+		context.Services.AddSingleton<ISystemMetricsService>(new FakeSystemMetricsService(null));
+
+		var cut = context.Render<DashboardView>();
+
+		cut.WaitForAssertion(() =>
+		{
+			Assert.Contains("Alpha", cut.Markup);
+			Assert.Equal("—", cut.FindComponents<DashboardStatTile>().Single(tile => tile.Instance.Label == "CPU").Instance.Value);
+		});
+	}
+
+	[Fact]
 	public async Task Dashboard_ShowsTheLastVisitAtOnce_ThenTheFreshData()
 	{
 		var projectService = new FakeProjectService([CreateProjectInfo("Alpha", DateTime.UtcNow.AddHours(-1))])
@@ -621,6 +708,12 @@ public sealed class DashboardPageTests
 				CurrentActivity = currentActivity
 			}
 		};
+	}
+
+	private sealed class FakeSystemMetricsService(SystemMetrics? metrics) : ISystemMetricsService
+	{
+		public Task<SystemMetrics> GetAsync(CancellationToken cancellationToken = default)
+			=> metrics is null ? Task.FromException<SystemMetrics>(new HttpRequestException("offline")) : Task.FromResult(metrics);
 	}
 
 	private sealed class FakeProviderService(IReadOnlyList<Provider> providers) : FakeProviderServiceBase
