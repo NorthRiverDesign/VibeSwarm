@@ -231,6 +231,11 @@ namespace VibeSwarm.Web.Data.Migrations.MySql
                         .HasMaxLength(300)
                         .HasColumnType("varchar(300)");
 
+                    b.Property<bool>("KeepJobScreenshots")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(true);
+
                     b.Property<int>("MaxConcurrentJobs")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")

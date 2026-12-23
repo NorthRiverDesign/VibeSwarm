@@ -765,6 +765,11 @@ public class CopilotSdkProvider : SdkProviderBase
 						Content = toolOutput ?? "",
 						ToolName = toolName,
 						ToolOutput = toolOutput,
+						Images = (toolComplete.Data.Result?.Contents ?? [])
+							.OfType<ToolExecutionCompleteContentImage>()
+							.Select(image => ToolResultImage.Create(image.MimeType, image.Data))
+							.OfType<ToolResultImage>()
+							.ToList(),
 						Timestamp = DateTime.UtcNow
 					});
 

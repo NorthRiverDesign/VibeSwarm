@@ -1005,12 +1005,14 @@ public class ClaudeProvider : CliProviderBase
                                 && toolNamesById.TryGetValue(content.ToolUseId, out var toolName)
                                 ? toolName
                                 : content.ToolUseId;
+                            var toolResult = ToolResultReader.ReadClaude(content.Content);
                             result.Messages.Add(new ExecutionMessage
                             {
                                 Role = content.IsError == true ? "tool_error" : "tool_result",
-                                Content = content.Content ?? "",
+                                Content = toolResult.Text ?? "",
                                 ToolName = resolvedToolName,
-                                ToolOutput = content.Content,
+                                ToolOutput = toolResult.Text,
+                                Images = toolResult.Images,
                                 Timestamp = DateTime.UtcNow
                             });
                         }

@@ -8,6 +8,7 @@ using VibeSwarm.Shared.Inference;
 using VibeSwarm.Shared.Models;
 using VibeSwarm.Shared.Providers;
 using VibeSwarm.Shared.Services;
+using VibeSwarm.Shared.Utilities;
 using VibeSwarm.Shared.VersionControl;
 using VibeSwarm.Shared.VersionControl.Models;
 using VibeSwarm.Web.Services;
@@ -2083,6 +2084,29 @@ public sealed class JobExecutionSafetyTests : IDisposable
 		Assert.Equal("Nothing needed changing.", jobService.SavedMessages[0].Content);
 		Assert.Equal(startedAt.AddSeconds(1), jobService.SavedMessages[0].CreatedAt);
 		Assert.Equal("bash", jobService.SavedMessages[2].ToolName);
+	}
+
+	[Fact]
+	public async Task SaveRunMessagesAsync_SavesTheMessagesWhenTheirScreenshotsCannotBeKept()
+	{
+		// No database or project services: keeping the image fails.
+		var serviceProvider = new ServiceCollection().BuildServiceProvider();
+		var processingService = new JobProcessingService(
+			serviceProvider.GetRequiredService<IServiceScopeFactory>(),
+			NullLogger<JobProcessingService>.Instance,
+			new NoOpVersionControlService(),
+			projectEnvironmentCredentialService: new NoOpProjectEnvironmentCredentialService());
+		var jobService = new RecordingMessagesJobService();
+		var result = new ExecutionResult
+		{
+			Messages = [new ExecutionMessage { Role = "tool_result", ToolName = "Read", Images = [ToolResultImage.Create("image/png", "iVBORw0KGgo=")!] }]
+		};
+
+		var method = typeof(JobProcessingService).GetMethod("SaveRunMessagesAsync", BindingFlags.Instance | BindingFlags.NonPublic);
+		Assert.NotNull(method);
+		await (Task)method.Invoke(processingService, [jobService, Guid.NewGuid(), result])!;
+
+		Assert.Empty(Assert.Single(jobService.SavedMessages).Attachments);
 	}
 
 	[Fact]

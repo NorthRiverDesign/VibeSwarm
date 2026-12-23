@@ -13,7 +13,7 @@ namespace VibeSwarm.Web.Services;
 /// </summary>
 internal static class AttachmentFiles
 {
-	/// <summary>Where a job's follow-up attachments live, relative to the project's working path.</summary>
+	/// <summary>Where a job's follow-up attachments and kept screenshots live, relative to the project's working path.</summary>
 	public static readonly string JobAttachmentsFolder = Path.Combine(".vibeswarm", "job-attachments");
 
 	public sealed record StoredFile(string FileName, string? ContentType, string RelativePath, string FullPath, long SizeBytes);
@@ -162,7 +162,7 @@ internal static class AttachmentFiles
 		return sb.ToString().TrimEnd();
 	}
 
-	/// <summary>The folder holding a job's follow-up attachments, or one follow-up's when <paramref name="messageId"/> is given.</summary>
+	/// <summary>The folder holding a job's attachments, or one follow-up's when <paramref name="messageId"/> is given.</summary>
 	public static string GetJobDirectory(string workingPath, Guid jobId, Guid? messageId = null)
 	{
 		var jobDirectory = Path.Combine(workingPath, JobAttachmentsFolder, jobId.ToString("N"));
@@ -170,7 +170,7 @@ internal static class AttachmentFiles
 	}
 
 	/// <summary>
-	/// Removes deleted jobs' follow-up attachments from their projects' checkouts, best effort: the
+	/// Removes deleted jobs' attachments, screenshots included, from their projects' checkouts, best effort: the
 	/// jobs are already gone, so nothing here may fail the delete.
 	/// </summary>
 	public static async Task DeleteJobFilesAsync(VibeSwarmDbContext dbContext, IReadOnlyCollection<(Guid JobId, Guid ProjectId)> jobs)

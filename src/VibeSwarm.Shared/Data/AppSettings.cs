@@ -70,6 +70,13 @@ public class AppSettings
 	public bool EnableBrowserTools { get; set; } = true;
 
 	/// <summary>
+	/// Whether the images a run's tools return, such as screenshots, are saved with its messages so
+	/// they still show once the job finishes. They are deleted with the job. When off, they show only
+	/// while the job runs.
+	/// </summary>
+	public bool KeepJobScreenshots { get; set; } = true;
+
+	/// <summary>
 	/// Whether an inference model answers an agent's question, so the job carries on instead of
 	/// waiting for the user: one the agent stops to ask mid-run, or one it ends its run with ("Should
 	/// I also…?"), which continues the same session. Needs an enabled inference provider; questions

@@ -125,6 +125,10 @@ when VibeSwarm can use `sudo` without a password. A system Chromium (such as Deb
 `chromium` package on a Raspberry Pi) works too. Turn off **Give every job a browser** to keep
 it to projects with a web environment and jobs given a credential.
 
+Screenshots an agent takes or opens show in the job's **Messages** tab; tap one to see it full
+size. They are saved with the job, in the project's git-ignored `.vibeswarm` folder, and deleted
+with it. Turn off **Settings > General > Keep screenshots** to show them only while a job runs.
+
 ### Environments
 
 A project's **Environments** tell jobs where the app really runs: deployed URLs, release pages,

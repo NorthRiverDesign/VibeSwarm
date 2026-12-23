@@ -42,12 +42,13 @@ public class JobMessage
 	[NotMapped]
 	public MessageDisplayVariant DisplayVariant { get; set; } = MessageDisplayVariant.Standard;
 
-	/// <summary>Files the user attached to this message (a follow-up's pasted images and files).</summary>
+	/// <summary>Files the user attached to this message (a follow-up's pasted images and files), or
+	/// the images a tool result returned, such as screenshots.</summary>
 	public ICollection<JobMessageAttachment> Attachments { get; set; } = new List<JobMessageAttachment>();
 }
 
 /// <summary>
-/// A file the user attached to a job message. The file lives under the project's git-ignored
+/// A file the user attached to a job message, or an image a tool returned in it. The file lives under the project's git-ignored
 /// <c>.vibeswarm/job-attachments</c> folder, at <see cref="RelativePath"/> from the working path.
 /// </summary>
 public class JobMessageAttachment

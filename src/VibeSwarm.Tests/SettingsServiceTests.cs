@@ -39,6 +39,7 @@ public sealed class SettingsServiceTests : IDisposable
 			EnableCommitAttribution = false,
 			EnableHttps = true,
 			EnableBrowserTools = false,
+			KeepJobScreenshots = false,
 			CriticalErrorLogRetentionDays = 45,
 			CriticalErrorLogMaxEntries = 350,
 			IdeaImplementationPromptTemplate = "Implement {{idea}}",
@@ -55,6 +56,7 @@ public sealed class SettingsServiceTests : IDisposable
 		Assert.False(saved.EnableCommitAttribution);
 		Assert.True(saved.EnableHttps);
 		Assert.False(saved.EnableBrowserTools);
+		Assert.False(saved.KeepJobScreenshots);
 		Assert.Equal(45, saved.CriticalErrorLogRetentionDays);
 		Assert.Equal(350, saved.CriticalErrorLogMaxEntries);
 		Assert.Equal("Implement {{idea}}", saved.IdeaImplementationPromptTemplate);
@@ -73,6 +75,7 @@ public sealed class SettingsServiceTests : IDisposable
 		Assert.True(settings.EnableCommitAttribution);
 		Assert.False(settings.EnableHttps);
 		Assert.True(settings.EnableBrowserTools);
+		Assert.True(settings.KeepJobScreenshots);
 	}
 
 	[Fact]

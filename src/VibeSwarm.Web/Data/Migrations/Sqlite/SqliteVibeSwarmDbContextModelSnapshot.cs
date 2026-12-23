@@ -222,6 +222,11 @@ namespace VibeSwarm.Web.Data.Migrations.Sqlite
                         .HasMaxLength(300)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("KeepJobScreenshots")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(true);
+
                     b.Property<int>("MaxConcurrentJobs")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER")

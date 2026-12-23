@@ -2107,6 +2107,60 @@ public sealed class JobSessionPanelTests
 		Assert.Contains("2 KB", cut.Markup);
 	}
 
+	[Theory]
+	[InlineData(1)]
+	[InlineData(3)]
+	public void JobSessionPanel_Bunit_ShowsAFinishedJobsScreenshotsOutsideTheCollapsedCalls(int toolCalls)
+	{
+		using var context = new BunitContext();
+		context.JSInterop.Mode = JSRuntimeMode.Loose;
+		var startedAt = DateTime.UtcNow.AddMinutes(-5);
+		var imageIds = new List<Guid>();
+		var messages = new List<JobMessage>();
+		for (var call = 0; call < toolCalls; call++)
+		{
+			var imageId = Guid.NewGuid();
+			imageIds.Add(imageId);
+			messages.Add(new JobMessage
+			{
+				Id = Guid.NewGuid(),
+				Role = MessageRole.ToolUse,
+				Content = "Read",
+				ToolName = "Read",
+				ToolInput = $$"""{"file_path":"/tmp/shots/page-{{call}}.png"}""",
+				CreatedAt = startedAt.AddSeconds(call * 2)
+			});
+			messages.Add(new JobMessage
+			{
+				Id = Guid.NewGuid(),
+				Role = MessageRole.ToolResult,
+				Content = string.Empty,
+				ToolName = "Read",
+				ToolOutput = string.Empty,
+				CreatedAt = startedAt.AddSeconds(call * 2 + 1),
+				Attachments = [new JobMessageAttachment { Id = imageId, FileName = "screenshot.png", ContentType = "image/png", RelativePath = "x/screenshot.png", SizeBytes = 2048 }]
+			});
+		}
+
+		var cut = context.Render<JobSessionPanel>(parameters => parameters
+			.Add(panel => panel.Status, JobStatus.Completed)
+			.Add(panel => panel.Messages, messages));
+
+		Assert.Equal(
+			imageIds.Select(id => $"/api/jobs/attachments/{id}"),
+			cut.FindAll("img").Select(image => image.GetAttribute("src")));
+		// In view without opening anything.
+		Assert.Empty(cut.FindAll("details img"));
+
+		cut.Find("button[aria-label='View page-0.png']").Click();
+
+		var opened = cut.Find("dialog img");
+		Assert.Equal($"/api/jobs/attachments/{imageIds[0]}", opened.GetAttribute("src"));
+		Assert.Contains("max-w-100", opened.ClassList);
+		cut.Find("dialog button[aria-label='Actual size']").Click();
+		Assert.DoesNotContain("max-w-100", cut.Find("dialog img").ClassList);
+	}
+
 	[Fact]
 	public void JobSessionPanel_Bunit_ShowsFollowUpInputForStalledJob()
 	{

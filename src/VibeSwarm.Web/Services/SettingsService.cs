@@ -266,6 +266,7 @@ public class SettingsService : ISettingsService
 			existing.EnableCommitAttribution = settings.EnableCommitAttribution;
 			existing.EnableHttps = settings.EnableHttps;
 			existing.EnableBrowserTools = settings.EnableBrowserTools;
+			existing.KeepJobScreenshots = settings.KeepJobScreenshots;
 			existing.InferenceAnswersAgentQuestions = settings.InferenceAnswersAgentQuestions;
 			existing.CriticalErrorLogRetentionDays = NormalizeCriticalErrorLogRetentionDays(settings.CriticalErrorLogRetentionDays);
 			existing.CriticalErrorLogMaxEntries = NormalizeCriticalErrorLogMaxEntries(settings.CriticalErrorLogMaxEntries);

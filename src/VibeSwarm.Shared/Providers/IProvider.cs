@@ -1,4 +1,5 @@
 using VibeSwarm.Shared.Services;
+using VibeSwarm.Shared.Utilities;
 
 namespace VibeSwarm.Shared.Providers;
 
@@ -185,6 +186,9 @@ public class ExecutionMessage
     public string? ToolName { get; set; }
     public string? ToolInput { get; set; }
     public string? ToolOutput { get; set; }
+
+    /// <summary>The images a tool returned, such as screenshots. <see cref="ToolOutput"/> holds only its text.</summary>
+    public IReadOnlyList<ToolResultImage> Images { get; set; } = [];
 }
 
 public class ExecutionProgress
