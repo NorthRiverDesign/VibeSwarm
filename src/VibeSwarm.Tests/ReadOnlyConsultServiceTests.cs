@@ -52,6 +52,7 @@ public sealed class ReadOnlyConsultServiceTests : IDisposable
 		Assert.Equal("/tmp/repo", run.Options.WorkingDirectory);
 		Assert.Equal("Be strict", run.Options.AppendSystemPrompt);
 		Assert.Equal(ProviderPlanningHelper.PlanningDisallowedTools, run.Options.DisallowedTools);
+		Assert.Equal(jobId.ToString(), run.Options.EnvironmentVariables?[JobProcessTag.VariableName]);
 		Assert.Equal((provider.Id, (Guid?)jobId), Assert.Single(usage.Recorded));
 	}
 

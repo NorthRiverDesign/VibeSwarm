@@ -989,7 +989,9 @@ public partial class JobProcessingService
                             Title = job.Title,
                             AttachedFiles = attachedFiles,
                             AppendSystemPrompt = systemPromptRules,
-                            EnvironmentVariables = jobEnvironmentVariables,
+                            EnvironmentVariables = provider.ConnectionMode == ProviderConnectionMode.CLI
+                                ? JobProcessTag.AddTo(jobEnvironmentVariables, job.Id)
+                                : jobEnvironmentVariables,
                             PreassignedSessionId = preassignedSessionId,
                             SessionName = job.Title,
                             EnableOneHourPromptCache = wantsOneHourCache,

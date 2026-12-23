@@ -67,6 +67,10 @@ else
 	[Parameter]
 	public string? AttentionLine { get; set; }
 
+	/// <summary>A further quiet line, below the second one.</summary>
+	[Parameter]
+	public RenderFragment? Detail { get; set; }
+
 	/// <summary>Short status text or a control at the end of the row.</summary>
 	[Parameter]
 	public RenderFragment? Trailing { get; set; }
@@ -124,6 +128,7 @@ else
 			{
 				<span class="d-block small fg-1 text-truncate">@Subtitle</span>
 			}
+			@Detail
 		</span>
 		@Trailing
 	};

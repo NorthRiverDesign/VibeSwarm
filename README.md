@@ -72,6 +72,18 @@ pauses work when a window is exhausted.
   are reported as **Unmetered**: no meter is drawn, and they are never paused for exhaustion,
   since there is no window to wait for.
 
+### System metrics
+
+On a Linux host the dashboard shows how busy the machine is, and what each running job and
+project uses of it: CPU, memory and network, refreshed every five seconds while the page is open.
+CPU is a share of all cores together, for the host and for jobs, so the two compare directly.
+
+A job's figures cover its CLI and everything the CLI started, found by the `VIBESWARM_JOB_ID`
+variable each CLI run gets. A build server that stays in the background counts for the job that
+started it, even when a later job's build uses it. Jobs on an SDK connection show no figures. Network counts TCP
+traffic with other machines and needs `ss` (iproute2); connections that open and close between two
+readings are missed.
+
 ### Claude Code models and advisor
 
 Claude Code providers offer the CLI's aliases (`sonnet`, `opus`, `haiku`, `fable`), which always

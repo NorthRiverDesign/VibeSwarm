@@ -27,6 +27,10 @@
 					{
 						<span class="d-block small fg-2 text-truncate">@item.Job.CurrentActivity</span>
 					}
+					@if (SystemMetrics?.GetJobUsage(item.Job.Id) is { } usage)
+					{
+						<ResourceUsageLine Usage="@usage" />
+					}
 				</span>
 				<i class="bi bi-chevron-right fg-2 flex-shrink-0"></i>
 			</a>
@@ -37,6 +41,9 @@
 @code {
 	[Parameter]
 	public IReadOnlyList<DashboardRunningJobInfo> Items { get; set; } = [];
+
+	[Parameter]
+	public SystemMetrics? SystemMetrics { get; set; }
 
 	private static string GetStartedDisplay(JobSummary job)
 	{

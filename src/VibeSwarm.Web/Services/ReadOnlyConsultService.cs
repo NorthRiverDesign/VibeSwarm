@@ -138,6 +138,9 @@ public sealed class ReadOnlyConsultService : IReadOnlyConsultService
 			new ExecutionOptions
 			{
 				WorkingDirectory = request.WorkingDirectory,
+				EnvironmentVariables = request.JobId is Guid jobId && provider.ConnectionMode == ProviderConnectionMode.CLI
+					? JobProcessTag.AddTo(null, jobId)
+					: null,
 				UseBareMode = provider.Type == ProviderType.Claude && provider.ConnectionMode == ProviderConnectionMode.CLI,
 				Model = request.Target.ModelId,
 				ReasoningEffort = request.Target.ReasoningEffort,

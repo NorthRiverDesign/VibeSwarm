@@ -387,7 +387,17 @@ public static class PlatformHelper
 		}
 	}
 
-	internal readonly record struct UnixProcessStat(int ProcessId, int ParentProcessId, int ProcessGroupId, char State, ulong StartTime);
+	public readonly record struct UnixProcessStat(int ProcessId, int ParentProcessId, int ProcessGroupId, char State, ulong StartTime)
+	{
+		/// <summary>The command name; it changes when the process runs another program.</summary>
+		public string Name { get; init; } = string.Empty;
+
+		/// <summary>CPU time in clock ticks, with that of the children it has waited for.</summary>
+		public long CpuTicks { get; init; }
+
+		/// <summary>Memory pages in RAM, those shared with other processes included.</summary>
+		public long ResidentPages { get; init; }
+	}
 
 	/// <summary>The process and all its descendants, read from /proc; empty without /proc.</summary>
 	internal static List<UnixProcessStat> SnapshotProcessTree(int rootProcessId)
@@ -398,24 +408,8 @@ public static class PlatformHelper
 		}
 
 		var childrenByParent = new Dictionary<int, List<UnixProcessStat>>();
-		IEnumerable<string> entries;
-		try
+		foreach (var stat in ReadProcessStats())
 		{
-			entries = Directory.EnumerateDirectories("/proc");
-		}
-		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-		{
-			return [root];
-		}
-
-		foreach (var entry in entries)
-		{
-			if (!int.TryParse(Path.GetFileName(entry), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var processId)
-				|| ReadProcessStat(processId) is not { } stat)
-			{
-				continue;
-			}
-
 			if (!childrenByParent.TryGetValue(stat.ParentProcessId, out var siblings))
 			{
 				childrenByParent[stat.ParentProcessId] = siblings = [];
@@ -442,6 +436,28 @@ public static class PlatformHelper
 		}
 
 		return tree;
+	}
+
+	/// <summary>Every process on the host, read from /proc; empty without /proc.</summary>
+	public static List<UnixProcessStat> ReadProcessStats()
+	{
+		var stats = new List<UnixProcessStat>();
+		try
+		{
+			foreach (var entry in Directory.EnumerateDirectories("/proc"))
+			{
+				if (int.TryParse(Path.GetFileName(entry), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var processId)
+					&& ReadProcessStat(processId) is { } stat)
+				{
+					stats.Add(stat);
+				}
+			}
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		{
+		}
+
+		return stats;
 	}
 
 	internal static UnixProcessStat? ReadProcessStat(int processId)
@@ -482,7 +498,20 @@ public static class PlatformHelper
 			return null;
 		}
 
-		return new UnixProcessStat(processId, parentProcessId, processGroupId, fields[0][0], startTime);
+		// utime(14) stime(15) cutime(16) cstime(17) ... rss(24)
+		var cpuTicks = 0L;
+		foreach (var field in fields.AsSpan(11, 4))
+		{
+			cpuTicks += long.TryParse(field, System.Globalization.NumberStyles.AllowLeadingSign, invariant, out var ticks) ? ticks : 0;
+		}
+		var residentPages = fields.Length > 21 && long.TryParse(fields[21], System.Globalization.NumberStyles.None, invariant, out var pages) ? pages : 0;
+
+		return new UnixProcessStat(processId, parentProcessId, processGroupId, fields[0][0], startTime)
+		{
+			Name = stat[(open + 1)..close],
+			CpuTicks = cpuTicks,
+			ResidentPages = residentPages
+		};
 	}
 
 	/// <summary>Running and still the same process: a reused PID has another start time; a zombie has exited.</summary>

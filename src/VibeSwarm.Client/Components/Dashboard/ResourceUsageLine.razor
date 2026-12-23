@@ -1,0 +1,35 @@
+
+@* What a job's or a project's processes use: CPU, memory and network. It wraps rather than
+   truncates, so a phone shows every figure. *@
+
+<span class="d-flex flex-wrap column-gap-3 small fg-2 tabular-nums">
+	@if (Usage.CpuPercent is double cpuPercent)
+	{
+		<span class="text-nowrap">CPU @FormatPercent(cpuPercent)</span>
+	}
+	<span class="text-nowrap"><span class="visually-hidden">Memory </span>@FormatMemory(Usage.MemoryBytes)</span>
+	@if (Usage.ReceivedBytesPerSecond is double received && Usage.SentBytesPerSecond is double sent)
+	{
+		<span class="d-flex column-gap-3 text-nowrap">
+			<span><span aria-hidden="true">↓</span><span class="visually-hidden">Download </span> @FormatRate(received)</span>
+			<span><span aria-hidden="true">↑</span><span class="visually-hidden">Upload </span> @FormatRate(sent)</span>
+		</span>
+	}
+</span>
+
+@code {
+	[Parameter, EditorRequired]
+	public ResourceUsage Usage { get; set; } = new();
+
+	/// <summary>Whole percents; work too light to round up to one still shows as some.</summary>
+	internal static string FormatPercent(double percent)
+		=> percent is > 0 and < 1 ? "<1%" : $"{Math.Round(percent)}%";
+
+	/// <summary>Whole megabytes, so the figures stay short and don't flicker.</summary>
+	internal static string FormatMemory(long bytes) => SettingsDatabaseTab.FormatBytes(RoundTo(bytes, 1 << 20));
+
+	private static string FormatRate(double bytesPerSecond)
+		=> $"{SettingsDatabaseTab.FormatBytes(bytesPerSecond < 1024 ? (long)bytesPerSecond : RoundTo(bytesPerSecond, 1024))}/s";
+
+	private static long RoundTo(double bytes, long unit) => (long)Math.Round(bytes / unit) * unit;
+}

@@ -665,6 +665,66 @@ public sealed class JobExecutionSafetyTests : IDisposable
 		Assert.Null(persistedJob.ResumeFromStatus);
 	}
 
+	/// <summary>
+	/// The dashboard finds a job's processes by the tag. The Copilot SDK replaces the CLI's whole
+	/// environment with the variables it is given, so an SDK run must go without.
+	/// </summary>
+	[Theory]
+	[InlineData(ProviderConnectionMode.CLI, true)]
+	[InlineData(ProviderConnectionMode.SDK, false)]
+	public async Task ProcessJobAsync_TagsOnlyACliRunsProcessesWithTheJob(ProviderConnectionMode connectionMode, bool isTagged)
+	{
+		var workingPath = Directory.CreateTempSubdirectory("vibeswarm-process-tag-").FullName;
+		var jobId = Guid.NewGuid();
+		Provider providerConfig;
+		await using (var setupContext = CreateDbContext())
+		{
+			var project = new Project { Id = Guid.NewGuid(), Name = "Tag Project", WorkingPath = workingPath };
+			providerConfig = new Provider { Id = Guid.NewGuid(), Name = "Copilot", Type = ProviderType.Copilot, ConnectionMode = connectionMode, IsEnabled = true };
+			setupContext.AddRange(project, providerConfig, new Job
+			{
+				Id = jobId,
+				ProjectId = project.Id,
+				ProviderId = providerConfig.Id,
+				GoalPrompt = "Add a settings page",
+				Status = JobStatus.New
+			});
+			await setupContext.SaveChangesAsync();
+		}
+
+		var agent = new RecordingProvider { Id = providerConfig.Id, Type = providerConfig.Type, ConnectionMode = connectionMode };
+		var services = new ServiceCollection();
+		services.AddDbContext<VibeSwarmDbContext>(options => options.UseSqlite(_connection));
+		services.AddSingleton<IProjectMemoryService, NoOpProjectMemoryService>();
+		services.AddSingleton<IJobService>(new StubJobService(isCancellationRequested: false));
+		services.AddSingleton<IProviderService>(new StubProviderService());
+		var processingService = new JobProcessingService(
+			services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
+			NullLogger<JobProcessingService>.Instance,
+			new NotARepositoryVersionControlService(),
+			projectEnvironmentCredentialService: new NoOpProjectEnvironmentCredentialService())
+		{
+			ProviderFactoryOverride = _ => agent
+		};
+
+		try
+		{
+			await using var executionContext = CreateDbContext();
+			var job = await executionContext.Jobs.Include(j => j.Project).Include(j => j.Provider).SingleAsync(j => j.Id == jobId);
+			await InvokeProcessJobAsync(processingService, job, new StubJobService(isCancellationRequested: false), new StubProviderService(), executionContext, withJobCancellation: true)
+				.WaitAsync(TimeSpan.FromSeconds(60));
+		}
+		finally
+		{
+			Directory.Delete(workingPath, recursive: true);
+		}
+
+		Assert.NotEmpty(agent.Runs);
+		Assert.All(agent.Runs, run => Assert.Equal(
+			isTagged ? jobId.ToString() : null,
+			run.Options.EnvironmentVariables?.GetValueOrDefault(JobProcessTag.VariableName)));
+	}
+
 	[Fact]
 	public async Task ProcessJobAsync_InferenceAnswersTheAgentsQuestion_AndTheJobCarriesOn()
 	{
