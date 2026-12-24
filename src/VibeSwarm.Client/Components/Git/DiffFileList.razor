@@ -1,29 +1,48 @@
-@* The files of a diff, each opening onto its changes. The parent holds which are open, so that
-   <DiffExpandButtons> can sit wherever its layout needs them. *@
+@* The files of a diff as a folder tree, each file opening onto its changes. The parent holds which
+   files are open, so that <DiffExpandButtons> can sit wherever its layout needs them; the folders
+   an open file is in are always open. Only open files draw their diff, which can be huge. *@
 
-<Accordion Framed="Framed" Class="@(MaxHeight != null ? "overflow-y-auto" : null)" style="@(MaxHeight != null ? $"max-height: {MaxHeight};" : null)">
-	@foreach (var (file, index) in Files.Select((file, index) => (file, index)))
+<GroupedList Flush="true" Class="@($"{(Framed ? "border rounded-9" : null)} {(MaxHeight != null ? "overflow-y-auto" : null)}")" style="@(MaxHeight != null ? $"max-height: {MaxHeight};" : null)">
+	@foreach (var row in _tree.GetRows(IsOpen))
 	{
-		<AccordionItem IsOpen="@Expanded.Contains(index)" OnToggle="() => ToggleAsync(index)" Flush="true" HeaderClass="py-3 px-5 gap-3">
-			<Header>
+		if (row.Folder is { } folder)
+		{
+			var isOpen = IsOpen(folder);
+			<ListItem @key="folder.Path" Class="tree-row" style="@GetDepthStyle(row)" title="@folder.Path"
+					  aria-expanded="@(isOpen ? "true" : "false")" OnClick="() => ToggleFolderAsync(folder)">
 				<Inline As="span" Gap="Space.Small" Class="flex-grow-1 min-w-0">
-					<DiffFileIcon File="file" />
-					<Note Tone="Tone.Default" Truncate="true" Mono="true" Class="flex-grow-1 min-w-0" title="@file.FileName">@file.FileName</Note>
-					<LineChanges Added="file.Additions" Deleted="file.Deletions" Class="flex-shrink-0" />
+					<Icon Name="@(isOpen ? "folder2-open" : "folder2")" Tone="Tone.Muted" Class="flex-shrink-0" />
+					<Note Tone="Tone.Default" Mono="true" Break="true" Class="flex-grow-1 min-w-0">@folder.Name</Note>
+					<Note Class="flex-shrink-0">@folder.AllFiles.Count file@(folder.AllFiles.Count == 1 ? "" : "s")</Note>
+					<LineChanges Added="folder.Additions" Deleted="folder.Deletions" Class="flex-shrink-0" />
 				</Inline>
-			</Header>
-			<ChildContent>
-				<DiffText Diff="@file.DiffContent" IsDeleted="@(file.IsDeleted && !ShowDeletedText)" MaxHeight="@DiffMaxHeight" />
-				@if (FileFooter != null)
-				{
-					<div class="border-top p-5">
-						@FileFooter(file)
-					</div>
-				}
-			</ChildContent>
-		</AccordionItem>
+				<Icon Name="@(isOpen ? "chevron-up" : "chevron-down")" Tone="Tone.Faint" Class="flex-shrink-0" />
+			</ListItem>
+		}
+		else if (row.File is { File: var file } entry)
+		{
+			<ExpandableRow @key="entry.Index" IsExpanded="Expanded.Contains(entry.Index)" OnToggled="() => ToggleFileAsync(entry.Index)"
+						   Flush="true" Class="tree-row" style="@GetDepthStyle(row)" title="@file.FileName">
+				<Row>
+					<Inline As="span" Gap="Space.Small" Class="flex-grow-1 min-w-0">
+						<DiffFileIcon File="file" />
+						<Note Tone="Tone.Default" Mono="true" Break="true" Class="flex-grow-1 min-w-0">@entry.Name</Note>
+						<LineChanges Added="file.Additions" Deleted="file.Deletions" Class="flex-shrink-0" />
+					</Inline>
+				</Row>
+				<ChildContent>
+					<DiffText Diff="@file.DiffContent" IsDeleted="@(file.IsDeleted && !ShowDeletedText)" MaxHeight="@DiffMaxHeight" />
+					@if (FileFooter != null)
+					{
+						<div class="border-top p-5">
+							@FileFooter(file)
+						</div>
+					}
+				</ChildContent>
+			</ExpandableRow>
+		}
 	}
-</Accordion>
+</GroupedList>
 
 @code {
 	[Parameter, EditorRequired]
@@ -36,6 +55,7 @@
 	[Parameter]
 	public EventCallback<HashSet<int>> ExpandedChanged { get; set; }
 
+	/// <summary>Draws a border around the list, for one that isn't already in a card.</summary>
 	[Parameter]
 	public bool Framed { get; set; }
 
@@ -55,8 +75,46 @@
 	[Parameter]
 	public RenderFragment<DiffFile>? FileFooter { get; set; }
 
-	private Task ToggleAsync(int index)
+	private IReadOnlyList<DiffFile>? _treeFiles;
+	private DiffTree _tree = new([]);
+
+	// The folders opened or closed by hand, by path, so they stay that way when the diff reloads.
+	private readonly Dictionary<string, bool> _folderChoices = new(StringComparer.Ordinal);
+
+	protected override void OnParametersSet()
 	{
+		if (!ReferenceEquals(_treeFiles, Files))
+		{
+			_treeFiles = Files;
+			_tree = new DiffTree(Files);
+		}
+	}
+
+	private static string GetDepthStyle(DiffTreeRow row) => $"--vs-tree-depth: {row.Depth};";
+
+	private bool IsOpen(DiffTreeFolder folder)
+		=> folder.AllFiles.Any(Expanded.Contains)
+			|| (_folderChoices.TryGetValue(folder.Path, out var isOpen) ? isOpen : _tree.StartsOpen(folder));
+
+	/// <summary>Closing a folder closes the files in it too.</summary>
+	private async Task ToggleFolderAsync(DiffTreeFolder folder)
+	{
+		var open = !IsOpen(folder);
+		_folderChoices[folder.Path] = open;
+		if (!open && folder.AllFiles.Any(Expanded.Contains))
+		{
+			await ExpandedChanged.InvokeAsync(Expanded.Except(folder.AllFiles).ToHashSet());
+		}
+	}
+
+	private Task ToggleFileAsync(int index)
+	{
+		// Closing the last open file of a folder must not close the folder around it.
+		foreach (var folder in _tree.GetFoldersOf(index))
+		{
+			_folderChoices[folder.Path] = true;
+		}
+
 		var expanded = new HashSet<int>(Expanded);
 		if (!expanded.Remove(index))
 		{

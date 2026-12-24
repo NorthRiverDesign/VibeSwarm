@@ -15,27 +15,35 @@ public sealed class GitDiffViewerTests
 		var cut = context.Render<GitDiffViewer>(parameters => parameters
 			.Add(viewer => viewer.DiffFiles, CreateDiffFiles()));
 
-		var panels = cut.FindAll("details.accordion-item");
-		Assert.True(panels[0].HasAttribute("open"));
-		Assert.False(panels[1].HasAttribute("open"));
+		Assert.Equal("true", FindFile(cut, "First.cs").GetAttribute("aria-expanded"));
+		Assert.Equal("false", FindFile(cut, "Second.cs").GetAttribute("aria-expanded"));
 
 		cut.FindAll("button")
 			.Single(button => button.GetAttribute("title") == "Expand all files")
 			.Click();
 
-		foreach (var panel in cut.FindAll("details.accordion-item"))
-		{
-			Assert.True(panel.HasAttribute("open"));
-		}
+		Assert.Equal("true", FindFile(cut, "First.cs").GetAttribute("aria-expanded"));
+		Assert.Equal("true", FindFile(cut, "Second.cs").GetAttribute("aria-expanded"));
 
 		cut.FindAll("button")
 			.Single(button => button.GetAttribute("title") == "Collapse all files")
 			.Click();
 
-		foreach (var panel in cut.FindAll("details.accordion-item"))
-		{
-			Assert.False(panel.HasAttribute("open"));
-		}
+		Assert.Equal("false", FindFile(cut, "First.cs").GetAttribute("aria-expanded"));
+		Assert.Equal("false", FindFile(cut, "Second.cs").GetAttribute("aria-expanded"));
+	}
+
+	[Fact]
+	public void GitDiffViewer_Bunit_KeepsFilesClosed_WhenTheParentRefreshes()
+	{
+		using var context = new BunitContext();
+		var cut = context.Render<GitDiffViewer>(parameters => parameters
+			.Add(viewer => viewer.DiffFiles, CreateDiffFiles()));
+
+		FindFile(cut, "First.cs").Click();
+		cut.Render(parameters => parameters.Add(viewer => viewer.IsCommitted, true));
+
+		Assert.Equal("false", FindFile(cut, "First.cs").GetAttribute("aria-expanded"));
 	}
 
 	[Fact]
@@ -58,7 +66,7 @@ public sealed class GitDiffViewerTests
 			.Click();
 
 		Assert.False(visibleState ?? true);
-		Assert.Empty(cut.FindAll(".accordion"));
+		Assert.Empty(cut.FindAll(".list-group"));
 		Assert.Contains("Show", cut.Markup);
 	}
 
@@ -142,6 +150,9 @@ public sealed class GitDiffViewerTests
 		Assert.Contains("Conflicted Files", cut.Markup);
 		Assert.Contains("Editor for src/First.cs", cut.Markup);
 	}
+
+	private static AngleSharp.Dom.IElement FindFile(IRenderedComponent<GitDiffViewer> cut, string name)
+		=> cut.Find($"button[title$='/{name}']");
 
 	private static List<DiffFile> CreateDiffFiles()
 	{

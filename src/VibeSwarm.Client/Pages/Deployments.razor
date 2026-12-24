@@ -1,0 +1,206 @@
+@page "/deployments"
+@attribute [Authorize]
+@implements IDisposable
+@inject IProjectReleaseService ReleaseService
+@inject NotificationService NotificationService
+
+@* Every project with changes on its development branch that its release branch doesn't have.
+   Deploys run on the server, so the page only starts them and then watches. *@
+
+<PageHeader Title="Deployments" Subtitle="Changes waiting to go from each project's development branch to its release branch.">
+	<Actions>
+		@if (Deployable.Count > 0)
+		{
+			<Button Icon="rocket-takeoff" Text="Deploy All" Tone="Tone.Primary" OnClick="() => Confirm(Deployable)" />
+		}
+	</Actions>
+</PageHeader>
+
+@if (_loadError != null)
+{
+	<Alert Tone="Tone.Warning" Message="@_loadError" Class="mb-5" />
+}
+
+@if (_deployments == null)
+{
+	@if (_loadError == null)
+	{
+		<LoadingSpinner Text="Checking what's waiting to deploy..." />
+	}
+}
+else if (_deployments.Count == 0)
+{
+	<EmptyState Icon="rocket-takeoff" Title="Nothing to deploy"
+				Message="A project shows here when its development branch has changes its release branch doesn't. Set both branches in the project's settings.">
+		<Button Text="View projects" Size="ButtonSize.Small" Href="/projects" />
+	</EmptyState>
+}
+else
+{
+	<Stack As="section" Gap="Space.Small" aria-label="Waiting to deploy">
+		<SectionHeader Title="@($"Waiting to deploy · {_deployments.Count}")" />
+		<GroupedList>
+			@foreach (var deployment in _deployments)
+			{
+				<DeploymentRow @key="deployment.ProjectId" Deployment="deployment" OnDeploy="project => Confirm([project])" />
+			}
+		</GroupedList>
+	</Stack>
+}
+
+<ConfirmationModal @bind-IsVisible="_showConfirm" Title="@(_confirming.Count == 1 ? $"Deploy · {_confirming[0].ProjectName}" : "Deploy All")"
+				   Message="@GetConfirmMessage()"
+				   SubMessage="Your CI/CD ships it from there. If the branches conflict, nothing is pushed and a provider resolves the conflicts first."
+				   ConfirmText="@(_confirming.Count == 1 ? "Deploy" : "Deploy All")" Tone="Tone.Primary" IsProcessing="_isStarting" ErrorMessage="@_startError"
+				   OnConfirm="StartAsync" />
+
+@code {
+	private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(15);
+	private static readonly TimeSpan DeployingRefreshInterval = TimeSpan.FromSeconds(2);
+
+	private readonly CancellationTokenSource _disposed = new();
+	// The deploys started here whose outcome hasn't been reported yet.
+	private readonly Dictionary<Guid, string> _started = [];
+	private readonly List<string> _deployed = [];
+	private List<ProjectDeployment>? _deployments;
+	private List<ProjectDeployment> _confirming = [];
+	private DateTime _loadedAt;
+	private string? _loadError;
+	private string? _startError;
+	private bool _showConfirm;
+	private bool _isStarting;
+
+	private List<ProjectDeployment> Deployable => _deployments?.Where(deployment => deployment.CanDeploy).ToList() ?? [];
+
+	protected override async Task OnInitializedAsync()
+	{
+		await LoadAsync();
+		_ = RefreshUntilDisposedAsync();
+	}
+
+	private async Task RefreshUntilDisposedAsync()
+	{
+		try
+		{
+			while (!_disposed.IsCancellationRequested)
+			{
+				// Wakes often either way, so a deploy started during a long wait is followed at once.
+				await Task.Delay(DeployingRefreshInterval, _disposed.Token);
+				var isDeploying = _started.Count > 0 || _deployments?.Any(deployment => deployment.IsDeploying) == true;
+				if (!isDeploying && DateTime.UtcNow - _loadedAt < RefreshInterval)
+				{
+					continue;
+				}
+
+				await InvokeAsync(async () =>
+				{
+					await LoadAsync();
+					StateHasChanged();
+				});
+			}
+		}
+		catch (OperationCanceledException)
+		{
+		}
+	}
+
+	private async Task LoadAsync()
+	{
+		_loadedAt = DateTime.UtcNow;
+		try
+		{
+			_deployments = await ReleaseService.GetDeploymentsAsync(_disposed.Token);
+			_loadError = null;
+		}
+		catch (Exception ex)
+		{
+			_loadError = _disposed.IsCancellationRequested ? null : $"Couldn't check what's waiting to deploy: {ex.Message}";
+			return;
+		}
+
+		ReportFinished(_deployments);
+	}
+
+	private void Confirm(List<ProjectDeployment> deployments)
+	{
+		_confirming = deployments;
+		_startError = null;
+		_showConfirm = true;
+	}
+
+	private string GetConfirmMessage() => _confirming switch
+	{
+		[] => string.Empty,
+		[var only] => $"Merge {DeploymentRow.CountText(only.PendingCount, "change")} from {only.DevelopmentBranch} into {only.ReleaseBranch} and push it?",
+		_ => $"Merge and push the waiting changes of {_confirming.Count} projects? {string.Join(", ", _confirming.Select(deployment => deployment.ProjectName))}."
+	};
+
+	private async Task StartAsync()
+	{
+		if (_isStarting)
+		{
+			return;
+		}
+
+		_isStarting = true;
+		try
+		{
+			await ReleaseService.StartDeploysAsync(_confirming.Select(deployment => deployment.ProjectId).ToList());
+			foreach (var deployment in _confirming)
+			{
+				_started[deployment.ProjectId] = deployment.ProjectName;
+				// Until the next refresh says so itself.
+				deployment.IsDeploying = true;
+			}
+
+			_showConfirm = false;
+		}
+		catch (Exception ex)
+		{
+			_startError = $"Couldn't start: {ex.Message}";
+			return;
+		}
+		finally
+		{
+			_isStarting = false;
+		}
+
+		await LoadAsync();
+	}
+
+	/// <summary>Reports each problem as it happens, and what went out once the last deploy is done.</summary>
+	private void ReportFinished(List<ProjectDeployment> deployments)
+	{
+		foreach (var (projectId, name) in _started.ToList())
+		{
+			var deployment = deployments.FirstOrDefault(candidate => candidate.ProjectId == projectId);
+			if (deployment?.IsDeploying == true)
+			{
+				continue;
+			}
+
+			_started.Remove(projectId);
+			if (deployment?.ResolvingJobId is Guid jobId)
+			{
+				NotificationService.Show("The branches conflict, so nothing was deployed. A provider is resolving them.", name,
+					NotificationType.Warning, 8000, "View job", $"/jobs/view/{jobId}");
+			}
+			else if (!string.IsNullOrWhiteSpace(deployment?.DeployError))
+			{
+				NotificationService.ShowProjectError(name, deployment.DeployError);
+			}
+			else
+			{
+				_deployed.Add(name);
+			}
+		}
+
+		if (_started.Count == 0 && _deployed.Count > 0)
+		{
+			NotificationService.ShowSuccess(_deployed.Count == 1 ? $"Deployed {_deployed[0]}." : $"Deployed {_deployed.Count} projects.");
+			_deployed.Clear();
+		}
+	}
+
+	public void Dispose() => _disposed.Cancel();
+}

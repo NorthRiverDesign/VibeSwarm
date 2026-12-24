@@ -48,10 +48,11 @@
             <SideNavLink Href="/projects" Icon="folder" Text="Projects" />
             <SideNavLink Href="/jobs" Icon="list-task" Text="Jobs" />
 
-            @* Grouped so the thirteen destinations read as three short lists rather than one long one. *@
+            @* Grouped so the fourteen destinations read as three short lists rather than one long one. *@
             <div class="vs-nav-heading text-eyebrow">Automate</div>
             <SideNavLink Href="/swarm" Icon="hexagon" Text="Swarm" />
             <SideNavLink Href="/scheduler" Icon="calendar3" Text="Scheduler" />
+            <SideNavLink Href="/deployments" Icon="rocket-takeoff" Text="Deployments" />
             <SideNavLink Href="/skills" Icon="stars" Text="Skills" />
             <SideNavLink Href="/templates" Icon="file-earmark-text" Text="Templates" />
 
@@ -301,7 +302,7 @@
         || CurrentPagePath.StartsWith(path + "/", StringComparison.OrdinalIgnoreCase));
 
     private static readonly string[] MoreTabPaths =
-        ["/more", "/swarm", "/scheduler", "/skills", "/templates", "/providers", "/inference", "/profiles", "/credentials", "/users", "/settings"];
+        ["/more", "/swarm", "/scheduler", "/deployments", "/skills", "/templates", "/providers", "/inference", "/profiles", "/credentials", "/users", "/settings"];
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

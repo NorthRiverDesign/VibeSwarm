@@ -30,6 +30,18 @@ public class ReleaseController : ControllerBase
 	[HttpGet("/api/projects/release/pending")]
 	public async Task<IActionResult> GetPendingCounts(CancellationToken ct) => Ok(await _releaseService.GetPendingCountsAsync(ct));
 
+	/// <summary>The projects with changes waiting to deploy, for the Deployments page.</summary>
+	[HttpGet("/api/deployments")]
+	public async Task<IActionResult> GetDeployments(CancellationToken ct) => Ok(await _releaseService.GetDeploymentsAsync(ct));
+
+	/// <summary>Deploys the given projects in the background, one after another.</summary>
+	[HttpPost("/api/deployments/deploy")]
+	public async Task<IActionResult> StartDeploys([FromBody] List<Guid> projectIds, CancellationToken ct)
+	{
+		await _releaseService.StartDeploysAsync(projectIds, ct);
+		return Accepted();
+	}
+
 	[HttpPost("deploy")]
 	public async Task<IActionResult> Deploy(Guid projectId, CancellationToken ct)
 	{

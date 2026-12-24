@@ -41,6 +41,12 @@ public class ProjectExportDto
 	public string? DefaultTargetBranch { get; set; }
 	public string? DevelopmentBranch { get; set; }
 	public string? ReleaseBranch { get; set; }
+	public bool AutoDeployEnabled { get; set; }
+	public AutoDeployTrigger AutoDeployTrigger { get; set; }
+	public JobScheduleFrequency AutoDeployFrequency { get; set; } = JobScheduleFrequency.Daily;
+	public int AutoDeployHour { get; set; } = 2;
+	public int AutoDeployMinute { get; set; }
+	public DayOfWeek AutoDeployWeeklyDay { get; set; } = DayOfWeek.Monday;
 	public bool TeamEnabled { get; set; }
 	public string? PromptContext { get; set; }
 	public bool IdeasAutoCommit { get; set; }

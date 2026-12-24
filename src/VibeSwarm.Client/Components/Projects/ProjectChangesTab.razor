@@ -1,7 +1,7 @@
 @using VibeSwarm.Client.Pages
 @inject IVersionControlService VersionControlService
 @inject IJobService JobService
-@if (_isLoadingChangesTab)
+@if (_isLoadingChangesTab && !_changesTabDiffFiles.Any())
 {
     <Inline Gap="Space.Small" Justify="Justify.Center" Class="py-12 fg-1">
         <Spinner />
@@ -45,22 +45,7 @@ else if (_changesTabDiffFiles != null && _changesTabDiffFiles.Any())
                 <Button Text="@(_allExpanded ? "Collapse all" : "Expand all")" Variant="ButtonVariant.Link" Size="ButtonSize.Small"
                         OnClick="ToggleAllExpanded" />
             </Inline>
-            <GroupedList>
-                @foreach (var (file, index) in _changesTabDiffFiles.Select((f, i) => (f, i)))
-                {
-                    var isExpanded = _expandedItems.Contains(index);
-                    <ExpandableRow IsExpanded="isExpanded" OnToggled="() => ToggleExpanded(index)" Flush="true">
-                        <Row>
-                            <DiffFileIcon File="file" />
-                            <Note Tone="Tone.Default" Truncate="true" Mono="true" Class="flex-grow-1 min-w-0 text-start" title="@file.FileName">@file.FileName</Note>
-                            <LineChanges Added="file.Additions" Deleted="file.Deletions" Class="flex-shrink-0" />
-                        </Row>
-                        <ChildContent>
-                        <DiffText Diff="@file.DiffContent" IsDeleted="file.IsDeleted" />
-                        </ChildContent>
-                    </ExpandableRow>
-                }
-            </GroupedList>
+            <DiffFileList Files="_changesTabDiffFiles" @bind-Expanded="_expandedItems" Framed="true" />
         </Stack>
 
         @if (!_changesTabShowingCommittedDiff && !_changesTabShowingPersistedDiff)
@@ -293,12 +278,6 @@ else
                 Additions = 0,
                 Deletions = 0
             }).ToList();
-
-    private void ToggleExpanded(int index)
-    {
-        if (!_expandedItems.Add(index))
-            _expandedItems.Remove(index);
-    }
 
     private void ToggleAllExpanded()
     {

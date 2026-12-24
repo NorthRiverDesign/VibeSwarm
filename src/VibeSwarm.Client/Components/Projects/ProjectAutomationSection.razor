@@ -22,7 +22,7 @@
 						  OnSelected="name => PickBranch(name, () => Project.ReleaseBranch, value => Project.ReleaseBranch = value)" />
 	</InputGroup>
 	<ValidationMessage For="@(() => Project.ReleaseBranch)" class="fg-danger small" />
-	<HelpText>The branch your CI/CD ships from. With both branches set, the project's Release tab deploys development into it when you're ready.</HelpText>
+	<HelpText>The branch your CI/CD ships from. With both branches set, development deploys into it from the project's Release tab, the Deployments page, or by itself with Auto-deploy below.</HelpText>
 </div>
 
 <Field Label="Auto-commit" For="modal-autoCommitMode" Help="Applies only when the job completes successfully.">
@@ -48,6 +48,70 @@
 		<ValidationMessage For="@(() => Project.DefaultTargetBranch)" class="fg-danger small" />
 	</Field>
 }
+
+<div class="mb-5">
+	<CheckField Id="modal-autoDeploy" Label="Auto-deploy" Switch="true" Value="@(Project.AutoDeployEnabled && Project.HasReleaseBranches)"
+				ValueChanged="value => Project.AutoDeployEnabled = value" Disabled="@(!Project.HasReleaseBranches)" />
+	@if (!Project.HasReleaseBranches)
+	{
+		<HelpText>Set a development branch and a release branch above first.</HelpText>
+	}
+	else if (!Project.AutoDeployEnabled)
+	{
+		<HelpText>Merge development into the release branch without being asked, after jobs finish or on a schedule.</HelpText>
+	}
+	else
+	{
+		<Field Label="Deploy" For="modal-autoDeployTrigger" Class="mt-5" Help="@AutoDeployHelp">
+			<SelectInput id="modal-autoDeployTrigger" @bind-Value="Project.AutoDeployTrigger">
+				<option value="@AutoDeployTrigger.AfterJobs">After jobs finish</option>
+				<option value="@AutoDeployTrigger.Schedule">On a schedule</option>
+			</SelectInput>
+		</Field>
+		@if (Project.AutoDeployTrigger == AutoDeployTrigger.Schedule)
+		{
+			<div class="row g-5 mt-1">
+				<Field Label="Repeats" For="modal-autoDeployFrequency" Class="col-12 sm:col-4">
+					<SelectInput id="modal-autoDeployFrequency" @bind-Value="Project.AutoDeployFrequency">
+						@foreach (var frequency in AutoDeploySchedule.Frequencies)
+						{
+							<option value="@frequency">@frequency</option>
+						}
+					</SelectInput>
+				</Field>
+				@if (Project.AutoDeployFrequency == JobScheduleFrequency.Weekly)
+				{
+					<Field Label="Day" For="modal-autoDeployWeekday" Class="col-6 sm:col-4">
+						<SelectInput id="modal-autoDeployWeekday" @bind-Value="Project.AutoDeployWeeklyDay">
+							@foreach (var day in Enum.GetValues<DayOfWeek>())
+							{
+								<option value="@day">@day</option>
+							}
+						</SelectInput>
+					</Field>
+				}
+				@if (Project.AutoDeployFrequency == JobScheduleFrequency.Hourly)
+				{
+					<Field Label="Minutes past the hour" For="modal-autoDeployMinute" Class="col-12 sm:col-4">
+						<NumberInput id="modal-autoDeployMinute" @bind-Value="Project.AutoDeployMinute" min="0" max="59" />
+						<ValidationMessage For="@(() => Project.AutoDeployMinute)" class="fg-danger small" />
+					</Field>
+				}
+				else
+				{
+					<Field Label="Time" For="modal-autoDeployTime" Class="col-6 sm:col-4">
+						<input id="modal-autoDeployTime" type="time" class="@Css.Control"
+							   value="@($"{Project.AutoDeployHour:D2}:{Project.AutoDeployMinute:D2}")" @onchange="SetAutoDeployTime" />
+					</Field>
+				}
+			</div>
+		}
+		@if (Project.AutoCommitMode != AutoCommitMode.CommitAndPush)
+		{
+			<Note As="div" Tone="Tone.Attention" Class="mt-3">Only work pushed to origin deploys. Set Auto-commit to commit and push, or push each job's work yourself.</Note>
+		}
+	}
+</div>
 
 <ProfilePicker Id="modal-defaultReviewProfile" Class="mb-5" Label="Review jobs with" Profiles="Profiles" Allowed="CanReview"
 			   SelectedProfileId="Project.DefaultReviewProfileId" EmptyLabel="No review"
@@ -87,6 +151,19 @@
 	{
 		setValue(name);
 		EditContext?.NotifyFieldChanged(FieldIdentifier.Create(field));
+	}
+
+	private string AutoDeployHelp => Project.AutoDeployTrigger == AutoDeployTrigger.Schedule
+		? "Deploys what's waiting at these times, in the time zone set in Settings. Conflicts go to a provider first."
+		: "Deploys once a job has finished and none are left queued or running here, so a batch ships together. Conflicts go to a provider first.";
+
+	// Clearing the time leaves the last one in place.
+	private void SetAutoDeployTime(ChangeEventArgs args)
+	{
+		if (TimeOnly.TryParse(args.Value?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var time))
+		{
+			(Project.AutoDeployHour, Project.AutoDeployMinute) = (time.Hour, time.Minute);
+		}
 	}
 
 	// A reviewer reads the code read-only (Claude, Copilot) or the diff alone (inference), on a provider that is on.

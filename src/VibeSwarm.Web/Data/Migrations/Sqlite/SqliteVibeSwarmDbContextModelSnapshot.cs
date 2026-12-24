@@ -1835,6 +1835,30 @@ namespace VibeSwarm.Web.Data.Migrations.Sqlite
                     b.Property<int>("AutoCommitMode")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime?>("AutoDeployCheckedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("AutoDeployEnabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AutoDeployFrequency")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AutoDeployHour")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AutoDeployMinute")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("AutoDeployNextRunAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("AutoDeployTrigger")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AutoDeployWeeklyDay")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("BuildCommand")
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
@@ -1863,6 +1887,13 @@ namespace VibeSwarm.Web.Data.Migrations.Sqlite
 
                     b.Property<string>("DefaultTargetBranch")
                         .HasMaxLength(250)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("DeployConflictJobId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DeployError")
+                        .HasMaxLength(2000)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Description")

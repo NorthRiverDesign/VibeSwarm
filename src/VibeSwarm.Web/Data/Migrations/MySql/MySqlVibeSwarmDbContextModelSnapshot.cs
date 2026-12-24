@@ -1844,6 +1844,30 @@ namespace VibeSwarm.Web.Data.Migrations.MySql
                     b.Property<int>("AutoCommitMode")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("AutoDeployCheckedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("AutoDeployEnabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<int>("AutoDeployFrequency")
+                        .HasColumnType("int");
+
+                    b.Property<int>("AutoDeployHour")
+                        .HasColumnType("int");
+
+                    b.Property<int>("AutoDeployMinute")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("AutoDeployNextRunAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("AutoDeployTrigger")
+                        .HasColumnType("int");
+
+                    b.Property<int>("AutoDeployWeeklyDay")
+                        .HasColumnType("int");
+
                     b.Property<string>("BuildCommand")
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
@@ -1873,6 +1897,13 @@ namespace VibeSwarm.Web.Data.Migrations.MySql
                     b.Property<string>("DefaultTargetBranch")
                         .HasMaxLength(250)
                         .HasColumnType("varchar(250)");
+
+                    b.Property<Guid?>("DeployConflictJobId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("DeployError")
+                        .HasMaxLength(2000)
+                        .HasColumnType("longtext");
 
                     b.Property<string>("Description")
                         .HasMaxLength(2000)

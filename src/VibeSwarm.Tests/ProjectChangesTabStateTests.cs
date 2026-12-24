@@ -20,6 +20,14 @@ public sealed class ProjectChangesTabStateTests
 	}
 
 	[Fact]
+	public void PreserveExpandedItems_LeavesALargeDiffClosed_OnInitialLoad()
+	{
+		var nextFiles = Enumerable.Range(0, 40).Select(index => new DiffFile { FileName = $"src/File{index}.cs" }).ToList();
+
+		Assert.Empty(ProjectChangesTabState.PreserveExpandedItems([], [], nextFiles));
+	}
+
+	[Fact]
 	public void PreserveExpandedItems_RemapsExpandedFiles_ByFileName()
 	{
 		var previousFiles = new List<DiffFile>

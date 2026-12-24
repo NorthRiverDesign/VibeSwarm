@@ -4,8 +4,12 @@
 
 <Stack Gap="Space.Large">
 	<Note As="p" Class="mb-0 px-1">
-		Changes collect on <span class="fw-medium">@DevelopmentBranch</span> until you deploy them to
+		Changes collect on <span class="fw-medium">@DevelopmentBranch</span> until @(_status?.AutoDeploy.Enabled == true ? "they deploy" : "you deploy them") to
 		<span class="fw-medium">@ReleaseBranch</span>, which your CI/CD ships. Conflicts go to a provider to resolve.
+		@if (_status?.AutoDeploy is { Enabled: true } autoDeploy)
+		{
+			<span>@AutoDeployText.Describe(autoDeploy).</span>
+		}
 	</Note>
 
 	@if (_status == null)
@@ -22,6 +26,11 @@
 			<Alert Tone="@GetResultTone(_result.Outcome)" Class="mb-0" Dismissible="true" OnDismiss="() => _result = null">
 				<span>@_result.Message</span>
 			</Alert>
+		}
+
+		else if (!string.IsNullOrEmpty(_status.DeployError))
+		{
+			<Alert Tone="Tone.Warning" Class="mb-0" Message="@($"The last deploy didn't go out. {_status.DeployError}")" />
 		}
 
 		@if (!string.IsNullOrEmpty(_status.Error))

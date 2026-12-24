@@ -737,6 +737,65 @@ public void BrowseGitHubRepositories_AllAlreadyAddedOffersToShowThem()
 		Assert.Equal(("develop", "main"), (projectService.LastUpdatedProject!.DevelopmentBranch, projectService.LastUpdatedProject.ReleaseBranch));
 	}
 
+	[Fact]
+	public void EditProject_AutoDeployNeedsBothBranches_ThenSavesItsSchedule()
+	{
+		var project = new Project { Id = Guid.NewGuid(), Name = "Web", WorkingPath = "/tmp/web", DevelopmentBranch = "develop", AutoCommitMode = AutoCommitMode.CommitAndPush };
+		var projectService = new FakeProjectService { AllProjects = [project] };
+
+		using var context = CreateBunitContext(projectService, versionControl: new FakeBranchVersionControlService(null));
+		var cut = context.Render<ProjectModal>(parameters => parameters
+			.Add(component => component.IsVisible, true)
+			.Add(component => component.EditProject, project));
+
+		Assert.True(cut.Find("#modal-autoDeploy").HasAttribute("disabled"));
+		cut.Find("#modal-releaseBranch").Change("main");
+		cut.Find("#modal-autoDeploy").Change(true);
+		Assert.Empty(cut.FindAll("#modal-autoDeployFrequency"));
+		cut.Find("#modal-autoDeployTrigger").Change(nameof(AutoDeployTrigger.Schedule));
+		cut.Find("#modal-autoDeployFrequency").Change(nameof(JobScheduleFrequency.Weekly));
+		cut.Find("#modal-autoDeployWeekday").Change(nameof(DayOfWeek.Friday));
+		cut.Find("#modal-autoDeployTime").Change("18:45");
+		cut.Find("form").Submit();
+
+		cut.WaitForAssertion(() => Assert.NotNull(projectService.LastUpdatedProject), WaitTimeout);
+		var saved = projectService.LastUpdatedProject!;
+		Assert.True(saved.AutoDeployEnabled);
+		Assert.Equal((AutoDeployTrigger.Schedule, JobScheduleFrequency.Weekly, DayOfWeek.Friday, 18, 45),
+			(saved.AutoDeployTrigger, saved.AutoDeployFrequency, saved.AutoDeployWeeklyDay, saved.AutoDeployHour, saved.AutoDeployMinute));
+	}
+
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void EditProject_KeepsAutoDeploySettings_UnlessABranchIsCleared(bool clearReleaseBranch)
+	{
+		var project = new Project
+		{
+			Id = Guid.NewGuid(), Name = "Web", WorkingPath = "/tmp/web", DevelopmentBranch = "develop", ReleaseBranch = "main",
+			AutoDeployEnabled = true, AutoDeployTrigger = AutoDeployTrigger.Schedule, AutoDeployFrequency = JobScheduleFrequency.Hourly, AutoDeployHour = 7, AutoDeployMinute = 20
+		};
+		var projectService = new FakeProjectService { AllProjects = [project] };
+
+		using var context = CreateBunitContext(projectService, versionControl: new FakeBranchVersionControlService(null));
+		var cut = context.Render<ProjectModal>(parameters => parameters
+			.Add(component => component.IsVisible, true)
+			.Add(component => component.EditProject, project));
+
+		// Jobs here commit nothing by themselves, so nothing would ever reach a deploy.
+		Assert.Contains("Only work pushed to origin deploys.", cut.Markup);
+		if (clearReleaseBranch)
+		{
+			cut.Find("#modal-releaseBranch").Change("");
+		}
+
+		cut.Find("form").Submit();
+		cut.WaitForAssertion(() => Assert.NotNull(projectService.LastUpdatedProject), WaitTimeout);
+		var saved = projectService.LastUpdatedProject!;
+		Assert.Equal((!clearReleaseBranch, AutoDeployTrigger.Schedule, JobScheduleFrequency.Hourly, 7, 20),
+			(saved.AutoDeployEnabled, saved.AutoDeployTrigger, saved.AutoDeployFrequency, saved.AutoDeployHour, saved.AutoDeployMinute));
+	}
+
 	private static IReadOnlyList<AngleSharp.Dom.IElement> BranchMenuItems(IRenderedComponent<ProjectModal> cut, string fieldSelector)
 		=> cut.Find(fieldSelector).ParentElement!.QuerySelectorAll(".menu .menu-item").ToList();
 

@@ -1507,6 +1507,11 @@ small, .small {
 	--bs-list-group-action-hover-color: var(--bs-fg-body);
 }
 
+/* A row of a tree drawn as one flat list: --vs-tree-depth, set on the row, indents it. */
+.tree-row {
+	padding-inline-start: calc(var(--bs-list-group-item-padding-x) + var(--vs-tree-depth, 0) * 1rem);
+}
+
 /* Cards and accordions round like the grouped lists (rounded-9), so the few left
    read as the same surface. */
 .card {
