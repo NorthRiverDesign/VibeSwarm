@@ -1,0 +1,28 @@
+@* One line of a <FactList>. The value wraps rather than pushing the label out. *@
+
+<div class="d-flex justify-content-between gap-5">
+	<dt class="fw-normal fg-1 flex-shrink-0">@Label</dt>
+	<dd class="@Ui.Classes("mb-0 text-end min-w-0 text-break", Mono ? "font-monospace" : null, Class)" @attributes="Attributes">@Value@ChildContent</dd>
+</div>
+
+@code {
+	[Parameter, EditorRequired]
+	public string? Label { get; set; }
+
+	[Parameter]
+	public string? Value { get; set; }
+
+	/// <summary>The code typeface, for paths, branches and commits.</summary>
+	[Parameter]
+	public bool Mono { get; set; }
+
+	[Parameter]
+	public string? Class { get; set; }
+
+	/// <summary>The value, when it is more than plain text.</summary>
+	[Parameter]
+	public RenderFragment? ChildContent { get; set; }
+
+	[Parameter(CaptureUnmatchedValues = true)]
+	public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+}

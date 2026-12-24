@@ -1,35 +1,31 @@
 @* The two templates that turn an idea into a job prompt, shown inside Settings' open Idea prompts
    row. Each saves when the field loses focus. *@
 
-<div class="small fg-1">
+<Note As="div">
 	Tune how VibeSwarm turns a short idea into a job's prompt. Use
 	<code>@PromptBuilder.IdeaToken</code> and <code>@PromptBuilder.SpecificationToken</code> where the idea and the
 	Lead's specification go.
-</div>
+</Note>
 
-<div>
-	<label for="ideaImplementationPromptTemplate" class="form-label">Building an idea you wrote</label>
-	<textarea id="ideaImplementationPromptTemplate" class="form-control font-monospace" rows="10"
-			  @bind="Settings.IdeaImplementationPromptTemplate" @bind:after="NotifyChangedAsync"></textarea>
-	<div class="form-text">
+<Field Label="Building an idea you wrote" For="ideaImplementationPromptTemplate" Class="">
+	<TextAreaInput id="ideaImplementationPromptTemplate" Mono="true" rows="10"
+			  @bind-Value="Settings.IdeaImplementationPromptTemplate" @bind-Value:after="NotifyChangedAsync"></TextAreaInput>
+	<HelpText>
 		Used when an idea goes straight to a job. Without <code>@PromptBuilder.IdeaToken</code> the idea is added at the end.
-	</div>
-</div>
+	</HelpText>
+</Field>
 
-<div>
-	<label for="approvedIdeaImplementationPromptTemplate" class="form-label">Building an idea the Lead suggested</label>
-	<textarea id="approvedIdeaImplementationPromptTemplate" class="form-control font-monospace" rows="10"
-			  @bind="Settings.ApprovedIdeaImplementationPromptTemplate" @bind:after="NotifyChangedAsync"></textarea>
-	<div class="form-text">
+<Field Label="Building an idea the Lead suggested" For="approvedIdeaImplementationPromptTemplate" Class="">
+	<TextAreaInput id="approvedIdeaImplementationPromptTemplate" Mono="true" rows="10"
+			  @bind-Value="Settings.ApprovedIdeaImplementationPromptTemplate" @bind-Value:after="NotifyChangedAsync"></TextAreaInput>
+	<HelpText>
 		Used when a Lead suggestion you approved becomes a job. Missing <code>@PromptBuilder.IdeaToken</code> or
 		<code>@PromptBuilder.SpecificationToken</code> sections are added at the end.
-	</div>
-</div>
+	</HelpText>
+</Field>
 
 <div>
-	<button type="button" class="btn-link text-decoration-none px-0" @onclick="OnRestoreDefaults">
-		<i class="bi bi-arrow-counterclockwise"></i>Restore the default templates
-	</button>
+	<Button Icon="arrow-counterclockwise" Text="Restore the default templates" Variant="ButtonVariant.Link" OnClick="OnRestoreDefaults" />
 </div>
 
 @code {

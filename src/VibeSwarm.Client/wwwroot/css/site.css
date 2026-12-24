@@ -767,12 +767,6 @@ details[open] > summary .details-chevron {
 	color: #8b949e;
 	font-style: italic;
 }
-.diff-file-name {
-	font-family: var(--bs-font-mono);
-}
-.diff-stats {
-	font-family: var(--bs-font-mono);
-}
 /* Line-number gutter in the diffs GitDiffParser renders. */
 .diff-line-nums {
 	width: 3.5rem;

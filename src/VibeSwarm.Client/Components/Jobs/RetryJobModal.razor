@@ -8,18 +8,13 @@
 		<div>
 			@if (IsLoading)
 			{
-				<div class="text-center py-7">
-					<div class="spinner-border fs-2xl fg-primary" role="status">
-						<span class="visually-hidden">Loading...</span>
-					</div>
-					<p class="fg-1 mt-3 mb-0">Loading profiles...</p>
-				</div>
+				<LoadingSpinner Message="Loading profiles..." Class="py-7" />
 			}
 			else
 			{
 				@if (Job != null && Job.RetryCount > 0)
 				{
-					<Alert Type="Alert.AlertType.Info" Class="d-flex align-items-center mb-5 py-3">
+					<Alert Tone="Tone.Info" Class="d-flex align-items-center mb-5" Compact="true">
 						<span>This job has been attempted <strong>@(Job.RetryCount + 1)</strong> time(s)</span>
 					</Alert>
 				}
@@ -29,27 +24,14 @@
 
 				@if (!string.IsNullOrEmpty(ErrorMessage))
 				{
-					<Alert Type="Alert.AlertType.Danger" Class="py-3 mb-0">@ErrorMessage</Alert>
+					<Alert Tone="Tone.Danger" Class="mb-0" Compact="true">@ErrorMessage</Alert>
 				}
 			}
 		</div>
 	</ChildContent>
 	<FooterContent>
-		<button type="button" class="btn-solid theme-secondary" @onclick="Close" disabled="@IsSubmitting">
-			Cancel
-		</button>
-		<button type="button" class="btn-solid theme-primary" @onclick="Submit" disabled="@(IsLoading || IsSubmitting)">
-			@if (IsSubmitting)
-			{
-				<span class="spinner-border spinner-sm me-1" role="status"></span>
-				<span>Retrying...</span>
-			}
-			else
-			{
-				<i class="bi bi-arrow-repeat"></i>
-				<span>Retry Job</span>
-			}
-		</button>
+		<Button Text="Cancel" OnClick="Close" Disabled="@IsSubmitting" />
+		<Button Icon="arrow-repeat" Text="Retry Job" IsLoading="IsSubmitting" LoadingText="Retrying..." Tone="Tone.Primary" OnClick="Submit" Disabled="@(IsLoading || IsSubmitting)" />
 	</FooterContent>
 </ModalDialog>
 

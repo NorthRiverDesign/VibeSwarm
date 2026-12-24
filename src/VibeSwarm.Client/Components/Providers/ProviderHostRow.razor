@@ -2,59 +2,47 @@
    place for the details and the sign-in, install, update and API key actions, and opens by itself
    while something still needs doing or a sign-in is waiting. *@
 
-<button type="button" class="list-group-item list-group-item-action d-flex align-items-center gap-5"
-		@onclick="ToggleExpanded" aria-expanded="@(IsExpanded ? "true" : "false")">
-	<i class="bi bi-@GetProviderTypeIcon(Status.ProviderType) flex-shrink-0 @(IsReady ? "fg-primary" : "fg-warning")"></i>
-	<span class="flex-grow-1 min-w-0 text-start">
-		<span class="d-block fw-medium text-truncate">On this host</span>
-		@if (!IsExpanded && GetAttentionLine() is { } attention)
-		{
-			<span class="d-block small fg-emphasis-warning text-truncate">@attention</span>
-		}
-	</span>
-	<span class="small flex-shrink-0 @(IsReady ? "fg-success" : "fg-emphasis-warning")">@GetStatusText()</span>
-	<i class="bi @(IsExpanded ? "bi-chevron-up" : "bi-chevron-down") fg-2 flex-shrink-0"></i>
-</button>
-@if (IsExpanded)
-{
-	<div class="list-group-item d-flex flex-column gap-5 py-5">
-		<dl class="d-flex flex-column gap-3 small mb-0">
-			<div class="d-flex justify-content-between gap-5">
-				<dt class="fw-normal fg-1">Installed</dt>
-				<dd class="mb-0 text-end text-break">@(Status.IsInstalled ? Status.InstalledVersion ?? "Yes" : "No")</dd>
-			</div>
+<ExpandableRow IsExpanded="IsExpanded" OnToggled="ToggleExpanded">
+	<Row>
+		<Icon Name="@GetProviderTypeIcon(Status.ProviderType)" Tone="@(IsReady ? Tone.Primary : Tone.Warning)" Class="flex-shrink-0" />
+		<span class="flex-grow-1 min-w-0 text-start">
+			<span class="d-block fw-medium text-truncate">On this host</span>
+			@if (!IsExpanded && GetAttentionLine() is { } attention)
+			{
+				<Note Tone="Tone.Attention" Truncate="true" Class="d-block">@attention</Note>
+			}
+		</span>
+		<Note Tone="@(IsReady ? Tone.Success : Tone.Attention)" Class="flex-shrink-0">@GetStatusText()</Note>
+	</Row>
+	<ChildContent>
+		<FactList>
+			<Fact Label="Installed">@(Status.IsInstalled ? Status.InstalledVersion ?? "Yes" : "No")</Fact>
 			@if (!string.IsNullOrWhiteSpace(Status.ResolvedExecutablePath))
 			{
-				<div class="d-flex justify-content-between gap-5">
-					<dt class="fw-normal fg-1">Path</dt>
-					<dd class="mb-0 text-end min-w-0 font-monospace text-break">@Status.ResolvedExecutablePath</dd>
-				</div>
+				<Fact Label="Path" Mono="true">@Status.ResolvedExecutablePath</Fact>
 			}
-			<div class="d-flex justify-content-between gap-5">
-				<dt class="fw-normal fg-1">Signed in</dt>
-				<dd class="mb-0 text-end">@GetSignInText()</dd>
-			</div>
+			<Fact Label="Signed in">@GetSignInText()</Fact>
 			@if (!string.IsNullOrWhiteSpace(Status.AuthenticationStatus))
 			{
 				<dd class="mb-0 fg-1">@Status.AuthenticationStatus</dd>
 			}
-		</dl>
+		</FactList>
 
 		@if (Status.HostTools.Count > 0)
 		{
-			<div class="d-flex flex-column gap-3">
+			<Stack Gap="Space.Small">
 				<div class="text-eyebrow">Helpful tools</div>
 				@foreach (var tool in Status.HostTools)
 				{
-					<div class="d-flex align-items-start gap-3 small">
-						<i class="bi @(tool.IsInstalled ? "bi-check-circle fg-success" : "bi-exclamation-circle fg-warning") flex-shrink-0"></i>
+					<Inline Gap="Space.Small" Align="Align.Start" Class="small">
+						<Icon Name="@(tool.IsInstalled ? "check-circle" : "exclamation-circle")" Tone="@(tool.IsInstalled ? Tone.Success : Tone.Warning)" Class="flex-shrink-0" />
 						<span class="flex-grow-1 min-w-0">
-							<span class="d-block">@tool.Name <span class="fg-1">(@tool.Command)</span></span>
-							<span class="d-block fg-1">@(tool.IsInstalled ? tool.Purpose : tool.Status ?? tool.Purpose)</span>
+							<span class="d-block">@tool.Name <Toned Tone="Tone.Muted">(@tool.Command)</Toned></span>
+							<Toned Tone="Tone.Muted" Class="d-block">@(tool.IsInstalled ? tool.Purpose : tool.Status ?? tool.Purpose)</Toned>
 						</span>
-					</div>
+					</Inline>
 				}
-			</div>
+			</Stack>
 		}
 
 		@if (IsSigningIn)
@@ -66,58 +54,39 @@
 		else if (_showKeyForm)
 		{
 			<EditForm Model="@_request" OnValidSubmit="HandleSaveAuthentication" class="d-flex flex-column gap-3">
-				<label class="form-label small fg-1 mb-0" for="@($"host-key-{Status.ProviderType}")">@Status.ApiKeyLabel</label>
-				<InputText id="@($"host-key-{Status.ProviderType}")" @bind-Value="_request.ApiKey" class="form-control" type="password"
+				<FieldLabel Class="small fg-1 mb-0" For="@($"host-key-{Status.ProviderType}")">@Status.ApiKeyLabel</FieldLabel>
+				<TextInput id="@($"host-key-{Status.ProviderType}")" @bind-Value="_request.ApiKey" type="password"
 						   placeholder="@Status.ApiKeyPlaceholder" />
 				@if (!string.IsNullOrWhiteSpace(Status.ApiKeyHelpText))
 				{
-					<div class="form-text mt-0">@Status.ApiKeyHelpText</div>
+					<HelpText Class="mt-0">@Status.ApiKeyHelpText</HelpText>
 				}
 				@if (!string.IsNullOrWhiteSpace(_errorMessage))
 				{
-					<div class="fg-danger small"><i class="bi bi-exclamation-circle me-1"></i>@_errorMessage</div>
+					<Note As="div" Tone="Tone.Danger"><Icon Name="exclamation-circle" Class="me-1" />@_errorMessage</Note>
 				}
-				<div class="d-flex gap-3">
-					<button type="submit" class="btn-solid theme-primary btn-sm" disabled="@IsSavingAuthentication">
-						@if (IsSavingAuthentication)
-						{
-							<span class="spinner-border spinner-sm me-1" role="status"></span>
-						}
-						Save key
-					</button>
-					<button type="button" class="btn-solid theme-secondary btn-sm" @onclick="HideKeyForm" disabled="@IsSavingAuthentication">Cancel</button>
-				</div>
+				<Inline Gap="Space.Small" Align="Align.Stretch">
+					<Button Text="Save key" IsLoading="IsSavingAuthentication" Type="submit" Tone="Tone.Primary" Size="ButtonSize.Small" />
+					<Button Text="Cancel" Size="ButtonSize.Small" OnClick="HideKeyForm" Disabled="@IsSavingAuthentication" />
+				</Inline>
 			</EditForm>
 		}
 		else
 		{
-			<div class="d-flex flex-wrap align-items-center gap-3">
+			<Inline Gap="Space.Small" Wrap="true">
 				@if (CanSignIn)
 				{
-					<button type="button" class="btn btn-sm @(SignInIsPrimary ? "btn-solid theme-primary" : "btn-solid theme-secondary")"
-							@onclick="StartSignIn">
-						@(Status.IsAuthenticated ? "Sign in again" : "Sign in")
-					</button>
+					<Button Text="@(Status.IsAuthenticated ? "Sign in again" : "Sign in")" Tone="@(SignInIsPrimary ? Tone.Primary : Tone.Secondary)" Size="ButtonSize.Small" OnClick="StartSignIn" />
 				}
-				<button type="button" class="btn btn-sm @(Status.IsInstalled ? "btn-solid theme-secondary" : "btn-solid theme-primary")"
-						@onclick="InstallProvider" disabled="@IsInstalling">
-					@if (IsInstalling)
-					{
-						<span class="spinner-border spinner-sm me-1" role="status"></span>
-					}
-					@(Status.IsInstalled ? "Update" : "Install")
-				</button>
-				<button type="button" class="btn btn-sm @(Status.IsInstalled && !Status.IsAuthenticated && !CanSignIn ? "btn-solid theme-primary" : "btn-solid theme-secondary")"
-						@onclick="ShowKeyForm" disabled="@IsSavingAuthentication">
-					Use an API key
-				</button>
-				<a class="btn-sm btn-link text-decoration-none px-0 ms-auto" href="@Status.DocumentationUrl" target="_blank" rel="noopener noreferrer">
-					Setup guide<i class="bi bi-box-arrow-up-right"></i>
-				</a>
-			</div>
+				<Button Text="@(Status.IsInstalled ? "Update" : "Install")" IsLoading="IsInstalling" Tone="@(Status.IsInstalled ? Tone.Secondary : Tone.Primary)" Size="ButtonSize.Small" OnClick="InstallProvider" />
+				<Button Text="Use an API key" Tone="@(Status.IsInstalled && !Status.IsAuthenticated && !CanSignIn ? Tone.Primary : Tone.Secondary)" Size="ButtonSize.Small" OnClick="ShowKeyForm" Disabled="@IsSavingAuthentication" />
+				<Button Variant="ButtonVariant.Link" Size="ButtonSize.Small" Class="ms-auto" Href="@Status.DocumentationUrl" target="_blank" rel="noopener noreferrer">
+					Setup guide<Icon Name="box-arrow-up-right" />
+				</Button>
+			</Inline>
 		}
-	</div>
-}
+	</ChildContent>
+</ExpandableRow>
 
 @code {
 	[Parameter, EditorRequired]

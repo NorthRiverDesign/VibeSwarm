@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.Extensions.DependencyInjection;
 using VibeSwarm.Client.Components.Common;
+using VibeSwarm.Client.Components.Common.Primitives;
 
 namespace VibeSwarm.Tests;
 

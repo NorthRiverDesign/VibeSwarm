@@ -4,50 +4,39 @@
     Icon="arrow-left-right" Size="ModalDialog.ModalSize.Default">
     <ChildContent>
         <p class="mb-5">
-            Switch from <strong class="fg-primary">@CurrentBranch</strong> to
-            <strong class="fg-success">@TargetBranch</strong>?
+            Switch from <Toned As="strong" Tone="Tone.Primary">@CurrentBranch</Toned> to
+            <Toned As="strong" Tone="Tone.Success">@TargetBranch</Toned>?
         </p>
 
         @if (ActiveJobCount > 0)
         {
-            <div class="alert theme-warning py-3 mb-5">
-                <i class="bi bi-exclamation-triangle-fill mt-1 flex-shrink-0"></i>
-                <div>
+            <Alert Tone="Tone.Warning" Compact="true" Icon="exclamation-triangle-fill" Class="mb-5">
                     <strong>@(ActiveJobCount == 1 ? "A job is using this checkout" : $"{ActiveJobCount} jobs are using this checkout")</strong>
-                    <p class="mb-0 mt-1 small">
+                    <Note As="p" Tone="Tone.Default" Class="mb-0 mt-1">
                         Switching branches resets the checkout under a queued or running job.
-                    </p>
-                </div>
-            </div>
+                    </Note>
+            </Alert>
         }
 
         @if (HasUncommittedChanges)
         {
-            <div class="alert theme-warning py-3 mb-5">
-                <i class="bi bi-exclamation-triangle-fill mt-1 flex-shrink-0"></i>
-                <div>
+            <Alert Tone="Tone.Warning" Compact="true" Icon="exclamation-triangle-fill" Class="mb-5">
                     <strong>Uncommitted changes detected!</strong>
-                    <p class="mb-0 mt-1 small">
+                    <Note As="p" Tone="Tone.Default" Class="mb-0 mt-1">
                         You have uncommitted changes in your working directory.
                         These changes may be lost or cause conflicts when switching branches.
-                    </p>
-                </div>
-            </div>
+                    </Note>
+            </Alert>
 
             <div class="mb-5">
-                <div class="form-field">
-                    <input class="check" type="checkbox" id="commitBeforeSwitch" @bind="_commitBeforeSwitch">
-                    <label for="commitBeforeSwitch">
-                        Commit changes before switching
-                    </label>
-                </div>
+                <CheckField Id="commitBeforeSwitch" Label="Commit changes before switching" @bind-Value="_commitBeforeSwitch" />
             </div>
 
             @if (_commitBeforeSwitch)
             {
                 <div class="mb-5">
-                    <label for="commitMessage" class="form-label small fw-medium">Commit Message</label>
-                    <input type="text" class="form-control" id="commitMessage" @bind="_commitMessage" @bind:event="oninput"
+                    <FieldLabel For="commitMessage" Class="small fw-medium">Commit Message</FieldLabel>
+                    <TextInput id="commitMessage" @bind-Value="_commitMessage" Immediate="true"
                         placeholder="e.g., WIP: Save changes before branch switch" disabled="@IsSwitching" />
                 </div>
             }
@@ -55,31 +44,29 @@
 
         @if (!string.IsNullOrEmpty(ErrorMessage))
         {
-            <Alert Type="Alert.AlertType.Danger" Class="py-3 mb-0">@ErrorMessage</Alert>
+            <Alert Tone="Tone.Danger" Class="mb-0" Compact="true">@ErrorMessage</Alert>
         }
     </ChildContent>
     <FooterContent>
-        <button type="button" class="btn-solid theme-secondary" @onclick="HandleCancel" disabled="@IsSwitching">
-            Cancel
-        </button>
-        <button type="button" class="btn-solid theme-primary" @onclick="HandleSwitch"
-            disabled="@(IsSwitching || (_commitBeforeSwitch && string.IsNullOrWhiteSpace(_commitMessage)))">
+        <Button Text="Cancel" OnClick="HandleCancel" Disabled="@IsSwitching" />
+        <Button Tone="Tone.Primary" OnClick="HandleSwitch"
+            Disabled="@(IsSwitching || (_commitBeforeSwitch && string.IsNullOrWhiteSpace(_commitMessage)))">
             @if (IsSwitching)
             {
-                <span class="spinner-border spinner-sm me-1" role="status"></span>
+                <Spinner Class="me-1" />
                 <span>Switching...</span>
             }
             else if (_commitBeforeSwitch && HasUncommittedChanges)
             {
-                <i class="bi bi-check-lg"></i>
+                <Icon Name="check-lg" />
                 <span>Commit & Switch</span>
             }
             else
             {
-                <i class="bi bi-arrow-left-right"></i>
+                <Icon Name="arrow-left-right" />
                 <span>Switch Branch</span>
             }
-        </button>
+        </Button>
     </FooterContent>
 </ModalDialog>
 

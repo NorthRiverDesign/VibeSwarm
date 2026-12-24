@@ -13,40 +13,36 @@
 
 @* Jobs: what is running, what needs you, what runs next, then what already ran. A row of
    project pills narrows every section to one project. *@
-<div class="d-flex flex-column gap-7">
-	<div class="d-flex flex-column gap-5">
-		<div class="d-flex align-items-center gap-3">
+<Stack Gap="Space.Large">
+	<Stack Gap="Space.Medium">
+		<Inline Gap="Space.Small">
 			<h1 class="mb-0 me-auto">Jobs</h1>
 			@if (_selectedProjectId.HasValue)
 			{
 				<TitleAction Icon="plus-lg" Label="New job" Primary="true"
 							 Disabled="_isLoadingProjects" OnClick="ShowCreateJobModal" />
 			}
-		</div>
+		</Inline>
 
 		@if (VisibleProjects.Any())
 		{
-			<ul class="nav gap-1 small flex-nowrap overflow-x-auto overflow-y-hidden overscroll-contain" aria-label="Project">
-				<li class="nav-item">
-					<button type="button" class="nav-link rounded-pill px-5 @(_selectedProjectId == null ? "active" : "")"
-							aria-pressed="@(_selectedProjectId == null ? "true" : "false")" @onclick="() => SelectProject(null)">All projects</button>
-				</li>
+			<Tabs aria-label="Project">
+				<Tab Active="@(_selectedProjectId == null)"
+							aria-pressed="@(_selectedProjectId == null ? "true" : "false")" OnClick="() => SelectProject(null)">All projects</Tab>
 				@foreach (var project in VisibleProjects)
 				{
-					<li class="nav-item">
-						<button type="button" class="nav-link rounded-pill px-5 d-inline-flex @(_selectedProjectId == project.Id ? "active" : "") @(project.IsActive ? "" : "opacity-75")"
-								aria-pressed="@(_selectedProjectId == project.Id ? "true" : "false")" @onclick="() => SelectProject(project.Id)">
+					<Tab Active="@(_selectedProjectId == project.Id)" Class="@(project.IsActive ?"" : "opacity-75")"
+								aria-pressed="@(_selectedProjectId == project.Id ? "true" : "false")" OnClick="() => SelectProject(project.Id)">
 							@project.Name
 							@if (GetActiveCountForProject(project.Id) > 0)
 							{
 								<span class="live-dot" title="Running or queued jobs"></span>
 							}
-						</button>
-					</li>
+						</Tab>
 				}
-			</ul>
+			</Tabs>
 		}
-	</div>
+	</Stack>
 
 	@if (ShowJobsLoadingSpinner)
 	{
@@ -58,13 +54,13 @@
 					Message="Jobs are created when you run AI agent tasks on your projects.">
 			@if (_selectedProjectId.HasValue)
 			{
-				<ActionButton Icon="plus-lg" Text="Create Job" Size="ActionButton.ButtonSize.Small"
-							  Style="ActionButton.ButtonStyle.Primary" OnClick="ShowCreateJobModal" />
+				<Button Icon="plus-lg" Text="Create Job" Size="ButtonSize.Small"
+							  Tone="Tone.Primary" OnClick="ShowCreateJobModal" />
 			}
 			else
 			{
-				<ActionButton Icon="folder" Text="Go to Projects" Size="ActionButton.ButtonSize.Small"
-							  Style="ActionButton.ButtonStyle.Primary"
+				<Button Icon="folder" Text="Go to Projects" Size="ButtonSize.Small"
+							  Tone="Tone.Primary"
 							  OnClick="@(() => NavigationManager.NavigateTo("/projects"))" />
 			}
 		</EmptyState>
@@ -73,56 +69,50 @@
 	{
 		@if (!_currentJobs.Any() && !UpcomingIdeaGroups.Any())
 		{
-			<p class="small fg-1 mb-0 px-1">
-				<i class="bi bi-check2-circle me-1"></i>Nothing is running or queued@(GetSelectedProject() is { } selected ? $" in {selected.Name}" : "").
-			</p>
+			<Note As="p" Class="mb-0 px-1">
+				<Icon Name="check2-circle" Class="me-1" />Nothing is running or queued@(GetSelectedProject() is { } selected ? $" in {selected.Name}" : "").
+			</Note>
 		}
 
 		@if (RunningJobs.Any())
 		{
-			<section class="d-flex flex-column gap-3" aria-label="Running">
+			<Stack As="section" Gap="Space.Small" aria-label="Running">
 				<h2 class="text-eyebrow mb-0 px-1">Running · @RunningJobs.Count</h2>
-				<div class="list-group rounded-9">
+				<GroupedList>
 					@foreach (var job in RunningJobs)
 					{
-						<div class="list-group-item d-flex align-items-center gap-5 py-5">
-							<span class="spinner-border spinner-sm fg-primary flex-shrink-0" role="status" aria-hidden="true"></span>
+						<ListItem Class="py-5">
+							<Spinner Tone="Tone.Primary" Class="flex-shrink-0" aria-hidden="true" />
 							<a href="@GetJobHref(job.Id)" class="flex-grow-1 min-w-0 fg-reset text-decoration-none">
 								<span class="d-block fw-medium text-truncate" title="@job.DisplayTitle">@job.DisplayTitle</span>
-								<span class="d-block small fg-1 text-truncate">@GetRunningSubtitle(job)</span>
+								<Note Truncate="true" Class="d-block">@GetRunningSubtitle(job)</Note>
 							</a>
-							<button type="button" class="btn-sm btn-outline theme-danger rounded-pill flex-shrink-0"
-									@onclick="() => StopJob(job)" disabled="@_stoppingJobIds.Contains(job.Id)" title="Cancel this job">
-								@if (_stoppingJobIds.Contains(job.Id))
-								{
-									<span class="spinner-border spinner-sm me-1" role="status" aria-hidden="true"></span>
-								}
-								Stop
-							</button>
-						</div>
+							<Button Text="Stop" IsLoading="@(_stoppingJobIds.Contains(job.Id))" Variant="ButtonVariant.Outline" Tone="Tone.Danger" Size="ButtonSize.Small" Shape="ButtonShape.Pill" Class="flex-shrink-0"
+									OnClick="() => StopJob(job)" title="Cancel this job" />
+						</ListItem>
 					}
-				</div>
-			</section>
+				</GroupedList>
+			</Stack>
 		}
 
 		@if (WaitingJobs.Any())
 		{
-			<section class="d-flex flex-column gap-3" aria-label="Needs you">
+			<Stack As="section" Gap="Space.Small" aria-label="Needs you">
 				<h2 class="text-eyebrow mb-0 px-1">Needs you · @WaitingJobs.Count</h2>
-				<div class="list-group rounded-9">
+				<GroupedList>
 					@foreach (var job in WaitingJobs)
 					{
 						<JobRow @key="job.Id" Job="@job" ShowProjectName="@ShowProjectNames" Href="@GetJobHref(job.Id)" />
 					}
-				</div>
-			</section>
+				</GroupedList>
+			</Stack>
 		}
 
 		@if (QueuedJobs.Any() || UpcomingIdeaGroups.Any())
 		{
-			<section class="d-flex flex-column gap-3" aria-label="Up next">
+			<Stack As="section" Gap="Space.Small" aria-label="Up next">
 				<h2 class="text-eyebrow mb-0 px-1">Up next@(QueuedJobs.Any() ? $" · {QueuedJobs.Count}" : "")</h2>
-				<div class="list-group rounded-9">
+				<GroupedList>
 					@foreach (var job in QueuedJobs)
 					{
 						<JobRow @key="job.Id" Job="@job" ShowProjectName="@ShowProjectNames" Href="@GetJobHref(job.Id)"
@@ -130,47 +120,47 @@
 					}
 					@foreach (var group in UpcomingIdeaGroups)
 					{
-						<a href="/projects/@group.ProjectId" class="list-group-item list-group-item-action d-flex align-items-center gap-5">
-							<i class="bi bi-lightbulb fg-2 flex-shrink-0"></i>
-							<span class="flex-grow-1 min-w-0 text-truncate fg-1">@GetIdeaGroupLabel(group)</span>
-							<i class="bi bi-chevron-right fg-2 flex-shrink-0"></i>
-						</a>
+						<ListItem Href="@($"/projects/{group.ProjectId}")">
+							<Icon Name="lightbulb" Tone="Tone.Faint" Class="flex-shrink-0" />
+							<Toned Tone="Tone.Muted" Truncate="true" Class="flex-grow-1 min-w-0">@GetIdeaGroupLabel(group)</Toned>
+							<Icon Name="chevron-right" Tone="Tone.Faint" Class="flex-shrink-0" />
+						</ListItem>
 					}
-				</div>
-			</section>
+				</GroupedList>
+			</Stack>
 		}
 
-		<section class="d-flex flex-column gap-3" aria-label="Recent">
-			<div class="d-flex align-items-center gap-5 px-1">
+		<Stack As="section" Gap="Space.Small" aria-label="Recent">
+			<Inline Gap="Space.Medium" Class="px-1">
 				<h2 class="text-eyebrow mb-0 me-auto">Recent</h2>
 				@if (_isRefreshing || _isLoadingJobs)
 				{
-					<span class="spinner-border spinner-sm fg-1" role="status" aria-label="Refreshing jobs"></span>
+					<Spinner Tone="Tone.Muted" Label="Refreshing jobs" />
 				}
-				<select class="form-control form-control-sm w-auto" aria-label="Show" value="@_statusFilter" @onchange="OnStatusFilterChanged">
+				<select class="@Css.SmallControl w-auto" aria-label="Show" value="@_statusFilter" @onchange="OnStatusFilterChanged">
 					<option value="finished">All</option>
 					<option value="completed">Completed</option>
 					<option value="failed">Failed</option>
 				</select>
-			</div>
+			</Inline>
 			@if (!_jobsResult.Items.Any())
 			{
 				<EmptyState Icon="@GetFilterEmptyIcon()" Title="@GetFilterEmptyTitle()" Message="@GetFilterEmptyMessage()" />
 			}
 			else
 			{
-				<div class="list-group rounded-9">
+				<GroupedList>
 					@foreach (var job in _jobsResult.Items)
 					{
 						<JobRow @key="job.Id" Job="@job" ShowProjectName="@ShowProjectNames" Href="@GetJobHref(job.Id)" />
 					}
-				</div>
+				</GroupedList>
 			}
 			<PaginationControls PageNumber="@_pageNumber" PageSize="@JobsPageSize" TotalCount="@_jobsResult.TotalCount"
 								IsLoading="@(_isRefreshing || _isLoadingJobs)" OnPreviousPage="LoadPreviousPage" OnNextPage="LoadNextPage" />
-		</section>
+		</Stack>
 	}
-</div>
+</Stack>
 
 @* Create Job Modal *@
 <CreateJobModal @bind-IsVisible="_showCreateJobModal" JobModel="@_newJob" Project="@GetSelectedProject()"

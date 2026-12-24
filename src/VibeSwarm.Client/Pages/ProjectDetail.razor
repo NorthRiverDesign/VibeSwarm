@@ -23,7 +23,7 @@ else if (Project == null)
 {
     <Breadcrumb
     Items="@(new List<Breadcrumb.BreadcrumbItem> { new("Projects", "/projects", "folder"), new("Not Found") })" />
-    <Alert Type="Alert.AlertType.Warning" Message="Project not found." />
+    <Alert Tone="Tone.Warning" Message="Project not found." />
 }
 else
 {
@@ -42,42 +42,32 @@ else
                                 OnToggleActive="ToggleProjectActive" OnDelete="ShowDeleteProjectModal" />
 
     @* Tabs are Bootstrap pills; horizontally scrollable on narrow screens *@
-    <ul class="nav project-detail-tabs gap-1 small flex-nowrap overflow-x-auto overflow-y-hidden overscroll-contain" role="tablist">
-        <li class="nav-item">
-            <button type="button" class="nav-link rounded-pill px-5 @(IsActiveTab("jobs") ? "active" : "")"
-                    @onclick='@(() => SetActiveTab("jobs"))' role="tab">Jobs</button>
-        </li>
-        <li class="nav-item">
-            <button type="button" class="nav-link rounded-pill px-5 @(IsActiveTab("changes") ? "active" : "")"
-                    @onclick="OpenChangesTabAsync" role="tab" disabled="@(!IsGitRepository)">Changes</button>
-        </li>
+    <Tabs Class="project-detail-tabs" role="tablist">
+        <Tab Active="@(IsActiveTab("jobs"))"
+                    OnClick='@(() => SetActiveTab("jobs"))' role="tab">Jobs</Tab>
+        <Tab Active="@(IsActiveTab("changes"))"
+                    OnClick="OpenChangesTabAsync" role="tab" disabled="@(!IsGitRepository)">Changes</Tab>
         @if (HasReleaseBranches)
         {
-            <li class="nav-item">
-                <button type="button" class="nav-link rounded-pill px-5 @(IsActiveTab("release") ? "active" : "")"
-                        @onclick='@(() => SetActiveTab("release"))' role="tab" disabled="@(!IsGitRepository)">Release</button>
-            </li>
+            <Tab Active="@(IsActiveTab("release"))"
+                        OnClick='@(() => SetActiveTab("release"))' role="tab" disabled="@(!IsGitRepository)">Release</Tab>
         }
-        <li class="nav-item">
-            <button type="button" class="nav-link rounded-pill px-5 @(IsActiveTab("environments") ? "active" : "")"
-                    @onclick='@(() => SetActiveTab("environments"))' role="tab">Environments</button>
-        </li>
-        <li class="nav-item">
-            <button type="button" class="nav-link rounded-pill px-5 d-inline-flex @(IsActiveTab("autopilot") ? "active" : "")"
-                    @onclick='@(() => SetActiveTab("autopilot"))' role="tab">
+        <Tab Active="@(IsActiveTab("environments"))"
+                    OnClick='@(() => SetActiveTab("environments"))' role="tab">Environments</Tab>
+        <Tab Active="@(IsActiveTab("autopilot"))"
+                    OnClick='@(() => SetActiveTab("autopilot"))' role="tab">
                 Auto-Pilot
                 @if (IsAutoPilotRunning)
                 {
                     <span class="live-dot" title="Auto-Pilot is @_autoPilotStatus!.Status"></span>
                 }
-            </button>
-        </li>
-    </ul>
+            </Tab>
+    </Tabs>
 
     <div class="tab-content pt-5">
         @if (_activeTab == "jobs")
         {
-            <div class="tab-pane fade show active d-flex flex-column gap-7">
+            <Stack Gap="Space.Large" Class="tab-pane fade show active">
                 @if (_isLoadingIdeas)
                 {
                     <div class="border rounded-9 bg-2 p-5">
@@ -108,51 +98,39 @@ else
                         <RunningContent>
                             @if (ActiveJob != null || IsAutoPilotRunning)
                             {
-                                <section class="d-flex flex-column gap-3" aria-label="Running">
+                                <Stack As="section" Gap="Space.Small" aria-label="Running">
                                     <h2 class="text-eyebrow mb-0 px-1">Running</h2>
-                                    <div class="list-group rounded-9">
+                                    <GroupedList>
                                         @if (ActiveJob != null)
                                         {
-                                            <div class="list-group-item d-flex align-items-center gap-5 py-5">
-                                                <span class="spinner-border spinner-sm fg-primary flex-shrink-0" role="status" aria-hidden="true"></span>
+                                            <ListItem Class="py-5">
+                                                <Spinner Tone="Tone.Primary" Class="flex-shrink-0" aria-hidden="true" />
                                                 <a href="/jobs/view/@ActiveJob.Id" class="flex-grow-1 min-w-0 fg-reset text-decoration-none">
                                                     <span class="d-block fw-medium text-truncate" title="@ActiveJob.DisplayTitle">@ActiveJob.DisplayTitle</span>
                                                     @if (!string.IsNullOrEmpty(ActiveJob.CurrentActivity))
                                                     {
-                                                        <span class="d-block small fg-1 text-truncate">@ActiveJob.CurrentActivity</span>
+                                                        <Note Truncate="true" Class="d-block">@ActiveJob.CurrentActivity</Note>
                                                     }
                                                 </a>
-                                                <button type="button" class="btn-sm btn-outline theme-danger rounded-pill flex-shrink-0"
-                                                        @onclick="StopActiveJob" disabled="@_isStoppingActiveJob" title="Cancel this job">
-                                                    @if (_isStoppingActiveJob)
-                                                    {
-                                                        <span class="spinner-border spinner-sm me-1" role="status" aria-hidden="true"></span>
-                                                    }
-                                                    Stop
-                                                </button>
-                                            </div>
+                                                <Button Text="Stop" IsLoading="_isStoppingActiveJob" Variant="ButtonVariant.Outline" Tone="Tone.Danger" Size="ButtonSize.Small" Shape="ButtonShape.Pill" Class="flex-shrink-0"
+                                                        OnClick="StopActiveJob" title="Cancel this job" />
+                                            </ListItem>
                                         }
                                         @if (IsAutoPilotRunning)
                                         {
-                                            <div class="list-group-item d-flex align-items-center gap-5 py-5">
-                                                <i class="bi bi-compass fg-primary flex-shrink-0"></i>
-                                                <button type="button" class="btn-link p-0 border-0 text-start fg-reset text-decoration-none flex-grow-1 min-w-0"
+                                            <ListItem Class="py-5">
+                                                <Icon Name="compass" Tone="Tone.Primary" Class="flex-shrink-0" />
+                                                <Button Variant="ButtonVariant.Ghost" Class="p-0 border-0 text-start fg-reset flex-grow-1 min-w-0"
                                                         @onclick='@(() => SetActiveTab("autopilot"))'>
                                                     <span class="d-block fw-medium">Auto-Pilot</span>
-                                                    <span class="d-block small fg-1 text-truncate">@GetAutoPilotSummary()</span>
-                                                </button>
-                                                <button type="button" class="btn-sm btn-outline theme-danger rounded-pill flex-shrink-0"
-                                                        @onclick="StopAutoPilot" disabled="@_isStoppingAutoPilot" title="Stop Auto-Pilot">
-                                                    @if (_isStoppingAutoPilot)
-                                                    {
-                                                        <span class="spinner-border spinner-sm me-1" role="status" aria-hidden="true"></span>
-                                                    }
-                                                    Stop
-                                                </button>
-                                            </div>
+                                                    <Note Truncate="true" Class="d-block">@GetAutoPilotSummary()</Note>
+                                                </Button>
+                                                <Button Text="Stop" IsLoading="_isStoppingAutoPilot" Variant="ButtonVariant.Outline" Tone="Tone.Danger" Size="ButtonSize.Small" Shape="ButtonShape.Pill" Class="flex-shrink-0"
+                                                        OnClick="StopAutoPilot" title="Stop Auto-Pilot" />
+                                            </ListItem>
                                         }
-                                    </div>
-                                </section>
+                                    </GroupedList>
+                                </Stack>
                             }
                         </RunningContent>
                     </IdeasPanel>
@@ -177,44 +155,38 @@ else
                                      OnSearchChanged="HandleJobSearchChanged"
                                      OnStatusFilterChanged="HandleJobStatusFilterChanged" />
                 }
-            </div>
+            </Stack>
         }
         @if (_activeTab == "environments")
         {
-            <div class="tab-pane fade show active d-flex flex-column gap-5">
+            <Stack Gap="Space.Medium" Class="tab-pane fade show active">
                 @if (!string.IsNullOrEmpty(_environmentError))
                 {
-                    <Alert Type="Alert.AlertType.Danger" Message="@_environmentError" Class="mb-0" />
+                    <Alert Tone="Tone.Danger" Message="@_environmentError" Class="mb-0" />
                 }
-                <section class="d-flex flex-column gap-3" aria-label="Local development">
+                <Stack As="section" Gap="Space.Small" aria-label="Local development">
                     <SectionHeader Title="Local development" />
-                    <div class="list-group rounded-9">
+                    <GroupedList>
                         <ListRow Icon="laptop" Title="Set up local environment" Subtitle="@GetLocalSetupSubtitle()"
                                  AttentionLine="@(HasDefaultProvider ? null : "Enable a provider for this project first")"
                                  OnClick="ShowLocalSetupConfirmation">
                             <Trailing>
                                 @if (_isStartingLocalSetup)
                                 {
-                                    <span class="spinner-border spinner-sm fg-primary flex-shrink-0" role="status" aria-label="Starting"></span>
+                                    <Spinner Tone="Tone.Primary" Class="flex-shrink-0" Label="Starting" />
                                 }
                             </Trailing>
                         </ListRow>
-                    </div>
-                </section>
+                    </GroupedList>
+                </Stack>
                 <EditForm Model="@Project" OnValidSubmit="SaveEnvironments" class="d-flex flex-column gap-5">
                     <ProjectEnvironmentsEditor Project="@Project" />
                     <div class="d-grid sm:d-flex sm:justify-content-end">
-                        <button type="submit" class="btn-solid theme-primary" disabled="@_isSavingEnvironments"
-                                title="@(_isSavingEnvironments ? "Saving environments" : "Save environment changes")">
-                            @if (_isSavingEnvironments)
-                            {
-                                <span class="spinner-border spinner-sm me-1" role="status"></span>
-                            }
-                            Save
-                        </button>
+                        <Button Text="Save" IsLoading="_isSavingEnvironments" Type="submit" Tone="Tone.Primary"
+                                title="@(_isSavingEnvironments ? "Saving environments" : "Save environment changes")" />
                     </div>
                 </EditForm>
-            </div>
+            </Stack>
         }
         @if (_activeTab == "changes")
         {
@@ -298,11 +270,11 @@ else
                  Size="ModalDialog.ModalSize.Small">
         <ChildContent>
             <p>Delete <strong>@Project?.Name</strong> and all of its jobs and ideas from VibeSwarm?</p>
-            <p class="fg-1 small mb-0">The folder <code class="text-break">@Project?.WorkingPath</code> stays on disk.</p>
+            <Note As="p" Class="mb-0">The folder <code class="text-break">@Project?.WorkingPath</code> stays on disk.</Note>
         </ChildContent>
         <FooterContent>
-            <ActionButton Text="Cancel" OnClick="@(() => _showDeleteProjectModal = false)" />
-            <ActionButton Text="Delete project" Style="ActionButton.ButtonStyle.Danger" OnClick="DeleteProject"
+            <Button Text="Cancel" OnClick="@(() => _showDeleteProjectModal = false)" />
+            <Button Text="Delete project" Tone="Tone.Danger" OnClick="DeleteProject"
                           IsLoading="_isDeletingProject" Disabled="_isDeletingProject" />
         </FooterContent>
     </ModalDialog>
@@ -310,7 +282,7 @@ else
     @* Local Environment Setup Confirmation *@
     <ConfirmationModal @bind-IsVisible="_showLocalSetupConfirmation" Title="Set up local environment"
                        Message="@GetLocalSetupConfirmationMessage()" SubMessage="@GetLocalSetupConfirmationSubMessage()"
-                       ConfirmText="Start job" ButtonClass="btn-solid theme-primary" IsProcessing="@_isStartingLocalSetup"
+                       ConfirmText="Start job" Tone="Tone.Primary" IsProcessing="@_isStartingLocalSetup"
                        OnConfirm="StartLocalEnvironmentSetup" />
 
     @* Edit Project Modal *@

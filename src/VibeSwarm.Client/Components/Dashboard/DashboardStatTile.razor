@@ -1,25 +1,25 @@
 @* One number in the dashboard's top strip: a label, the figure, an optional small graphic
    (a sparkline or a meter) and one quiet line of context. *@
 
-<div class="h-100 d-flex flex-column gap-3 p-5 border rounded-9 min-w-0">
+<Stack Gap="Space.Small" Class="h-100 p-5 border rounded-9 min-w-0">
 	<span class="text-eyebrow text-truncate">@Label</span>
-	<span class="d-flex align-items-baseline gap-3 min-w-0">
-		<span class="text-title fw-bold tabular-nums @ValueClass">@Value</span>
+	<Inline As="span" Gap="Space.Small" Align="Align.Baseline" Class="min-w-0">
+		<Toned Tone="ValueTone" Class="text-title fw-bold tabular-nums">@Value</Toned>
 		@if (!string.IsNullOrWhiteSpace(Unit))
 		{
-			<span class="small fg-2 text-truncate">@Unit</span>
+			<Note Tone="Tone.Faint" Truncate="true">@Unit</Note>
 		}
-	</span>
+	</Inline>
 	@ChildContent
-	<span class="small fg-1 text-truncate mt-auto" title="@Note @Alert">
+	<Note Truncate="true" Class="mt-auto" title="@($"{Note} {Alert}")">
 		@Note
 		@if (!string.IsNullOrWhiteSpace(Alert))
 		{
 			@* Razor drops the whitespace before a code block, so the space goes inside. *@
-			<span class="fg-danger fw-semibold">@($" {Alert}")</span>
+			<Toned Tone="Tone.Danger" Strong="true">@($" {Alert}")</Toned>
 		}
-	</span>
-</div>
+	</Note>
+</Stack>
 
 @code {
 	[Parameter]
@@ -29,7 +29,7 @@
 	public string Value { get; set; } = string.Empty;
 
 	[Parameter]
-	public string? ValueClass { get; set; }
+	public Tone ValueTone { get; set; }
 
 	[Parameter]
 	public string? Unit { get; set; }

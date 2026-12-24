@@ -5,32 +5,27 @@
 	<ChildContent>
 		@if (Provider != null)
 		{
-			<p class="fg-1 mb-5">
+			<Toned As="p" Tone="Tone.Muted" Class="mb-5">
 				Choose a default model for <strong>@Provider.Name</strong>.
 				This model will be pre-selected when creating new jobs.
-			</p>
+			</Toned>
 
 			@if (IsLoading)
 			{
-				<div class="d-flex justify-content-center py-7">
-					<div class="spinner-border fs-2xl fg-primary" role="status">
-						<span class="visually-hidden">Loading models...</span>
-					</div>
-				</div>
+				<LoadingSpinner Text="Loading models..." />
 			}
 			else if (!Models.Any())
 			{
-				<Alert Type="Alert.AlertType.Info" Message="No models available. Try refreshing the model list first."
+				<Alert Tone="Tone.Info" Message="No models available. Try refreshing the model list first."
 					Class="mb-0" />
 			}
 			else
 			{
-				<div class="list-group">
+				<GroupedList>
 					@foreach (var model in Models.Where(m => m.IsAvailable))
 					{
-						<button type="button"
-							class="list-group-item list-group-item-action d-flex align-items-center gap-5 @(model.IsDefault ? "active" : "")"
-							@onclick="@(() => SelectModel(model))" disabled="@IsSelecting">
+						<ListItem Active="model.IsDefault"
+							OnClick="@(() => SelectModel(model))" disabled="@IsSelecting">
 							<div class="flex-grow-1">
 								<div class="fw-medium">@(model.DisplayName ?? model.ModelId)</div>
 								@if (!string.IsNullOrEmpty(model.Description))
@@ -41,30 +36,30 @@
 									@model.ModelId
 									@if (model.PriceMultiplier.HasValue)
 									{
-										<span class="badge @(model.IsDefault ? "theme-inverse" : "badge-subtle theme-secondary")">
+										<Badge Tone="@(model.IsDefault ? Tone.Inverse : Tone.Secondary)" Subtle="@(!model.IsDefault)">
 											@(model.PriceMultiplier.Value)x
-										</span>
+										</Badge>
 									}
 									@if (model.RetiresOn.HasValue)
 									{
-										<span class="badge badge-subtle theme-warning" title="@($"Upstream retirement: {model.RetiresOn.Value:yyyy-MM-dd}")">
-											<i class="bi bi-exclamation-triangle"></i>Retires @model.RetiresOn.Value.ToString("yyyy-MM-dd")
-										</span>
+										<Badge Tone="Tone.Warning" Subtle="true" title="@($"Upstream retirement: {model.RetiresOn.Value:yyyy-MM-dd}")">
+											<Icon Name="exclamation-triangle" />Retires @model.RetiresOn.Value.ToString("yyyy-MM-dd")
+										</Badge>
 									}
 								</small>
 							</div>
 							@if (model.IsDefault)
 							{
-								<i class="bi bi-check-circle-fill fg-white"></i>
+								<Icon Name="check-circle-fill" Class="fg-white" />
 							}
-						</button>
+						</ListItem>
 					}
-				</div>
+				</GroupedList>
 			}
 		}
 	</ChildContent>
 	<FooterContent>
-		<button type="button" class="btn-solid theme-secondary" @onclick="HandleClose">Close</button>
+		<Button Text="Close" OnClick="HandleClose" />
 	</FooterContent>
 </ModalDialog>
 

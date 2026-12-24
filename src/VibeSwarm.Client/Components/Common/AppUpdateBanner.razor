@@ -4,18 +4,12 @@
 @if (_updateAvailable)
 {
     <div class="position-fixed app-floating-banner start-50 translate-middle-x mb-5 z-3" style="max-width: 420px; width: calc(100% - 2rem);">
-        <div class="d-flex align-items-center gap-5 bg-body border rounded shadow-sm px-5 py-3">
-            <i class="bi bi-arrow-up-circle fg-primary flex-shrink-0"></i>
-            <span class="flex-grow-1 small">App update available.</span>
-            <button class="btn-sm btn-solid theme-primary flex-shrink-0" @onclick="ApplyUpdate" disabled="@_applying">
-                @if (_applying)
-                {
-                    <span class="spinner-border spinner-sm me-1" role="status"></span>
-                }
-                Reload
-            </button>
-            <button type="button" class="btn-close btn-sm flex-shrink-0" @onclick="Dismiss" aria-label="Dismiss"></button>
-        </div>
+        <Inline Gap="Space.Medium" Class="bg-body border rounded shadow-sm px-5 py-3">
+            <Icon Name="arrow-up-circle" Tone="Tone.Primary" Class="flex-shrink-0" />
+            <Note Tone="Tone.Default" Class="flex-grow-1">App update available.</Note>
+            <Button Text="Reload" IsLoading="_applying" Tone="Tone.Primary" Size="ButtonSize.Small" Class="flex-shrink-0" OnClick="ApplyUpdate" />
+            <CloseButton Class="flex-shrink-0" OnClick="Dismiss" Label="Dismiss" />
+        </Inline>
     </div>
 }
 

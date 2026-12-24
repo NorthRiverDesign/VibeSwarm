@@ -1,0 +1,36 @@
+@* One destination in the phone tab bar. It lights up on its own address, or as Active says for a
+   tab that stands for several pages. *@
+
+@if (Active is { } isActive)
+{
+	<a class="@($"{TabClass} {(isActive ? "active" : null)}")" href="@Href" aria-current="@(isActive ? "page" : null)">@Body</a>
+}
+else
+{
+	<NavLink class="@TabClass" href="@Href" Match="Match">@Body</NavLink>
+}
+
+@code {
+	private const string TabClass = "app-tab d-flex flex-column align-items-center justify-content-center gap-1 text-decoration-none";
+
+	[Parameter, EditorRequired]
+	public string Href { get; set; } = string.Empty;
+
+	[Parameter, EditorRequired]
+	public string Icon { get; set; } = string.Empty;
+
+	[Parameter, EditorRequired]
+	public string Text { get; set; } = string.Empty;
+
+	[Parameter]
+	public NavLinkMatch Match { get; set; } = NavLinkMatch.Prefix;
+
+	[Parameter]
+	public bool? Active { get; set; }
+
+	private RenderFragment Body => __builder =>
+	{
+		<Icon Name="@Icon" Class="fs-xl lh-1" />
+		<span class="text-xs fw-medium">@Text</span>
+	};
+}

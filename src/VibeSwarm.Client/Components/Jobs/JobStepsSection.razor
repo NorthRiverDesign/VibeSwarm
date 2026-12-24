@@ -6,50 +6,50 @@
 
 @if (_steps.Count > 0)
 {
-	<section class="d-flex flex-column gap-3 mb-5" aria-label="Steps">
+	<Stack As="section" Gap="Space.Small" Class="mb-5" aria-label="Steps">
 		<SectionHeader Title="Steps" Subtitle="@Progress" />
-		<div class="list-group rounded-9">
+		<GroupedList>
 			@foreach (var step in _steps)
 			{
-				<ListRow @key="step.Id" Icon="@IconFor(step)" IconClass="@IconClassFor(step)"
+				<ListRow @key="step.Id" Icon="@IconFor(step)" IconTone="ToneFor(step)"
 						 Leading="@(step.Status == JobStepStatus.Running && Working ? Spinner : null)"
-						 Title="@step.Title" TitleClass="@(step.Status == JobStepStatus.Skipped ? "fg-2" : null)"
+						 Title="@step.Title" TitleTone="@(step.Status == JobStepStatus.Skipped ? Tone.Faint : Tone.Default)"
 						 Subtitle="@SubtitleFor(step)" AttentionLine="@AttentionFor(step)">
 					<ChildContent>
 						<div>
 							<div class="text-eyebrow">What to do</div>
-							<div class="small white-space-pre-wrap text-break">@step.Instructions</div>
+							<Note As="div" Tone="Tone.Default" Break="true" Class="white-space-pre-wrap">@step.Instructions</Note>
 						</div>
 						@if (!string.IsNullOrWhiteSpace(step.DoneWhen))
 						{
 							<div>
 								<div class="text-eyebrow">Done when</div>
-								<div class="small white-space-pre-wrap text-break">@step.DoneWhen</div>
+								<Note As="div" Tone="Tone.Default" Break="true" Class="white-space-pre-wrap">@step.DoneWhen</Note>
 							</div>
 						}
 						@if (!string.IsNullOrWhiteSpace(step.Summary))
 						{
 							<div>
 								<div class="text-eyebrow">Note for the next step</div>
-								<div class="small white-space-pre-wrap text-break">@step.Summary</div>
+								<Note As="div" Tone="Tone.Default" Break="true" Class="white-space-pre-wrap">@step.Summary</Note>
 							</div>
 						}
 						@if (ReviewLineFor(step) is { } review)
 						{
 							<div>
 								<div class="text-eyebrow">Review</div>
-								<div class="small text-break">@review</div>
+								<Note As="div" Tone="Tone.Default" Break="true">@review</Note>
 								@if (step.ReviewStatus == JobReviewStatus.Unresolved && !string.IsNullOrWhiteSpace(step.ReviewNotes))
 								{
-									<div class="small fg-1 white-space-pre-wrap text-break mt-1">@step.ReviewNotes</div>
+									<Note As="div" Break="true" Class="white-space-pre-wrap mt-1">@step.ReviewNotes</Note>
 								}
 							</div>
 						}
 						@if (CanChange && step.Status == JobStepStatus.Waiting)
 						{
 							<div>
-								<button type="button" class="btn-link fg-danger text-decoration-none px-0" disabled="@_busy"
-										@onclick="() => SkipAsync(step)">Skip this step</button>
+								<Button Text="Skip this step" Variant="ButtonVariant.Link" Tone="Tone.Danger" Disabled="@_busy"
+										OnClick="() => SkipAsync(step)" />
 							</div>
 						}
 					</ChildContent>
@@ -59,27 +59,24 @@
 			{
 				<ListRow Icon="plus-circle" Title="Add a step" Subtitle="Built after the others">
 					<ChildContent>
-						<div>
-							<label for="job-step-new" class="form-label">What should it do?</label>
-							<textarea id="job-step-new" class="form-control" rows="3" maxlength="@JobStep.TextMaxLength"
+						<Field Label="What should it do?" For="job-step-new" Class="">
+							<TextAreaInput id="job-step-new" rows="3" maxlength="@JobStep.TextMaxLength"
 									  placeholder="One more thing for the builder, in a sentence or two"
-									  @bind="_newStep" @bind:event="oninput"></textarea>
-						</div>
+									  @bind-Value="_newStep" Immediate="true"></TextAreaInput>
+						</Field>
 						@if (_error != null)
 						{
-							<div class="small fg-danger">@_error</div>
+							<Note As="div" Tone="Tone.Danger">@_error</Note>
 						}
 						<div>
-							<button type="button" class="btn-solid theme-primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_newStep))"
-									@onclick="AddAsync">
-								<i class="bi bi-plus-lg"></i>Add step
-							</button>
+							<Button Icon="plus-lg" Text="Add step" Tone="Tone.Primary" Disabled="@(_busy || string.IsNullOrWhiteSpace(_newStep))"
+									OnClick="AddAsync" />
 						</div>
 					</ChildContent>
 				</ListRow>
 			}
-		</div>
-	</section>
+		</GroupedList>
+	</Stack>
 }
 
 @code {
@@ -153,7 +150,7 @@
 	}
 
 	private static readonly RenderFragment Spinner =
-		@<span class="spinner-border spinner-sm fg-primary flex-shrink-0" role="status" aria-label="Building now"></span>;
+		@<Spinner Tone="Tone.Primary" Class="flex-shrink-0" Label="Building now" />;
 
 	private IReadOnlyList<JobStep> _steps = [];
 	private (Guid JobId, int RefreshKey)? _loaded;
@@ -203,10 +200,10 @@
 		_ => "circle"
 	};
 
-	private static string IconClassFor(JobStep step) => step.Status switch
+	private static Tone ToneFor(JobStep step) => step.Status switch
 	{
-		JobStepStatus.Done => "fg-success",
-		_ => "fg-2"
+		JobStepStatus.Done => Tone.Success,
+		_ => Tone.Faint
 	};
 
 	private string SubtitleFor(JobStep step) => step.Status switch

@@ -4,31 +4,31 @@
 @* An open fleet row: the project's facts, the Lead's suggestions to approve or turn down in place,
    then what to do next. *@
 
-<ul class="list-unstyled d-flex flex-column gap-1 small mb-0">
-	<li><span class="fg-1">Ideas ready:</span> @Project.ReadyIdeas</li>
+<Stack As="ul" Gap="Space.ExtraSmall" Class="list-unstyled small mb-0">
+	<li><Toned Tone="Tone.Muted">Ideas ready:</Toned> @Project.ReadyIdeas</li>
 	@if (Project.RunningJobs + Project.QueuedJobs > 0)
 	{
-		<li><span class="fg-1">Jobs:</span> @Project.RunningJobs running, @Project.QueuedJobs queued</li>
+		<li><Toned Tone="Tone.Muted">Jobs:</Toned> @Project.RunningJobs running, @Project.QueuedJobs queued</li>
 	}
 	@if (Project.LastJobId is Guid lastJobId)
 	{
 		<li class="text-truncate">
-			<span class="fg-1">Last job:</span>
+			<Toned Tone="Tone.Muted">Last job:</Toned>
 			<a href="@($"/jobs/view/{lastJobId}")">@(Project.LastJobTitle ?? "Untitled")</a>
-			<span class="fg-1">· @DescribeLastJob()</span>
+			<Toned Tone="Tone.Muted">· @DescribeLastJob()</Toned>
 		</li>
 	}
 	@if (Project.LeadConfigured)
 	{
 		<li class="text-break">
-			<span class="fg-1">Lead:</span>
+			<Toned Tone="Tone.Muted">Lead:</Toned>
 			@if (Project.LeadReviewRunning)
 			{
 				<span>reviewing now</span>
 			}
 			else if (Project.LastLeadReviewAt is DateTime reviewed)
 			{
-				<span>@(Project.LeadHeadline ?? "Last report") <span class="fg-1">· @reviewed.FormatRelativeToNow()</span></span>
+				<span>@(Project.LeadHeadline ?? "Last report") <Toned Tone="Tone.Muted">· @reviewed.FormatRelativeToNow()</Toned></span>
 			}
 			else
 			{
@@ -36,11 +36,11 @@
 			}
 		</li>
 	}
-</ul>
+</Stack>
 
 @if (Project.Suggestions > 0)
 {
-	<div class="d-flex flex-column gap-3">
+	<Stack Gap="Space.Small">
 		<h4 class="text-eyebrow mb-0">Suggestions to approve</h4>
 		@if (_suggestions == null)
 		{
@@ -50,40 +50,32 @@
 		{
 			@foreach (var idea in _suggestions)
 			{
-				<div @key="idea.Id" class="d-flex flex-column gap-3 border rounded p-3">
+				<Stack @key="idea.Id" Gap="Space.Small" Class="border rounded p-3">
 					<span class="text-break">@idea.Description</span>
-					<div class="d-flex align-items-center gap-3">
-						<button type="button" class="btn-sm btn-outline theme-primary" disabled="@_busy" @onclick="() => ApproveAsync(idea)">
-							<i class="bi bi-check-lg"></i>Approve
-						</button>
-						<button type="button" class="btn-sm btn-link fg-1 text-decoration-none px-0" disabled="@_busy" @onclick="() => DismissAsync(idea)">
-							Not now
-						</button>
-					</div>
-				</div>
+					<Inline Gap="Space.Small">
+						<Button Icon="check-lg" Text="Approve" Variant="ButtonVariant.Outline" Tone="Tone.Primary" Size="ButtonSize.Small" Disabled="@_busy" OnClick="() => ApproveAsync(idea)" />
+						<Button Text="Not now" Variant="ButtonVariant.Link" Tone="Tone.Muted" Size="ButtonSize.Small" Disabled="@_busy" OnClick="() => DismissAsync(idea)" />
+					</Inline>
+				</Stack>
 			}
 		}
-	</div>
+	</Stack>
 }
 
-<div class="d-flex flex-wrap align-items-center gap-3">
+<Inline Gap="Space.Small" Wrap="true">
 	@if (!Project.SwarmRunId.HasValue)
 	{
-		<button type="button" class="btn-solid theme-primary" disabled="@(!CanSwarm)" @onclick="() => OnSwarm.InvokeAsync(Project.ProjectId)">
-			<i class="bi bi-hexagon"></i>Swarm this project
-		</button>
+		<Button Icon="hexagon" Text="Swarm this project" Tone="Tone.Primary" Disabled="@(!CanSwarm)" OnClick="() => OnSwarm.InvokeAsync(Project.ProjectId)" />
 	}
 	@if (Project.LeadConfigured && !Project.LeadReviewRunning)
 	{
-		<button type="button" class="btn-outline theme-secondary" disabled="@_busy" @onclick="AskLeadAsync">
-			<i class="bi bi-compass"></i>Ask the Lead
-		</button>
+		<Button Icon="compass" Text="Ask the Lead" Variant="ButtonVariant.Outline" Disabled="@_busy" OnClick="AskLeadAsync" />
 	}
-	<a class="btn-link text-decoration-none" href="@($"/projects/{Project.ProjectId}")">Open project</a>
-</div>
+	<Button Text="Open project" Variant="ButtonVariant.Ghost" Href="@($"/projects/{Project.ProjectId}")" />
+</Inline>
 @if (BlockedReason is { } reason)
 {
-	<p class="small fg-1 mb-0">@reason</p>
+	<Note As="p" Class="mb-0">@reason</Note>
 }
 
 @code {

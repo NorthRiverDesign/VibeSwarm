@@ -1,0 +1,35 @@
+@* One item of an Accordion with a heading of any shape. <AccordionSection> covers the usual icon,
+   title and summary. With OnToggle the parent owns the open state, so it survives re-renders;
+   without it the browser opens and closes the item. *@
+
+<details class="accordion-item" open="@IsOpen">
+	<summary class="@Ui.Classes("accordion-header", HeaderClass)" @onclick="OnToggle" @onclick:preventDefault="OnToggle.HasDelegate">
+		@Header
+		<AccordionIcon />
+	</summary>
+	<div class="@Ui.Classes("accordion-body", Flush ? "p-0" : null)">
+		@ChildContent
+	</div>
+</details>
+
+@code {
+	/// <summary>The closed line, up to its chevron.</summary>
+	[Parameter, EditorRequired]
+	public RenderFragment? Header { get; set; }
+
+	[Parameter]
+	public RenderFragment? ChildContent { get; set; }
+
+	[Parameter]
+	public bool IsOpen { get; set; }
+
+	[Parameter]
+	public EventCallback OnToggle { get; set; }
+
+	/// <summary>Drops the padding around the content, for text that runs edge to edge.</summary>
+	[Parameter]
+	public bool Flush { get; set; }
+
+	[Parameter]
+	public string? HeaderClass { get; set; }
+}

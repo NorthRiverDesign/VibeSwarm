@@ -6,61 +6,61 @@
 
 @if (HasMenu)
 {
-	<div class="list-group-item list-group-item-action d-flex align-items-center gap-3 p-0">
+	<ListItem Gap="Space.Small" Interactive="true" Class="p-0">
 		<a href="/projects/@Project.Id" class="d-flex align-items-center gap-5 flex-grow-1 min-w-0 ps-5 py-5 fg-reset text-decoration-none">
 			@RowContent
 		</a>
-		<RowActionsDropdown CssClass="pe-5" ButtonVariant="text" ButtonClass="rounded-circle" AriaLabel="@($"{Project.Name} actions")">
+		<RowActionsDropdown Class="pe-5" Variant="ButtonVariant.Plain" Shape="ButtonShape.Pill" AriaLabel="@($"{Project.Name} actions")">
 			@if (!string.IsNullOrEmpty(CurrentBranch))
 			{
 				@if (OnSync.HasDelegate)
 				{
-					<RowActionsItem Icon="arrow-repeat" IconSpin="@IsSyncing" Text="@SyncLabel"
-									OnClick="OnSync" Disabled="@(IsSyncing || SyncBlocked)" />
+					<MenuItem Icon="arrow-repeat" IconSpin="@IsSyncing" Text="@SyncLabel"
+									OnClick="OnSync" Disabled="@(IsSyncing || SyncBlocked)" StopPropagation="true" />
 					@if (SyncBlocked)
 					{
-						<div class="small fg-2 px-3 pb-1">A job is using this checkout.</div>
+						<Note As="div" Tone="Tone.Faint" Class="px-3 pb-1">A job is using this checkout.</Note>
 					}
 				}
 				@if (OnDeploy.HasDelegate && (CanDeploy || IsDeploying))
 				{
-					<RowActionsItem Icon="rocket-takeoff" Text="@DeployLabel" OnClick="OnDeploy" Disabled="@IsDeploying" />
+					<MenuItem Icon="rocket-takeoff" Text="@DeployLabel" OnClick="OnDeploy" Disabled="@IsDeploying" StopPropagation="true" />
 				}
 				@if (OnMerge.HasDelegate)
 				{
-					<RowActionsItem Icon="arrow-left-right" Text="Merge branch…" OnClick="OnMerge" Disabled="@IsSyncing" />
+					<MenuItem Icon="arrow-left-right" Text="Merge branch…" OnClick="OnMerge" Disabled="@IsSyncing" StopPropagation="true" />
 				}
 			}
 			@if (!string.IsNullOrEmpty(Project.GitHubRepository))
 			{
-				<a class="menu-item" href="https://github.com/@Project.GitHubRepository" target="_blank" rel="noopener"><i class="bi bi-github"></i>View on GitHub</a>
+				<MenuItem Icon="github" Text="View on GitHub" Href="@($"https://github.com/{Project.GitHubRepository}")" target="_blank" rel="noopener" />
 			}
 		</RowActionsDropdown>
-	</div>
+	</ListItem>
 }
 else
 {
-	<a href="/projects/@Project.Id" class="list-group-item list-group-item-action d-flex align-items-center gap-5 py-5">
+	<ListItem Href="@($"/projects/{Project.Id}")" Class="py-5">
 		@RowContent
-		<i class="bi bi-chevron-right fg-2 flex-shrink-0"></i>
-	</a>
+		<Icon Name="chevron-right" Tone="Tone.Faint" Class="flex-shrink-0" />
+	</ListItem>
 }
 
 @code {
 	private RenderFragment RowContent => @<text>
 		<ProjectMark Name="@Project.Name" Size="lg" CssClass="@(Project.IsActive ? null : "opacity-50")" />
 		<span class="flex-grow-1 min-w-0">
-			<span class="d-flex align-items-baseline gap-3 min-w-0">
+			<Inline As="span" Gap="Space.Small" Align="Align.Baseline" Class="min-w-0">
 				<span class="fw-semibold text-truncate">@Project.Name</span>
 				@if (!Project.IsActive)
 				{
-					<span class="small fg-2 flex-shrink-0">Inactive</span>
+					<Note Tone="Tone.Faint" Class="flex-shrink-0">Inactive</Note>
 				}
-			</span>
-			<span class="d-flex align-items-center gap-3 small fg-1 min-w-0">
+			</Inline>
+			<Inline As="span" Gap="Space.Small" Class="small fg-1 min-w-0">
 				@if (RunningJob is { ActivityHeadline: { Length: > 0 } headline } runningJob)
 				{
-					<span class="spinner-border spinner-sm fg-primary flex-shrink-0" role="status" aria-hidden="true"></span>
+					<Spinner Tone="Tone.Primary" Class="flex-shrink-0" aria-hidden="true" />
 					<span class="text-truncate" title="@runningJob.DisplayTitle">@headline</span>
 					@if (!string.IsNullOrEmpty(runningJob.ActivityProgress))
 					{
@@ -69,19 +69,19 @@ else
 				}
 				else if ((RunningJob ?? ActiveJobs.FirstOrDefault()) is { } activeJob)
 				{
-					<span class="spinner-border spinner-sm fg-primary flex-shrink-0" role="status" aria-hidden="true"></span>
+					<Spinner Tone="Tone.Primary" Class="flex-shrink-0" aria-hidden="true" />
 					<span class="text-truncate" title="@activeJob.DisplayTitle">@activeJob.DisplayTitle</span>
 				}
 				else if (Project.IdeasProcessingActive)
 				{
-					<i class="bi bi-arrow-repeat fg-info flex-shrink-0"></i>
+					<Icon Name="arrow-repeat" Tone="Tone.Info" Class="flex-shrink-0" />
 					<span class="text-truncate">Running ideas automatically</span>
 				}
 				else if (LatestJob != null)
 				{
-					<i class="bi @GetLatestJobIcon(LatestJob.Status) flex-shrink-0" title="@LatestJob.Status.ToString()"></i>
+					<Icon Name="@GetLatestJobGlyph(LatestJob.Status).Icon" Tone="GetLatestJobGlyph(LatestJob.Status).Tone" Class="flex-shrink-0" title="@LatestJob.Status.ToString()" />
 					<span class="text-truncate" title="@LatestJob.DisplayTitle">@LatestJob.DisplayTitle</span>
-					<span class="flex-shrink-0 fg-2">@((LatestJob.CompletedAt ?? LatestJob.CreatedAt).FormatShortAge())</span>
+					<Toned Tone="Tone.Faint" Class="flex-shrink-0">@((LatestJob.CompletedAt ?? LatestJob.CreatedAt).FormatShortAge())</Toned>
 				}
 				else if (!string.IsNullOrWhiteSpace(Project.Description))
 				{
@@ -91,34 +91,34 @@ else
 				{
 					<span class="text-truncate">@(Project.GitHubRepository ?? Project.WorkingPath)</span>
 				}
-			</span>
+			</Inline>
 		</span>
 		@* One tight cluster, so the row's wide gap doesn't squeeze the name on a phone. *@
 		@if (IsBehindOrigin || CanDeploy || Stats.UnprocessedIdeas > 0)
 		{
-			<span class="d-flex align-items-center gap-1 flex-shrink-0">
+			<Inline As="span" Gap="Space.ExtraSmall" Class="flex-shrink-0">
 				@if (IsBehindOrigin)
 				{
-					<span class="badge rounded-pill bg-2 fg-warning fw-normal" role="img"
+					<Badge Quiet="true" Tone="Tone.Warning" role="img"
 						  title="@BehindOriginText" aria-label="@BehindOriginText">
-						<i class="bi bi-cloud-arrow-down"></i>@RemoteSyncStatus!.CommitsBehind
-					</span>
+						<Icon Name="cloud-arrow-down" />@RemoteSyncStatus!.CommitsBehind
+					</Badge>
 				}
 				@if (CanDeploy)
 				{
-					<span class="badge rounded-pill bg-2 fg-primary fw-normal" role="img"
+					<Badge Quiet="true" Tone="Tone.Primary" role="img"
 						  title="@ReadyToDeployText" aria-label="@ReadyToDeployText">
-						<i class="bi bi-rocket-takeoff"></i>@PendingDeployCount
-					</span>
+						<Icon Name="rocket-takeoff" />@PendingDeployCount
+					</Badge>
 				}
 				@if (Stats.UnprocessedIdeas > 0)
 				{
-					<span class="badge rounded-pill bg-2 fg-1 fw-normal"
+					<Badge Quiet="true" Tone="Tone.Muted"
 						  title="@($"{Stats.UnprocessedIdeas} idea{(Stats.UnprocessedIdeas == 1 ? "" : "s")} waiting")">
-						<i class="bi bi-lightbulb"></i>@Stats.UnprocessedIdeas
-					</span>
+						<Icon Name="lightbulb" />@Stats.UnprocessedIdeas
+					</Badge>
 				}
-			</span>
+			</Inline>
 		}
 	</text>;
 
@@ -184,14 +184,14 @@ else
 	private bool HasMenu => (OnSync.HasDelegate || OnMerge.HasDelegate)
 		&& (!string.IsNullOrEmpty(CurrentBranch) || !string.IsNullOrEmpty(Project.GitHubRepository));
 
-	private static string GetLatestJobIcon(JobStatus status) => status switch
+	private static (string Icon, Tone Tone) GetLatestJobGlyph(JobStatus status) => status switch
 	{
-		JobStatus.Completed => "bi-check-circle-fill fg-success",
-		JobStatus.Failed => "bi-x-circle-fill fg-danger",
-		JobStatus.Cancelled => "bi-slash-circle",
-		JobStatus.Stalled => "bi-exclamation-triangle-fill fg-warning",
-		JobStatus.Paused => "bi-chat-dots-fill fg-warning",
-		JobStatus.New or JobStatus.Pending => "bi-hourglass-split fg-warning",
-		_ => "bi-circle"
+		JobStatus.Completed => ("check-circle-fill", Tone.Success),
+		JobStatus.Failed => ("x-circle-fill", Tone.Danger),
+		JobStatus.Cancelled => ("slash-circle", Tone.Default),
+		JobStatus.Stalled => ("exclamation-triangle-fill", Tone.Warning),
+		JobStatus.Paused => ("chat-dots-fill", Tone.Warning),
+		JobStatus.New or JobStatus.Pending => ("hourglass-split", Tone.Warning),
+		_ => ("circle", Tone.Default)
 	};
 }

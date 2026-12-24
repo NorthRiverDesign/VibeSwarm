@@ -3,40 +3,34 @@
 <ModalDialog @bind-IsVisible="IsVisible" Title="@ModalTitle" Icon="@ModalIcon" Size="ModalDialog.ModalSize.Default"
 	OnClose="HandleClose">
 	<ChildContent>
-		<p class="fg-1 mb-5">Select a project to @ActionVerb this idea to:</p>
+		<Toned As="p" Tone="Tone.Muted" Class="mb-5">Select a project to @ActionVerb this idea to:</Toned>
 		<div class="mb-5">
-			<label class="form-label fw-semibold">Idea</label>
+			<FieldLabel Class="fw-semibold">Idea</FieldLabel>
 			<div class="p-3 bg-2 rounded text-break" style="white-space: pre-wrap;">
 				@IdeaDescription
 			</div>
 		</div>
 		<div class="mb-5">
-			<label class="form-label fw-semibold">Target Project</label>
-			<select class="form-control" @bind="SelectedProjectId">
+			<FieldLabel Class="fw-semibold">Target Project</FieldLabel>
+			<SelectInput @bind-Value="SelectedProjectId">
 				<option value="">Select a project...</option>
 				@foreach (var project in AvailableProjects.Where(p => p.Id != ExcludeProjectId))
 				{
 					<option value="@project.Id">@project.Name</option>
 				}
-			</select>
+			</SelectInput>
 		</div>
 		@if (IsMove)
 		{
-			<Alert Type="Alert.AlertType.Warning" Class="py-3 mb-0">
+			<Alert Tone="Tone.Warning" Class="mb-0" Compact="true">
 				This will remove the idea from the current project.
 			</Alert>
 		}
 	</ChildContent>
 	<FooterContent>
-		<button type="button" class="btn-solid theme-secondary" @onclick="HandleClose">Cancel</button>
-		<button type="button" class="btn @(IsMove ? "btn-solid theme-warning" : "btn-solid theme-primary")" @onclick="HandleConfirm"
-			disabled="@(SelectedProjectId == Guid.Empty || IsProcessing)">
-			@if (IsProcessing)
-			{
-				<span class="spinner-border spinner-sm me-1" role="status"></span>
-			}
-			@ButtonText
-		</button>
+		<Button Text="Cancel" OnClick="HandleClose" />
+		<Button Text="@ButtonText" IsLoading="IsProcessing" Tone="@(IsMove ? Tone.Warning : Tone.Primary)" OnClick="HandleConfirm"
+				Disabled="@(SelectedProjectId == Guid.Empty)" />
 	</FooterContent>
 </ModalDialog>
 

@@ -5,37 +5,30 @@
 
 @if (!string.IsNullOrEmpty(Href) && ChildContent == null)
 {
-	<a href="@Href" class="list-group-item list-group-item-action d-flex align-items-center gap-5 @Class">
+	<ListItem Href="@Href" Class="@Class">
 		@Body
-		<i class="bi bi-chevron-right fg-2 flex-shrink-0"></i>
-	</a>
+		<Icon Name="chevron-right" Tone="Tone.Faint" Class="flex-shrink-0" />
+	</ListItem>
 }
-else if (ChildContent != null || OnClick.HasDelegate)
+else if (ChildContent != null)
 {
-	<button type="button" class="list-group-item list-group-item-action d-flex align-items-center gap-5 @Class"
-			@onclick="HandleClick" aria-expanded="@(ChildContent != null ? (_isExpanded ? "true" : "false") : null)">
+	<ExpandableRow @bind-IsExpanded="_isExpanded" OnToggled="OnClick" Class="@Class">
+		<Row>@Body</Row>
+		<ChildContent>@ChildContent</ChildContent>
+	</ExpandableRow>
+}
+else if (OnClick.HasDelegate)
+{
+	<ListItem OnClick="OnClick" Class="@Class">
 		@Body
-		@if (ChildContent != null)
-		{
-			<i class="bi @(_isExpanded ? "bi-chevron-up" : "bi-chevron-down") fg-2 flex-shrink-0"></i>
-		}
-		else
-		{
-			<i class="bi bi-chevron-right fg-2 flex-shrink-0"></i>
-		}
-	</button>
-	@if (ChildContent != null && _isExpanded)
-	{
-		<div class="list-group-item d-flex flex-column gap-5 py-5 transition starting:opacity-0 starting:-translate-y-1">
-			@ChildContent
-		</div>
-	}
+		<Icon Name="chevron-right" Tone="Tone.Faint" Class="flex-shrink-0" />
+	</ListItem>
 }
 else
 {
-	<div class="list-group-item d-flex align-items-center gap-5 @Class">
+	<ListItem Class="@Class">
 		@Body
-	</div>
+	</ListItem>
 }
 
 @code {
@@ -46,15 +39,20 @@ else
 	[Parameter]
 	public RenderFragment? Leading { get; set; }
 
-	/// <summary>Colors the icon; defaults to the accent, pass fg-2 for something switched off.</summary>
+	/// <summary>Colors the icon; the accent unless told otherwise. Use <see cref="Tone.Faint"/> for something switched off.</summary>
 	[Parameter]
-	public string IconClass { get; set; } = "fg-primary";
+	public Tone IconTone { get; set; } = Tone.Primary;
 
 	[Parameter, EditorRequired]
 	public string Title { get; set; } = string.Empty;
 
+	/// <summary>Quiets the title of something switched off.</summary>
 	[Parameter]
-	public string? TitleClass { get; set; }
+	public Tone TitleTone { get; set; }
+
+	/// <summary>Sets the title in the code typeface.</summary>
+	[Parameter]
+	public bool MonoTitle { get; set; }
 
 	/// <summary>A small mark after the title, such as a default star.</summary>
 	[Parameter]
@@ -95,16 +93,6 @@ else
 
 	protected override void OnInitialized() => _isExpanded = InitiallyExpanded;
 
-	private async Task HandleClick()
-	{
-		if (ChildContent != null)
-		{
-			_isExpanded = !_isExpanded;
-		}
-
-		await OnClick.InvokeAsync();
-	}
-
 	private RenderFragment Body => __builder =>
 	{
 		@if (Leading != null)
@@ -113,20 +101,20 @@ else
 		}
 		else if (!string.IsNullOrEmpty(Icon))
 		{
-			<i class="bi bi-@Icon flex-shrink-0 @IconClass"></i>
+			<Icon Name="@Icon" Tone="IconTone" Class="flex-shrink-0" />
 		}
 		<span class="flex-grow-1 min-w-0 text-start">
 			<span class="d-flex align-items-center gap-3 min-w-0">
-				<span class="fw-medium text-truncate @TitleClass">@Title</span>
+				<span class="@Ui.Classes("fw-medium text-truncate", MonoTitle ? "font-monospace" : null, Ui.Text(TitleTone))">@Title</span>
 				@TitleAdornment
 			</span>
 			@if (!string.IsNullOrWhiteSpace(AttentionLine))
 			{
-				<span class="d-block small fg-emphasis-warning text-truncate">@AttentionLine</span>
+				<Note Tone="Tone.Attention" Truncate="true" Class="d-block">@AttentionLine</Note>
 			}
 			else if (!string.IsNullOrWhiteSpace(Subtitle))
 			{
-				<span class="d-block small fg-1 text-truncate">@Subtitle</span>
+				<Note Truncate="true" Class="d-block">@Subtitle</Note>
 			}
 			@Detail
 		</span>

@@ -3,81 +3,73 @@
    what landed and the swarm's log. Stop is always one tap away; while the swarm finishes its
    working agents, a second tap cancels them too. *@
 
-<article class="list-group rounded-9" aria-label="@Run.Name" data-run="@Run.Id">
-	<div class="list-group-item d-flex flex-column gap-3 py-5">
-		<div class="d-flex align-items-center gap-3 min-w-0">
+<GroupedList As="article" aria-label="@Run.Name" data-run="@Run.Id">
+	<ListItem Layout="ListItemLayout.Stack" Gap="Space.Small" Class="py-5">
+		<Inline Gap="Space.Small" Class="min-w-0">
 			@if (Run.Status == SwarmRunStatus.Running)
 			{
 				<span class="live-dot flex-shrink-0"></span>
 			}
 			else
 			{
-				<i class="bi @(Run.Status == SwarmRunStatus.Paused ? "bi-pause-circle" : "bi-stop-circle") fg-2 flex-shrink-0"></i>
+				<Icon Name="@(Run.Status == SwarmRunStatus.Paused ? "pause-circle" : "stop-circle")" Tone="Tone.Faint" Class="flex-shrink-0" />
 			}
 			<h3 class="mb-0 min-w-0 text-break me-auto"><a href="@RunHref" class="fg-reset text-decoration-none">@Heading</a></h3>
-			<span class="small fw-semibold flex-shrink-0 @StatusClass">@StatusText</span>
-		</div>
+			<Note Tone="StatusTone" Class="fw-semibold flex-shrink-0">@StatusText</Note>
+		</Inline>
 		@if (GoalLine is { } goal)
 		{
-			<p class="small fg-1 mb-0 text-break">@goal</p>
+			<Note As="p" Break="true" Class="mb-0">@goal</Note>
 		}
 
 		<SwarmRunProgress Run="Run" />
 
 		@if (!string.IsNullOrWhiteSpace(Run.StatusMessage))
 		{
-			<p class="small fg-emphasis-warning mb-0"><i class="bi bi-hourglass-split me-1"></i>@Run.StatusMessage</p>
+			<Note As="p" Tone="Tone.Attention" Class="mb-0"><Icon Name="hourglass-split" Class="me-1" />@Run.StatusMessage</Note>
 		}
 		@if (Run.Status == SwarmRunStatus.Stopping && !string.IsNullOrWhiteSpace(Run.StopReason))
 		{
-			<p class="small fg-1 mb-0">@Run.StopReason Finishing the agents still working.</p>
+			<Note As="p" Class="mb-0">@Run.StopReason Finishing the agents still working.</Note>
 		}
-	</div>
+	</ListItem>
 
 	@foreach (var project in Run.Projects.OrderBy(p => p.ProjectName))
 	{
-		<ListRow @key="project.Id" Icon="@(project.IsDone ? "check-circle" : "folder")" IconClass="@(project.IsDone ? "fg-success" : "fg-primary")"
+		<ListRow @key="project.Id" Icon="@(project.IsDone ? "check-circle" : "folder")" IconTone="@(project.IsDone ? Tone.Success : Tone.Primary)"
 				 Title="@(project.ProjectName ?? "Project")" Href="@($"/projects/{project.ProjectId}")"
 				 Subtitle="@DescribeProject(project)" />
 	}
 
 	@foreach (var agent in WorkingAgents)
 	{
-		<ListRow @key="agent.Id" Icon="@SwarmText.AgentIcon(agent)" IconClass="@SwarmText.AgentIconClass(agent)" Title="@agent.Title"
+		<ListRow @key="agent.Id" Icon="@SwarmText.AgentIcon(agent)" IconTone="@SwarmText.AgentTone(agent)" Title="@agent.Title"
 				 Subtitle="@DescribeAgent(agent)"
 				 Href="@(SwarmText.LinkedJobId(agent) is Guid jobId ? $"/jobs/view/{jobId}" : null)" />
 	}
 
-	<ListRow Icon="binoculars" IconClass="fg-primary" Title="Run details" Subtitle="The plan, what landed, and every decision the swarm made" Href="@RunHref" />
+	<ListRow Icon="binoculars" IconTone="Tone.Primary" Title="Run details" Subtitle="The plan, what landed, and every decision the swarm made" Href="@RunHref" />
 
-	<div class="list-group-item d-flex flex-wrap align-items-center gap-3 py-5">
+	<ListItem Gap="Space.Small" Class="flex-wrap py-5">
 		@if (Run.Status == SwarmRunStatus.Running)
 		{
-			<button type="button" class="btn-outline theme-secondary" disabled="@IsBusy" @onclick="() => OnPause.InvokeAsync(Run)">
-				<i class="bi bi-pause-fill"></i>Pause
-			</button>
+			<Button Icon="pause-fill" Text="Pause" Variant="ButtonVariant.Outline" Disabled="@IsBusy" OnClick="() => OnPause.InvokeAsync(Run)" />
 		}
 		else if (Run.Status == SwarmRunStatus.Paused)
 		{
-			<button type="button" class="btn-outline theme-secondary" disabled="@IsBusy" @onclick="() => OnResume.InvokeAsync(Run)">
-				<i class="bi bi-play-fill"></i>Resume
-			</button>
+			<Button Icon="play-fill" Text="Resume" Variant="ButtonVariant.Outline" Disabled="@IsBusy" OnClick="() => OnResume.InvokeAsync(Run)" />
 		}
 
 		@if (Run.Status == SwarmRunStatus.Stopping)
 		{
-			<button type="button" class="btn-solid theme-danger ms-auto" disabled="@(IsBusy || Run.AgentsWorking == 0)" @onclick="() => OnStop.InvokeAsync((Run, true))">
-				<i class="bi bi-x-octagon-fill"></i>Cancel working agents
-			</button>
+			<Button Icon="x-octagon-fill" Text="Cancel working agents" Tone="Tone.Danger" Class="ms-auto" Disabled="@(IsBusy || Run.AgentsWorking == 0)" OnClick="() => OnStop.InvokeAsync((Run, true))" />
 		}
 		else
 		{
-			<button type="button" class="btn-solid theme-danger ms-auto" disabled="@IsBusy" @onclick="() => OnStop.InvokeAsync((Run, false))">
-				<i class="bi bi-stop-fill"></i>Stop
-			</button>
+			<Button Icon="stop-fill" Text="Stop" Tone="Tone.Danger" Class="ms-auto" Disabled="@IsBusy" OnClick="() => OnStop.InvokeAsync((Run, false))" />
 		}
-	</div>
-</article>
+	</ListItem>
+</GroupedList>
 
 @code {
 	[Parameter, EditorRequired]
@@ -118,12 +110,12 @@
 		_ => Run.Status.ToString()
 	};
 
-	private string StatusClass => Run.Status switch
+	private Tone StatusTone => Run.Status switch
 	{
-		SwarmRunStatus.Running when !string.IsNullOrWhiteSpace(Run.StatusMessage) => "fg-emphasis-warning",
-		SwarmRunStatus.Running => "fg-success",
-		SwarmRunStatus.Stopping => "fg-danger",
-		_ => "fg-1"
+		SwarmRunStatus.Running when !string.IsNullOrWhiteSpace(Run.StatusMessage) => Tone.Attention,
+		SwarmRunStatus.Running => Tone.Success,
+		SwarmRunStatus.Stopping => Tone.Danger,
+		_ => Tone.Muted
 	};
 
 	private string RunHref => $"/swarm/{Run.Id}";

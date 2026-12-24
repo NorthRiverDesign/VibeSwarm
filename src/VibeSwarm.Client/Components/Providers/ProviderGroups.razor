@@ -1,25 +1,23 @@
 @* One grouped list per provider: its CLI on this host first, then the connections jobs run
    through. Everything is on one page, so whether a provider is ready shows without tapping. *@
 
-<div class="d-flex flex-column gap-7">
+<Stack Gap="Space.Large">
 	@foreach (var status in Statuses)
 	{
 		var connections = GetConnections(status.ProviderType);
 
-		<section class="d-flex flex-column gap-3" aria-label="@status.DisplayName" @key="status.ProviderType">
-			<div class="d-flex align-items-center gap-5 px-1">
+		<Stack As="section" Gap="Space.Small" aria-label="@status.DisplayName" @key="status.ProviderType">
+			<Inline Gap="Space.Medium" Class="px-1">
 				<h2 class="text-eyebrow mb-0 me-auto">@status.DisplayName</h2>
 				@if (connections.Count > 0)
 				{
-					<button type="button" class="btn-sm btn-link text-decoration-none px-0"
+					<Button Icon="plus-lg" Text="Add" Variant="ButtonVariant.Link" Size="ButtonSize.Small"
 							title="@($"Add a {status.DisplayName} connection")"
-							@onclick="() => OnAddConnection.InvokeAsync(status.ProviderType)">
-						<i class="bi bi-plus-lg"></i>Add
-					</button>
+							OnClick="() => OnAddConnection.InvokeAsync(status.ProviderType)" />
 				}
-			</div>
+			</Inline>
 
-			<div class="list-group rounded-9">
+			<GroupedList>
 				<ProviderHostRow Status="status"
 								 IsInstalling="@(InstallingProviderType == status.ProviderType)"
 								 IsSavingAuthentication="@(SavingAuthenticationProviderType == status.ProviderType)"
@@ -62,19 +60,19 @@
 
 				@if (connections.Count == 0)
 				{
-					<button type="button" class="list-group-item list-group-item-action d-flex align-items-center gap-5 fg-primary"
-							@onclick="() => OnAddConnection.InvokeAsync(status.ProviderType)">
-						<i class="bi bi-plus-circle flex-shrink-0"></i>
+					<ListItem Class="fg-primary"
+							OnClick="() => OnAddConnection.InvokeAsync(status.ProviderType)">
+						<Icon Name="plus-circle" Class="flex-shrink-0" />
 						<span class="flex-grow-1 min-w-0 text-start">
 							<span class="d-block fw-medium">Add a connection</span>
-							<span class="d-block small fg-1">Jobs can't use @status.DisplayName until it has one.</span>
+							<Note Class="d-block">Jobs can't use @status.DisplayName until it has one.</Note>
 						</span>
-					</button>
+					</ListItem>
 				}
-			</div>
-		</section>
+			</GroupedList>
+		</Stack>
 	}
-</div>
+</Stack>
 
 @code {
 	[Parameter, EditorRequired]

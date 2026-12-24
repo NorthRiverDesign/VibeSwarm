@@ -3,63 +3,56 @@
    prompt made of flat tags opens as sections and any other opens as raw text. *@
 
 <div class="@Class">
-	<div class="d-flex align-items-center gap-3 mb-3">
-		<label for="@(_isRaw ? Id : _sections.FirstOrDefault()?.Id)" class="form-label mb-0 me-auto">@Label</label>
-		<div class="btn-group btn-group-sm flex-shrink-0" role="group" aria-label="Prompt format">
-			<button type="button" class="btn-solid @(_isRaw ? "theme-secondary" : "theme-primary")"
-					aria-pressed="@(_isRaw ? "false" : "true")" @onclick="ShowSectionsAsync">XML</button>
-			<button type="button" class="btn-solid @(_isRaw ? "theme-primary" : "theme-secondary")"
-					aria-pressed="@(_isRaw ? "true" : "false")" @onclick="ShowRawAsync">Raw text</button>
-		</div>
-	</div>
+	<Inline Gap="Space.Small" Class="mb-3">
+		<FieldLabel For="@(_isRaw ? Id : _sections.FirstOrDefault()?.Id)" Class="mb-0 me-auto">@Label</FieldLabel>
+		<ButtonGroup Class="flex-shrink-0" aria-label="Prompt format">
+			<Button Text="XML" Selected="!_isRaw" OnClick="ShowSectionsAsync" />
+			<Button Text="Raw text" Selected="_isRaw" OnClick="ShowRawAsync" />
+		</ButtonGroup>
+	</Inline>
 
 	@if (_isRaw)
 	{
-		<textarea id="@Id" class="form-control textarea-autogrow" rows="3" maxlength="@MaxLength" placeholder="@Placeholder"
+		<textarea id="@Id" class="@Css.Control textarea-autogrow" rows="3" maxlength="@MaxLength" placeholder="@Placeholder"
 				  value="@_value" @oninput="HandleRawInputAsync"></textarea>
 	}
 	else
 	{
-		<div class="d-flex flex-column gap-3">
+		<Stack Gap="Space.Small">
 			@foreach (var section in _sections)
 			{
 				var label = LabelFor(section);
 				<div @key="section">
-					<div class="d-flex align-items-center gap-3">
+					<Inline Gap="Space.Small">
 						<label for="@section.Id" class="small fw-medium fg-1 me-auto text-truncate">@label</label>
-						<button type="button" class="btn-sm btn-link fg-2 px-5" title="Remove" aria-label="@($"Remove {label}")"
-								@onclick="() => RemoveAsync(section)">
-							<i class="bi bi-x-lg"></i>
-						</button>
-					</div>
-					<textarea id="@section.Id" @ref="section.Element" class="form-control textarea-autogrow textarea-compact" rows="2"
+						<Button Icon="x-lg" Variant="ButtonVariant.Ghost" Tone="Tone.Faint" Size="ButtonSize.Small" Class="px-5" title="Remove" aria-label="@($"Remove {label}")"
+								OnClick="() => RemoveAsync(section)" />
+					</Inline>
+					<textarea id="@section.Id" @ref="section.Element" class="@Css.Control textarea-autogrow textarea-compact" rows="2"
 							  maxlength="@MaxLength" placeholder="@PlaceholderFor(section.Tag)"
 							  @bind="section.Text" @bind:event="oninput" @bind:after="HandleSectionInputAsync"></textarea>
 				</div>
 			}
-			<div class="d-flex flex-wrap gap-3">
+			<Inline Gap="Space.Small" Align="Align.Stretch" Wrap="true">
 				@* Objective leads: it is added most, and stays put while the others drop out. *@
 				@foreach (var preset in Presets.Where(CanAdd).Reverse())
 				{
-					<button type="button" class="btn-sm btn-outline theme-secondary" aria-label="@($"Add {preset.Label}")"
-							@onclick="() => Add(preset.Tag)">
-						<i class="bi bi-plus-lg"></i>@preset.Label
-					</button>
+					<Button Icon="plus-lg" Variant="ButtonVariant.Outline" Size="ButtonSize.Small" aria-label="@($"Add {preset.Label}")"
+							OnClick="() => Add(preset.Tag)">@preset.Label
+					</Button>
 				}
 				@if (_removed != null)
 				{
-					<button type="button" class="btn-sm btn-link px-1" @onclick="UndoRemoveAsync">
-						<i class="bi bi-arrow-counterclockwise"></i>Undo remove
-					</button>
+					<Button Icon="arrow-counterclockwise" Text="Undo remove" Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Class="px-1" OnClick="UndoRemoveAsync" />
 				}
-			</div>
-		</div>
+			</Inline>
+		</Stack>
 	}
 
-	<div class="form-text d-flex flex-wrap justify-content-between gap-3 mt-3">
+	<HelpText Spread="true" Class="mt-3">
 		<span>@(Hint ?? (_isRaw ? null : "Empty sections are left out."))</span>
 		<span id="@($"{Id}Length")" class="@(_value.Length > MaxLength ? "fg-danger" : null)">@($"{_value.Length:N0}/{MaxLength:N0} characters")</span>
-	</div>
+	</HelpText>
 </div>
 
 @code {

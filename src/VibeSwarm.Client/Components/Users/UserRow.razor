@@ -1,56 +1,38 @@
 @* One user as a grouped-list row: name, role and last sign-in, opening in place for the account
    actions. Nobody can switch off or delete the account they are signed in with. *@
 
-<ListRow Icon="person-circle" IconClass="@(User.IsActive ? "fg-primary" : "fg-2")"
-		 Title="@User.UserName" TitleClass="@(User.IsActive ? null : "fg-1")"
+<ListRow Icon="person-circle" IconTone="@(User.IsActive ? Tone.Primary : Tone.Faint)"
+		 Title="@User.UserName" TitleTone="@(User.IsActive ? Tone.Default : Tone.Muted)"
 		 Subtitle="@GetSummary()">
 	<TitleAdornment>
 		@if (IsCurrentUser)
 		{
-			<span class="small fg-1 flex-shrink-0">You</span>
+			<Note Class="flex-shrink-0">You</Note>
 		}
 	</TitleAdornment>
 	<ChildContent>
-		<dl class="d-flex flex-column gap-3 small mb-0">
-			<div class="d-flex justify-content-between gap-5">
-				<dt class="fw-normal fg-1">Role</dt>
-				<dd class="mb-0">@RoleName</dd>
-			</div>
-			<div class="d-flex justify-content-between gap-5">
-				<dt class="fw-normal fg-1">Added</dt>
-				<dd class="mb-0">@User.CreatedAt.FormatDateTimeShort()</dd>
-			</div>
-			<div class="d-flex justify-content-between gap-5">
-				<dt class="fw-normal fg-1">Last signed in</dt>
-				<dd class="mb-0">@(User.LastLoginAt?.FormatDateTimeShort() ?? "Never")</dd>
-			</div>
-		</dl>
+		<FactList>
+			<Fact Label="Role">@RoleName</Fact>
+			<Fact Label="Added">@User.CreatedAt.FormatDateTimeShort()</Fact>
+			<Fact Label="Last signed in">@(User.LastLoginAt?.FormatDateTimeShort() ?? "Never")</Fact>
+		</FactList>
 
-		<div class="form-field mb-0">
-			<div class="switch">
-				<input type="checkbox" role="switch" switch id="@_activeSwitchId"
-					   checked="@User.IsActive" disabled="@(IsCurrentUser && User.IsActive)"
-					   @onchange="() => OnToggleActive.InvokeAsync(User)" />
-			</div>
-			<label for="@_activeSwitchId">
-				Can sign in
+		<CheckField Id="@_activeSwitchId" Switch="true" Value="@User.IsActive" ValueChanged="() => OnToggleActive.InvokeAsync(User)" Disabled="@(IsCurrentUser && User.IsActive)" Class="mb-0">
+			Can sign in
 				@if (IsCurrentUser && User.IsActive)
 				{
-					<span class="d-block small fg-1">You can't switch off your own account.</span>
+					<Note Class="d-block">You can't switch off your own account.</Note>
 				}
-			</label>
-		</div>
+		</CheckField>
 
-		<div class="d-flex flex-wrap align-items-center gap-3">
-			<button type="button" class="btn-sm btn-solid theme-secondary" @onclick="() => OnEditRole.InvokeAsync(User)">Change role</button>
-			<button type="button" class="btn-sm btn-solid theme-secondary" @onclick="() => OnResetPassword.InvokeAsync(User)">Reset password</button>
+		<Inline Gap="Space.Small" Wrap="true">
+			<Button Text="Change role" Size="ButtonSize.Small" OnClick="() => OnEditRole.InvokeAsync(User)" />
+			<Button Text="Reset password" Size="ButtonSize.Small" OnClick="() => OnResetPassword.InvokeAsync(User)" />
 			@if (!IsCurrentUser)
 			{
-				<button type="button" class="btn-sm btn-link fg-danger text-decoration-none px-0 ms-auto" @onclick="() => OnDelete.InvokeAsync(User)">
-					<i class="bi bi-trash"></i>Delete
-				</button>
+				<Button Icon="trash" Text="Delete" Variant="ButtonVariant.Link" Tone="Tone.Danger" Size="ButtonSize.Small" Class="ms-auto" OnClick="() => OnDelete.InvokeAsync(User)" />
 			}
-		</div>
+		</Inline>
 	</ChildContent>
 </ListRow>
 

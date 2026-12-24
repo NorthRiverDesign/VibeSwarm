@@ -6,13 +6,13 @@
 @inject NotificationService NotificationService
 @inject IServiceProvider ServiceProvider
 
-<div class="d-flex flex-column gap-7">
-	<div class="d-flex align-items-center gap-3">
+<Stack Gap="Space.Large">
+	<Inline Gap="Space.Small">
 		<h1 class="mb-0 me-auto">Providers</h1>
 		<TitleAction Icon="arrow-repeat" Label="Check this host again" IsLoading="IsRefreshingCommonProviders"
 					 OnClick="RefreshCommonProviderStatusesAsync" />
 		<TitleAction Icon="plus-lg" Label="Add a connection" Primary="true" OnClick="ShowAddModal" />
-	</div>
+	</Inline>
 
 	@if (IsLoading)
 	{
@@ -51,7 +51,7 @@
 						OnEditProvider="EditProvider"
 						OnDeleteProvider="ShowDeleteConfirmation" />
 	}
-</div>
+</Stack>
 
 @* Provider Modal for Add/Edit *@
 <ProviderModal @bind-IsVisible="ShowProviderModal" EditProvider="@EditingProvider"

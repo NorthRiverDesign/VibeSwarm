@@ -1,5 +1,6 @@
 using Bunit;
 using VibeSwarm.Client.Components.Common;
+using VibeSwarm.Client.Components.Common.Primitives;
 
 namespace VibeSwarm.Tests;
 

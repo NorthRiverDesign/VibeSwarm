@@ -2,6 +2,7 @@ using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Components;
 using VibeSwarm.Client.Components.Common;
+using VibeSwarm.Client.Components.Common.Primitives;
 using VibeSwarm.Client.Components.Profiles;
 using VibeSwarm.Client.Components.Projects;
 using VibeSwarm.Client.Models;

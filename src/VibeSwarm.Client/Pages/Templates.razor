@@ -22,34 +22,34 @@ else if (_templates.Count == 0)
 {
 	<EmptyState Icon="file-earmark-text" Title="No templates yet"
 				Message="Write a task once, like updating dependencies, then run it on any project from here or from a project's + menu.">
-		<ActionButton Icon="plus-lg" Text="New template" Style="ActionButton.ButtonStyle.Primary"
-					  Size="ActionButton.ButtonSize.Small" OnClick="ShowCreate" />
+		<Button Icon="plus-lg" Text="New template" Tone="Tone.Primary"
+					  Size="ButtonSize.Small" OnClick="ShowCreate" />
 	</EmptyState>
 }
 else
 {
-	<div class="list-group rounded-9">
+	<GroupedList>
 		@foreach (var template in _templates)
 		{
 			<ListRow @key="template.Id" Icon="file-earmark-text" Title="@template.Name"
 					 Subtitle="@TemplateFacts.RunSummary(template)" OnClick="() => LoadRunsAsync(template.Id)">
 				@if (!string.IsNullOrWhiteSpace(template.Description) && template.ProjectRunCount > 0)
 				{
-					<div class="small fg-1">@template.Description</div>
+					<Note As="div">@template.Description</Note>
 				}
 				<PromptView Text="@template.GoalPrompt" />
-				<div class="small fg-1">@(TemplateFacts.Describe(template) ?? "Uses each project's provider, branch and delivery.")</div>
+				<Note As="div">@(TemplateFacts.Describe(template) ?? "Uses each project's provider, branch and delivery.")</Note>
 
 				<div>
-					<ActionButton Icon="play-fill" Text="Run on projects…" Style="ActionButton.ButtonStyle.Primary"
+					<Button Icon="play-fill" Text="Run on projects…" Tone="Tone.Primary"
 								  OnClick="() => ShowRun(template)" />
 				</div>
 
 				@if (_runs.TryGetValue(template.Id, out var runs) && runs.Count > 0)
 				{
-					<section class="d-flex flex-column gap-3" aria-label="Runs">
+					<Stack As="section" Gap="Space.Small" aria-label="Runs">
 						<SectionHeader Title="Runs" />
-						<div class="list-group rounded-9">
+						<GroupedList>
 							@foreach (var run in runs)
 							{
 								<ListRow @key="run.JobId" Title="@run.ProjectName" Href="@($"/jobs/view/{run.JobId}")"
@@ -57,24 +57,22 @@ else
 									<Leading><JobStatusIcon Status="@run.Status" /></Leading>
 								</ListRow>
 							}
-						</div>
-					</section>
+						</GroupedList>
+					</Stack>
 				}
 				else if (_loadingRunsFor == template.Id)
 				{
-					<div class="small fg-1"><span class="spinner-border spinner-sm" role="status"></span> Loading runs...</div>
+					<Note As="div"><Spinner /> Loading runs...</Note>
 				}
 
-				<div class="d-flex align-items-center gap-3">
-					<button type="button" class="btn-sm btn-solid theme-secondary" @onclick="() => ShowEdit(template)">Edit</button>
-					<button type="button" class="btn-sm btn-solid theme-secondary" @onclick="() => ShowDuplicate(template)">Duplicate</button>
-					<button type="button" class="btn-sm btn-link fg-danger text-decoration-none px-0 ms-auto" @onclick="() => ShowDelete(template)">
-						<i class="bi bi-trash"></i>Delete
-					</button>
-				</div>
+				<Inline Gap="Space.Small">
+					<Button Text="Edit" Size="ButtonSize.Small" OnClick="() => ShowEdit(template)" />
+					<Button Text="Duplicate" Size="ButtonSize.Small" OnClick="() => ShowDuplicate(template)" />
+					<Button Icon="trash" Text="Delete" Variant="ButtonVariant.Link" Tone="Tone.Danger" Size="ButtonSize.Small" Class="ms-auto" OnClick="() => ShowDelete(template)" />
+				</Inline>
 			</ListRow>
 		}
-	</div>
+	</GroupedList>
 }
 
 <TemplateEditorModal @bind-IsVisible="_showEditor" Template="_editing" OnSaved="HandleSavedAsync" />

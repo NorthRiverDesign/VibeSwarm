@@ -8,139 +8,133 @@
 <ModalDialog IsVisible="IsVisible" IsVisibleChanged="IsVisibleChanged" Title="Start a swarm" Icon="hexagon"
 			 OnClose="CloseAsync">
 	<ChildContent>
-		<div class="d-flex flex-column gap-7">
-			<div class="d-flex flex-column gap-1">
-				<label for="swarm-goal" class="form-label fw-medium mb-0">What should it accomplish?</label>
-				<textarea id="swarm-goal" class="form-control textarea-autogrow" rows="3" maxlength="@SwarmLimits.GoalMaxLength"
+		<Stack Gap="Space.Large">
+			<Stack Gap="Space.ExtraSmall">
+				<FieldLabel For="swarm-goal" Class="fw-medium mb-0">What should it accomplish?</FieldLabel>
+				<TextAreaInput id="swarm-goal" AutoGrow="true" rows="3" maxlength="@SwarmLimits.GoalMaxLength"
 						  placeholder="Finish the onboarding flow and polish it. Leave empty to keep improving: features with polish between."
-						  @bind="_request.Goal" @bind:event="oninput"></textarea>
-				<span class="form-text">@GoalNote</span>
-			</div>
+						  @bind-Value="_request.Goal" Immediate="true"></TextAreaInput>
+				<HelpText As="span">@GoalNote</HelpText>
+			</Stack>
 
-			<section class="d-flex flex-column gap-3" aria-label="Choose projects">
+			<Stack As="section" Gap="Space.Small" aria-label="Choose projects">
 				<SectionHeader Title="Projects">
 					<Actions>
 						@if (Selectable.Count > 1)
 						{
-							<button type="button" class="btn-sm btn-link text-decoration-none px-0" @onclick="ToggleAll">
-								@(_selected.Count == Selectable.Count ? "None" : "All")
-							</button>
+							<Button Text="@(_selected.Count == Selectable.Count ? "None" : "All")" Variant="ButtonVariant.Link" Size="ButtonSize.Small" OnClick="ToggleAll" />
 						}
 					</Actions>
 				</SectionHeader>
 				@if (Projects.Count == 0)
 				{
-					<p class="small fg-1 mb-0 px-1">Add a project first.</p>
+					<Note As="p" Class="mb-0 px-1">Add a project first.</Note>
 				}
 				else
 				{
-					<div class="list-group rounded-9">
+					<GroupedList>
 						@foreach (var project in Projects)
 						{
 							var blocked = GetBlockedReason(project);
 							var id = $"swarm-project-{project.ProjectId:N}";
-							<div @key="project.ProjectId" class="list-group-item">
-								<div class="form-field mb-0">
-									<input class="check" type="checkbox" id="@id" checked="@_selected.Contains(project.ProjectId)"
-										   disabled="@(blocked != null)" @onchange="e => Toggle(project.ProjectId, e.Value is true)" />
-									<label for="@id" class="d-flex flex-column min-w-0">
-										<span class="fw-medium text-truncate">@project.Name</span>
+							<ListItem @key="project.ProjectId" Layout="ListItemLayout.Block">
+								<CheckField Id="@id" Value="@_selected.Contains(project.ProjectId)" ValueChanged="isOn => Toggle(project.ProjectId, isOn)" Disabled="@(blocked != null)" Class="mb-0" LabelClass="d-flex flex-column min-w-0">
+									<span class="fw-medium text-truncate">@project.Name</span>
 										<span class="small @(blocked != null ? "fg-2" : "fg-1")">@(blocked ?? DescribeWork(project))</span>
-									</label>
-								</div>
-							</div>
+								</CheckField>
+							</ListItem>
 						}
-					</div>
+					</GroupedList>
 				}
-			</section>
+			</Stack>
 
-			<section class="d-flex flex-column gap-3" aria-label="Budget">
+			<Stack As="section" Gap="Space.Small" aria-label="Budget">
 				<SectionHeader Title="Budget" />
-				<div class="list-group rounded-9">
-					<div class="list-group-item d-flex align-items-center gap-5">
-						<i class="bi bi-people fg-primary flex-shrink-0"></i>
+				<GroupedList>
+					<ListItem>
+						<Icon Name="people" Tone="Tone.Primary" Class="flex-shrink-0" />
 						<label for="swarm-agents" class="flex-grow-1 min-w-0 fw-medium">Agents per project</label>
-						<select id="swarm-agents" class="form-control w-auto min-w-0" @bind="_request.AgentsPerProject">
+						<SelectInput id="swarm-agents" Class="w-auto min-w-0" @bind-Value="_request.AgentsPerProject">
 							@for (var count = SwarmLimits.MinAgentsPerProject; count <= SwarmLimits.MaxAgentsPerProject; count++)
 							{
 								<option value="@count">@count</option>
 							}
-						</select>
-					</div>
-					<div class="list-group-item d-flex align-items-center gap-5">
-						<i class="bi bi-flag fg-primary flex-shrink-0"></i>
+						</SelectInput>
+					</ListItem>
+					<ListItem>
+						<Icon Name="flag" Tone="Tone.Primary" Class="flex-shrink-0" />
 						<label for="swarm-max-agents" class="flex-grow-1 min-w-0 fw-medium">Stop after</label>
-						<select id="swarm-max-agents" class="form-control w-auto min-w-0" @bind="_request.MaxAgents">
+						<SelectInput id="swarm-max-agents" Class="w-auto min-w-0" @bind-Value="_request.MaxAgents">
 							@foreach (var count in BudgetChoices)
 							{
 								<option value="@count">@count agents</option>
 							}
-						</select>
-					</div>
-					<div class="list-group-item d-flex align-items-center gap-5">
-						<i class="bi bi-speedometer2 fg-primary flex-shrink-0"></i>
+						</SelectInput>
+					</ListItem>
+					<ListItem>
+						<Icon Name="speedometer2" Tone="Tone.Primary" Class="flex-shrink-0" />
 						<label for="swarm-ceiling" class="flex-grow-1 min-w-0 fw-medium">Usage ceiling</label>
-						<select id="swarm-ceiling" class="form-control w-auto min-w-0" value="@(_request.UsageCeilingPercent?.ToString() ?? "")" @onchange="OnCeilingChanged">
+						<select id="swarm-ceiling" class="@Css.Control w-auto min-w-0" value="@(_request.UsageCeilingPercent?.ToString() ?? "")" @onchange="OnCeilingChanged">
 							@foreach (var percent in CeilingChoices)
 							{
 								<option value="@percent">@percent%</option>
 							}
 							<option value="">None</option>
 						</select>
-					</div>
-					<div class="list-group-item d-flex align-items-center gap-5">
-						<i class="bi bi-shield-exclamation fg-primary flex-shrink-0"></i>
+					</ListItem>
+					<ListItem>
+						<Icon Name="shield-exclamation" Tone="Tone.Primary" Class="flex-shrink-0" />
 						<label for="swarm-failures" class="flex-grow-1 min-w-0 fw-medium">Failures in a row</label>
-						<select id="swarm-failures" class="form-control w-auto min-w-0" @bind="_request.MaxConsecutiveFailures">
+						<SelectInput id="swarm-failures" Class="w-auto min-w-0" @bind-Value="_request.MaxConsecutiveFailures">
 							@foreach (var count in new[] { 1, 2, 3, 5, 8 })
 							{
 								<option value="@count">@count</option>
 							}
-						</select>
-					</div>
-				</div>
-			</section>
+						</SelectInput>
+					</ListItem>
+				</GroupedList>
+			</Stack>
 
-			<section class="d-flex flex-column gap-3" aria-label="Work">
+			<Stack As="section" Gap="Space.Small" aria-label="Work">
 				<SectionHeader Title="Work" />
-				<div class="list-group rounded-9">
-					<div class="list-group-item d-flex align-items-center gap-5">
-						<i class="bi bi-lightbulb fg-primary flex-shrink-0"></i>
+				<GroupedList>
+					<ListItem>
+						<Icon Name="lightbulb" Tone="Tone.Primary" Class="flex-shrink-0" />
 						<label for="swarm-refill" class="flex-grow-1 min-w-0 fw-medium">When ideas run out</label>
-						<select id="swarm-refill" class="form-control w-auto min-w-0" @bind="_request.Refill">
+						<SelectInput id="swarm-refill" Class="w-auto min-w-0" @bind-Value="_request.Refill">
 							<option value="@SwarmRefillMode.ProviderPlans">Plan more</option>
 							<option value="@SwarmRefillMode.LeadSuggests">Ask the Lead</option>
 							<option value="@SwarmRefillMode.BacklogOnly">Finish</option>
-						</select>
-					</div>
-					<div class="list-group-item d-flex align-items-center gap-5">
-						<i class="bi bi-stars fg-primary flex-shrink-0"></i>
+						</SelectInput>
+					</ListItem>
+					<ListItem>
+						<Icon Name="stars" Tone="Tone.Primary" Class="flex-shrink-0" />
 						<label for="swarm-polish" class="flex-grow-1 min-w-0 fw-medium">Polish</label>
-						<select id="swarm-polish" class="form-control w-auto min-w-0" @bind="_request.PolishEvery">
+						<SelectInput id="swarm-polish" Class="w-auto min-w-0" @bind-Value="_request.PolishEvery">
 							@foreach (var every in new[] { 2, 3, 5, 8 })
 							{
 								<option value="@every">Every @every changes</option>
 							}
 							<option value="0">Never</option>
-						</select>
-					</div>
-					<div class="list-group-item d-flex align-items-center gap-5">
-						<i class="bi bi-terminal fg-primary flex-shrink-0"></i>
+						</SelectInput>
+					</ListItem>
+					<ListItem>
+						<Icon Name="terminal" Tone="Tone.Primary" Class="flex-shrink-0" />
 						<label for="swarm-profile" class="flex-grow-1 min-w-0 fw-medium">Built by</label>
-						<ProfilePicker Id="swarm-profile" Bare="true" SelectClass="form-control w-auto min-w-0"
+						<ProfilePicker Id="swarm-profile" Bare="true" SelectClass="w-auto min-w-0"
 									   Profiles="_profiles" Allowed="ProfileRoles.CanBuild" SelectedProfileId="_request.ProfileId"
 									   EmptyLabel="Project default" OnSelected="profile => _request.ProfileId = profile?.Id" />
-					</div>
-				</div>
-				<p class="form-text mb-0 px-1">@RefillNote</p>
-			</section>
+					</ListItem>
+				</GroupedList>
+				<HelpText As="p" Class="mb-0 px-1">@RefillNote</HelpText>
+			</Stack>
 
-			<p class="small fg-1 mb-0 px-1">@Summary</p>
-		</div>
+			<Note As="p" Class="mb-0 px-1">@Summary</Note>
+		</Stack>
 	</ChildContent>
 	<FooterContent>
-		<ActionButton Text="Cancel" OnClick="CloseAsync" Disabled="_isStarting" />
-		<ActionButton Text="Start swarm" Icon="play-fill" Style="ActionButton.ButtonStyle.Primary"
+		<Button Text="Cancel" OnClick="CloseAsync" Disabled="_isStarting" />
+		<Button Text="Start swarm" Icon="play-fill" Tone="Tone.Primary"
 					  OnClick="StartAsync" IsLoading="_isStarting" Disabled="@(_isStarting || _selected.Count == 0)" />
 	</FooterContent>
 </ModalDialog>

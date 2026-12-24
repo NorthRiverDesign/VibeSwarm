@@ -1,42 +1,42 @@
-<section class="d-flex flex-column gap-3" aria-label="Running now">
+<Stack As="section" Gap="Space.Small" aria-label="Running now">
 	<SectionHeader Title="Running now">
 		<Actions>
-			<a href="/jobs" class="btn-sm btn-link text-decoration-none px-0">All jobs</a>
+			<Button Text="All jobs" Href="/jobs" Variant="ButtonVariant.Link" Size="ButtonSize.Small" />
 		</Actions>
 	</SectionHeader>
 
-	<div class="list-group rounded-9">
+	<GroupedList>
 		@foreach (var item in Items)
 		{
-			<a href="/jobs/view/@item.Job.Id" class="list-group-item list-group-item-action d-flex align-items-center gap-5">
+			<ListItem Href="@($"/jobs/view/{item.Job.Id}")">
 				<span class="live-dot flex-shrink-0"></span>
 				<span class="flex-grow-1 min-w-0">
 					<span class="d-block fw-medium text-truncate">@item.Job.DisplayTitle</span>
-					<span class="d-block small fg-1 text-truncate">@item.Project.Name · @GetStartedDisplay(item.Job)</span>
+					<Note Truncate="true" Class="d-block">@item.Project.Name · @GetStartedDisplay(item.Job)</Note>
 					@if (!string.IsNullOrWhiteSpace(item.Job.ActivityHeadline))
 					{
-						<span class="d-flex gap-3 small fg-2 min-w-0">
+						<Inline As="span" Gap="Space.Small" Align="Align.Stretch" Class="small fg-2 min-w-0">
 							<span class="text-truncate">@item.Job.ActivityHeadline</span>
 							@if (!string.IsNullOrEmpty(item.Job.ActivityProgress))
 							{
 								<span class="flex-shrink-0 tabular-nums">@item.Job.ActivityProgress</span>
 							}
-						</span>
+						</Inline>
 					}
 					else if (!string.IsNullOrWhiteSpace(item.Job.CurrentActivity))
 					{
-						<span class="d-block small fg-2 text-truncate">@item.Job.CurrentActivity</span>
+						<Note Tone="Tone.Faint" Truncate="true" Class="d-block">@item.Job.CurrentActivity</Note>
 					}
 					@if (SystemMetrics?.GetJobUsage(item.Job.Id) is { } usage)
 					{
 						<ResourceUsageLine Usage="@usage" />
 					}
 				</span>
-				<i class="bi bi-chevron-right fg-2 flex-shrink-0"></i>
-			</a>
+				<Icon Name="chevron-right" Tone="Tone.Faint" Class="flex-shrink-0" />
+			</ListItem>
 		}
-	</div>
-</section>
+	</GroupedList>
+</Stack>
 
 @code {
 	[Parameter]

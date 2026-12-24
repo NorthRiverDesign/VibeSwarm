@@ -20,31 +20,31 @@ else if (!_schedules.Any())
 {
 	<EmptyState Icon="calendar-event" Title="No schedules yet"
 				Message="A schedule queues jobs or generates fresh ideas for a project on a recurring basis.">
-		<ActionButton Icon="plus-lg" Text="New schedule" Style="ActionButton.ButtonStyle.Primary"
-					  Size="ActionButton.ButtonSize.Small" OnClick="ShowAddModal" />
+		<Button Icon="plus-lg" Text="New schedule" Tone="Tone.Primary"
+					  Size="ButtonSize.Small" OnClick="ShowAddModal" />
 	</EmptyState>
 }
 else
 {
-	<div class="d-flex flex-column gap-7">
+	<Stack Gap="Space.Large">
 		@if (_schedules.Any(schedule => schedule.IsEnabled))
 		{
 			<ScheduleCalendar Schedules="_schedules" />
 		}
 		@foreach (var (heading, schedules) in GetGroups())
 		{
-			<section class="d-flex flex-column gap-3" aria-label="@heading">
+			<Stack As="section" Gap="Space.Small" aria-label="@heading">
 				<h2 class="text-eyebrow mb-0 px-1">@heading</h2>
-				<div class="list-group rounded-9">
+				<GroupedList>
 					@foreach (var schedule in schedules)
 					{
 						<ScheduleRow @key="schedule.Id" Schedule="schedule" ActiveJob="GetActiveJobForSchedule(schedule.Id)"
 									 OnToggle="ToggleScheduleAsync" OnEdit="EditSchedule" OnDelete="ShowDeleteConfirmation" />
 					}
-				</div>
-			</section>
+				</GroupedList>
+			</Stack>
 		}
-	</div>
+	</Stack>
 }
 
 <JobScheduleModal @bind-IsVisible="_showScheduleModal" EditSchedule="_editingSchedule" OnSaved="HandleScheduleSaved"
@@ -53,7 +53,7 @@ else
 <ConfirmationModal @bind-IsVisible="_showDeleteModal" Title="Delete Schedule"
 				   Message="@GetDeleteConfirmationMessage()"
 				   SubMessage="@GetDeleteConfirmationSubMessage()"
-				   ConfirmText="Delete" ButtonClass="btn-solid theme-danger" IsProcessing="_isDeleting"
+				   ConfirmText="Delete" IsProcessing="_isDeleting"
 				   OnConfirm="ConfirmDelete" OnCancel="CancelDelete" />
 
 @code {

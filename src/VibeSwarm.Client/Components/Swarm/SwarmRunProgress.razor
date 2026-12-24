@@ -3,7 +3,7 @@
 @* A swarm's progress against its budget: a bar stacking landed, failed and working agents, the
    counts in words, and what its agents have used so far. *@
 
-<div class="swarm-run-bar d-flex rounded-pill overflow-hidden bg-3" role="img" aria-label="@ProgressLabel">
+<Inline Align="Align.Stretch" Class="swarm-run-bar rounded-pill overflow-hidden bg-3" role="img" aria-label="@ProgressLabel">
 	@if (Run.AgentsSucceeded > 0)
 	{
 		<span class="bg-data-success" style="width: @Percent(Run.AgentsSucceeded)"></span>
@@ -16,11 +16,11 @@
 	{
 		<span class="bg-data-info" style="width: @Percent(Run.AgentsWorking)"></span>
 	}
-</div>
-<div class="d-flex flex-column gap-1">
-	<span class="small tabular-nums">@ProgressLabel</span>
-	<span class="small fg-1 tabular-nums">@ConsumptionLabel</span>
-</div>
+</Inline>
+<Stack Gap="Space.ExtraSmall">
+	<Note Tone="Tone.Default" Class="tabular-nums">@ProgressLabel</Note>
+	<Note Class="tabular-nums">@ConsumptionLabel</Note>
+</Stack>
 
 @code {
 	[Parameter, EditorRequired]

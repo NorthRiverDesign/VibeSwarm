@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.JSInterop;
 using VibeSwarm.Client.Components.Common;
+using VibeSwarm.Client.Components.Common.Primitives;
 using VibeSwarm.Client.Components.Dashboard;
 using VibeSwarm.Client.Services;
 using VibeSwarm.Shared.Data;

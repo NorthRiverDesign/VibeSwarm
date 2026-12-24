@@ -3,42 +3,39 @@
 @* Live usage of every metered provider: its fullest limit window, the swarm's ceiling on it, what
    one agent lately takes of it, and how many more agents fit before the ceiling. *@
 
-<section class="d-flex flex-column gap-3" aria-label="Usage">
+<Stack As="section" Gap="Space.Small" aria-label="Usage">
 	<SectionHeader Title="Usage" />
 	@if (Lines.Count == 0)
 	{
-		<p class="small fg-1 mb-0 px-1">
+		<Note As="p" Class="mb-0 px-1">
 			No provider has reported its limits yet. They show here, live, once one does.
-		</p>
+		</Note>
 	}
 	else
 	{
-		<div class="list-group rounded-9">
+		<GroupedList>
 			@foreach (var line in Lines)
 			{
-				<div @key="line.ProviderId" class="list-group-item d-flex flex-column gap-3" data-provider="@line.ProviderName">
-					<div class="d-flex align-items-baseline gap-3 min-w-0">
+				<ListItem @key="line.ProviderId" Layout="ListItemLayout.Stack" Gap="Space.Small" data-provider="@line.ProviderName">
+					<Inline Gap="Space.Small" Align="Align.Baseline" Class="min-w-0">
 						<span class="fw-medium text-truncate me-auto">@line.ProviderName</span>
-						<span class="small fg-1 flex-shrink-0">@line.WindowLabel</span>
-						<span class="fw-semibold tabular-nums flex-shrink-0 @UsageMeter.GetTextColorClass(line.PercentUsed)">@line.PercentUsed%</span>
-					</div>
+						<Note Class="flex-shrink-0">@line.WindowLabel</Note>
+						<Toned Tone="UsageMeter.GetTextTone(line.PercentUsed)" Strong="true" Class="tabular-nums flex-shrink-0">@line.PercentUsed%</Toned>
+					</Inline>
 					<div class="position-relative">
-						<div class="progress progress-sm" role="progressbar" aria-valuenow="@line.PercentUsed" aria-valuemin="0" aria-valuemax="100"
-							 aria-label="@($"{line.ProviderName} {line.WindowLabel} usage")">
-							<div class="progress-bar @UsageMeter.GetProgressBarClass(line.PercentUsed)" style="width: @(line.PercentUsed)%"></div>
-						</div>
+						<Meter Percent="line.PercentUsed" Tone="UsageMeter.GetTone(line.PercentUsed)" Label="@($"{line.ProviderName} {line.WindowLabel} usage")" />
 						@if (CeilingPercent is int ceiling && ceiling < 100)
 						{
 							<span class="swarm-meter-ceiling position-absolute top-0 bottom-0 pe-none" style="inset-inline-start: @(ceiling.ToString(CultureInfo.InvariantCulture))%"
 								  title="@($"Swarms hold new agents above {ceiling}%")" aria-hidden="true"></span>
 						}
 					</div>
-					<span class="small fg-1">@Describe(line)</span>
-				</div>
+					<Note>@Describe(line)</Note>
+				</ListItem>
 			}
-		</div>
+		</GroupedList>
 	}
-</section>
+</Stack>
 
 @code {
 	[Parameter]

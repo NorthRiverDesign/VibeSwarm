@@ -13,13 +13,13 @@
 		{
 			<EmptyState Icon="file-earmark-text" Title="No templates yet"
 						Message="Save a task you run on many projects, like a dependency update, and run it here in two taps.">
-				<a class="btn-sm btn-solid theme-primary" href="/templates"><i class="bi bi-plus-lg"></i>New template</a>
+				<Button Icon="plus-lg" Text="New template" Tone="Tone.Primary" Size="ButtonSize.Small" Href="/templates" />
 			</EmptyState>
 		}
 		else
 		{
-			<div class="d-flex flex-column gap-3">
-				<div class="list-group rounded-9">
+			<Stack Gap="Space.Small">
+				<GroupedList>
 					@foreach (var template in _templates)
 					{
 						<ListRow @key="template.Id" Icon="file-earmark-text" Title="@template.Name"
@@ -28,25 +28,25 @@
 							<PromptView Text="@template.GoalPrompt" />
 							@if (TemplateFacts.Describe(template) is { } overrides)
 							{
-								<div class="small fg-1">@overrides</div>
+								<Note As="div">@overrides</Note>
 							}
-							<div class="d-flex align-items-center gap-3">
-								<ActionButton Icon="play-fill" Text="@($"Run on {ProjectName}")" Style="ActionButton.ButtonStyle.Primary"
+							<Inline Gap="Space.Small">
+								<Button Icon="play-fill" Text="@($"Run on {ProjectName}")" Tone="Tone.Primary"
 											  IsLoading="@(_runningTemplateId == template.Id)" LoadingText="Queuing..."
 											  Disabled="@(_runningTemplateId.HasValue)" OnClick="() => RunAsync(template)" />
-							</div>
+							</Inline>
 						</ListRow>
 					}
-				</div>
+				</GroupedList>
 				<a class="small px-1" href="/templates">Manage templates</a>
-			</div>
+			</Stack>
 		}
 
 		@if (!string.IsNullOrWhiteSpace(_errorMessage))
 		{
-			<div class="fg-danger small mt-5">
-				<i class="bi bi-exclamation-circle me-1"></i>@_errorMessage
-			</div>
+			<Note As="div" Tone="Tone.Danger" Class="mt-5">
+				<Icon Name="exclamation-circle" Class="me-1" />@_errorMessage
+			</Note>
 		}
 	</ChildContent>
 </ModalDialog>

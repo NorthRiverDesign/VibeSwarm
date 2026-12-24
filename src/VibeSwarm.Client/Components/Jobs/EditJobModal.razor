@@ -6,68 +6,67 @@
 
 <ModalDialog IsVisible="IsVisible" IsVisibleChanged="HandleVisibilityChanged" Title="Edit Job" Icon="pencil-square">
 	<ChildContent>
-		<div class="d-flex flex-column gap-5">
+		<Stack Gap="Space.Medium">
 			@if (IsLocked)
 			{
-				<Alert Type="Alert.AlertType.Warning" Class="d-flex align-items-start mb-0">
-					<div class="d-flex flex-column gap-3 min-w-0">
+				<Alert Tone="Tone.Warning" Class="d-flex align-items-start mb-0">
+					<Stack Gap="Space.Small" Class="min-w-0">
 						<span>@LockedMessage</span>
 						@if (CanStop)
 						{
 							<div>
-								<ActionButton Icon="x-circle" Text="Stop job" LoadingText="Stopping..."
-											  Style="ActionButton.ButtonStyle.Danger" Size="ActionButton.ButtonSize.Small"
+								<Button Icon="x-circle" Text="Stop job" LoadingText="Stopping..."
+											  Tone="Tone.Danger" Size="ButtonSize.Small"
 											  IsLoading="@IsStopping" OnClick="OnStop" />
 							</div>
 						}
-					</div>
+					</Stack>
 				</Alert>
 			}
 			else if (_queueState?.IsProjectPaused == true)
 			{
-				<Alert Type="Alert.AlertType.Info" Class="d-flex align-items-start mb-0">
-					<div class="d-flex flex-column gap-3 min-w-0">
+				<Alert Tone="Tone.Info" Class="d-flex align-items-start mb-0">
+					<Stack Gap="Space.Small" Class="min-w-0">
 						<span>This project's queue is paused while you edit. It resumes when you close this editor.</span>
 						<div>
-							<ActionButton Icon="play-circle" Text="Resume now" Size="ActionButton.ButtonSize.Small"
+							<Button Icon="play-circle" Text="Resume now" Size="ButtonSize.Small"
 										  IsLoading="@_isChangingHold" OnClick="ResumeProjectAsync" />
 						</div>
-					</div>
+					</Stack>
 				</Alert>
 			}
 			else if (_queueState?.IsQueuePaused == true)
 			{
-				<Alert Type="Alert.AlertType.Secondary" Class="d-flex align-items-start mb-0">
+				<Alert Tone="Tone.Secondary" Class="d-flex align-items-start mb-0">
 					<span>The queue is paused, so this job won't start while you edit.</span>
 				</Alert>
 			}
 			else if (_queueState != null)
 			{
-				<Alert Type="Alert.AlertType.Warning" Class="d-flex align-items-start mb-0">
-					<div class="d-flex flex-column gap-3 min-w-0">
+				<Alert Tone="Tone.Warning" Class="d-flex align-items-start mb-0">
+					<Stack Gap="Space.Small" Class="min-w-0">
 						<span>@QueueRunningMessage</span>
 						<div>
-							<ActionButton Icon="pause-circle" Text="Pause this project while editing"
-										  Style="ActionButton.ButtonStyle.Warning" Size="ActionButton.ButtonSize.Small"
+							<Button Icon="pause-circle" Text="Pause this project while editing"
+										  Tone="Tone.Warning" Size="ButtonSize.Small"
 										  IsLoading="@_isChangingHold" OnClick="PauseProjectAsync" />
 						</div>
-					</div>
+					</Stack>
 				</Alert>
 			}
 
-			<div>
-				<label for="edit-job-prompt" class="form-label">Goal prompt</label>
-				<textarea id="edit-job-prompt" class="form-control textarea-autogrow lh-md" rows="3"
-						  @bind="_editedPrompt" @bind:event="oninput" disabled="@(IsLocked || _isSaving)"
-						  placeholder="Enter the goal prompt for the AI agent..."></textarea>
-				<div id="edit-job-prompt-length" class="form-text text-end">@_editedPrompt.Length.ToString("N0") characters</div>
-			</div>
+			<Field Label="Goal prompt" For="edit-job-prompt" Class="">
+				<TextAreaInput id="edit-job-prompt" AutoGrow="true" Class="lh-md" rows="3"
+						  @bind-Value="_editedPrompt" Immediate="true" disabled="@(IsLocked || _isSaving)"
+						  placeholder="Enter the goal prompt for the AI agent..."></TextAreaInput>
+				<HelpText id="edit-job-prompt-length" Class="text-end">@_editedPrompt.Length.ToString("N0") characters</HelpText>
+			</Field>
 
 			@if (!string.IsNullOrEmpty(_errorMessage))
 			{
-				<Alert Type="Alert.AlertType.Danger" Class="py-3 mb-0">@_errorMessage</Alert>
+				<Alert Tone="Tone.Danger" Class="mb-0" Compact="true">@_errorMessage</Alert>
 			}
-		</div>
+		</Stack>
 	</ChildContent>
 	<FooterContent>
 		<ModalFooterActions OnCancel="CloseAsync" CancelText="@(IsLocked ? "Close" : "Cancel")"

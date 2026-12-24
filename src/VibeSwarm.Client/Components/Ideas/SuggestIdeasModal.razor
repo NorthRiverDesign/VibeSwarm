@@ -4,13 +4,13 @@
 <ModalDialog IsVisible="IsVisible" IsVisibleChanged="HandleVisibilityChanged" Title="Suggest Ideas" Icon="stars"
 			 Size="ModalDialog.ModalSize.Small" OnClose="HandleCancel">
 	<ChildContent>
-		<p class="fg-1 mb-5">
+		<Toned As="p" Tone="Tone.Muted" Class="mb-5">
 			Choose how to analyze the current codebase, then generate a short list of actionable ideas.
-		</p>
+		</Toned>
 
 		@if (!HasAnySuggestionSource)
 		{
-			<Alert Type="Alert.AlertType.Warning"
+			<Alert Tone="Tone.Warning"
 				   Message="No enabled suggestion sources are available. Configure a provider under Settings → Providers or Settings → Inference before suggesting ideas." />
 		}
 		else
@@ -19,38 +19,38 @@
 						   SelectedProfileId="SelectedProfile?.Id" OnSelected="HandleProfileSelected" />
 
 			<div class="mb-5">
-				<label for="suggestIdeasCount" class="form-label fw-medium">Ideas to Generate</label>
-				<select id="suggestIdeasCount" class="form-control" @bind="IdeaCountValue">
+				<FieldLabel For="suggestIdeasCount" Class="fw-medium">Ideas to Generate</FieldLabel>
+				<SelectInput id="suggestIdeasCount" @bind-Value="IdeaCountValue">
 					@for (var count = SuggestIdeasRequest.MinIdeaCount; count <= SuggestIdeasRequest.MaxIdeaCount; count++)
 					{
 						<option value="@count">@count</option>
 					}
-				</select>
+				</SelectInput>
 			</div>
 
 			<div>
-				<label for="suggestIdeasFocus" class="form-label fw-medium">
+				<FieldLabel For="suggestIdeasFocus" Class="fw-medium">
 					Focus
-					<span class="fg-1 fw-normal">(optional)</span>
-				</label>
-				<textarea id="suggestIdeasFocus" class="form-control textarea-autogrow" rows="2"
+					<Toned Tone="Tone.Muted" Class="fw-normal">(optional)</Toned>
+				</FieldLabel>
+				<TextAreaInput id="suggestIdeasFocus" AutoGrow="true" rows="2"
 						  maxlength="@ValidationLimits.IdeaSuggestionFocusMaxLength"
 						  placeholder="e.g. Onboarding for new users"
-						  @bind="FocusValue" @bind:event="oninput"></textarea>
-				<div class="form-text">Name an area to get more specific ideas. Leave blank for ideas from across the codebase.</div>
+						  @bind-Value="FocusValue" Immediate="true"></TextAreaInput>
+				<HelpText>Name an area to get more specific ideas. Leave blank for ideas from across the codebase.</HelpText>
 			</div>
 		}
 	</ChildContent>
 
 	<FooterContent>
-		<button type="button" class="btn-solid theme-secondary" @onclick="HandleCancel">Cancel</button>
-		<button type="button" class="btn-solid theme-primary" @onclick="HandleConfirm" disabled="@(IsProcessing || !CanConfirm)">
+		<Button Text="Cancel" OnClick="HandleCancel" />
+		<Button Tone="Tone.Primary" OnClick="HandleConfirm" Disabled="@(IsProcessing || !CanConfirm)">
 			@if (IsProcessing)
 			{
-				<span class="spinner-border spinner-sm me-1" role="status"></span>
+				<Spinner Class="me-1" />
 			}
-			<i class="bi bi-stars"></i>Generate Ideas
-		</button>
+			<Icon Name="stars" />Generate Ideas
+		</Button>
 	</FooterContent>
 </ModalDialog>
 

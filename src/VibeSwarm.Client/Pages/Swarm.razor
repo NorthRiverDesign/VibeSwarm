@@ -20,7 +20,7 @@
 {
 	@if (_loadError != null)
 	{
-		<Alert Type="Alert.AlertType.Danger">@_loadError</Alert>
+		<Alert Tone="Tone.Danger">@_loadError</Alert>
 	}
 	else
 	{
@@ -29,12 +29,12 @@
 }
 else
 {
-	<div class="d-flex flex-column gap-7">
-		<p class="d-flex flex-wrap align-items-center gap-3 small fg-1 mb-0" data-testid="swarm-status">
+	<Stack Gap="Space.Large">
+		<Note As="p" Class="d-flex flex-wrap align-items-center gap-3 mb-0" data-testid="swarm-status">
 			@if (AgentsWorking > 0)
 			{
 				<span class="live-dot"></span>
-				<span class="fg-success fw-semibold">@Plural(AgentsWorking, "agent") working</span>
+				<Toned Tone="Tone.Success" Strong="true">@Plural(AgentsWorking, "agent") working</Toned>
 			}
 			else
 			{
@@ -42,39 +42,38 @@ else
 			}
 			@foreach (var part in GetStatusParts())
 			{
-				<span class="fg-2" aria-hidden="true">·</span>
-				<span class="@part.CssClass">@part.Text</span>
+				<Toned Tone="Tone.Faint" aria-hidden="true">·</Toned>
+				<Toned Tone="part.Tone">@part.Text</Toned>
 			}
-		</p>
+		</Note>
 
 		@if (_overview.ActiveRuns.Count > 0)
 		{
-			<section class="d-flex flex-column gap-3" aria-label="Running swarms">
+			<Stack As="section" Gap="Space.Small" aria-label="Running swarms">
 				<SectionHeader Title="Running" />
 				@foreach (var run in _overview.ActiveRuns)
 				{
 					<SwarmRunCard @key="run.Id" Run="run" IsBusy="_busyRunIds.Contains(run.Id)"
 								  OnPause="PauseAsync" OnResume="ResumeAsync" OnStop="StopAsync" />
 				}
-			</section>
+			</Stack>
 		}
 		else
 		{
-			<div class="list-group rounded-9">
+			<GroupedList>
 				<ListRow Icon="hexagon" Title="Start a swarm" Subtitle="@GetIdleSubtitle()" OnClick="() => OpenLaunch(null)" />
-			</div>
+			</GroupedList>
 		}
 
 		<SwarmUsageMonitor Lines="_overview.Usage" CeilingPercent="LowestCeiling" />
 
-		<section class="d-flex flex-column gap-3" aria-label="Projects">
+		<Stack As="section" Gap="Space.Small" aria-label="Projects">
 			<SectionHeader Title="Projects">
 				<Actions>
 					@if (StaleLeadProjects.Count > 0)
 					{
-						<button type="button" class="btn-sm btn-link text-decoration-none px-0" disabled="@_askingLeads" @onclick="AskStaleLeadsAsync">
-							<i class="bi bi-compass"></i>Ask @(StaleLeadProjects.Count == 1 ? "the Lead" : $"{StaleLeadProjects.Count} Leads")
-						</button>
+						<Button Icon="compass" Variant="ButtonVariant.Link" Size="ButtonSize.Small" Disabled="@_askingLeads" OnClick="AskStaleLeadsAsync">Ask @(StaleLeadProjects.Count == 1 ? "the Lead" : $"{StaleLeadProjects.Count} Leads")
+						</Button>
 					}
 				</Actions>
 			</SectionHeader>
@@ -84,10 +83,10 @@ else
 			}
 			else
 			{
-				<div class="list-group rounded-9">
+				<GroupedList>
 					@foreach (var (project, advice) in SortedProjects)
 					{
-						<ListRow @key="project.ProjectId" Icon="@GetIcon(advice.Kind)" IconClass="@GetIconClass(advice.Kind)" Title="@project.Name"
+						<ListRow @key="project.ProjectId" Icon="@GetIcon(advice.Kind)" IconTone="GetTone(advice.Kind)" Title="@project.Name"
 								 Subtitle="@(advice.NeedsAttention ? null : advice.Text)" AttentionLine="@(advice.NeedsAttention ? advice.Text : null)">
 							<Trailing>
 								@if (project.SwarmRunId.HasValue)
@@ -100,23 +99,23 @@ else
 							</ChildContent>
 						</ListRow>
 					}
-				</div>
+				</GroupedList>
 			}
-		</section>
+		</Stack>
 
 		@if (_overview.RecentRuns.Count > 0)
 		{
-			<section class="d-flex flex-column gap-3" aria-label="Recent swarms">
+			<Stack As="section" Gap="Space.Small" aria-label="Recent swarms">
 				<SectionHeader Title="Recent" />
-				<div class="list-group rounded-9">
+				<GroupedList>
 					@foreach (var run in _overview.RecentRuns)
 					{
 						<ListRow @key="run.Id" Icon="@(run.Status == SwarmRunStatus.Completed ? "check-circle" : "stop-circle")"
-								 IconClass="@(run.Status == SwarmRunStatus.Completed ? "fg-success" : "fg-2")"
+								 IconTone="@(run.Status == SwarmRunStatus.Completed ? Tone.Success : Tone.Faint)"
 								 Title="@run.Name" Subtitle="@DescribeRecent(run)" Href="@($"/swarm/{run.Id}")" />
 					}
-				</div>
-			</section>
+				</GroupedList>
+			</Stack>
 		}
 
 		@if (_overview.ActiveRuns.Count > 0)
@@ -124,29 +123,25 @@ else
 			@* Room for the Stop bar, so it never covers the last row. *@
 			<div class="pt-12" aria-hidden="true"></div>
 		}
-	</div>
+	</Stack>
 
 	@if (_overview.ActiveRuns.Count > 0)
 	{
 		<div class="position-fixed app-floating-banner start-50 translate-middle-x mb-5 z-3" style="max-width: 420px; width: calc(100% - 2rem);"
 			 data-testid="swarm-stop-bar">
-			<div class="d-flex align-items-center gap-3 bg-body border rounded-pill shadow-sm ps-5 pe-3 py-3">
+			<Inline Gap="Space.Small" Class="bg-body border rounded-pill shadow-sm ps-5 pe-3 py-3">
 				@if (AllStopping)
 				{
-					<span class="flex-grow-1 small fw-medium">Stopping: @Plural(AgentsWorking, "agent") finishing</span>
-					<button type="button" class="btn-sm btn-solid theme-danger flex-shrink-0" disabled="@(_stoppingAll || AgentsWorking == 0)" @onclick="() => StopAllAsync(true)">
-						Cancel them
-					</button>
+					<Note Tone="Tone.Default" Class="flex-grow-1 fw-medium">Stopping: @Plural(AgentsWorking, "agent") finishing</Note>
+					<Button Text="Cancel them" Tone="Tone.Danger" Size="ButtonSize.Small" Class="flex-shrink-0" Disabled="@(_stoppingAll || AgentsWorking == 0)" OnClick="() => StopAllAsync(true)" />
 				}
 				else
 				{
 					<span class="live-dot flex-shrink-0"></span>
-					<span class="flex-grow-1 small fw-medium">@Plural(_overview.ActiveRuns.Count, "swarm") · @Plural(AgentsWorking, "agent") working</span>
-					<button type="button" class="btn-sm btn-solid theme-danger flex-shrink-0" disabled="@_stoppingAll" @onclick="() => StopAllAsync(false)">
-						<i class="bi bi-stop-fill"></i>Stop all
-					</button>
+					<Note Tone="Tone.Default" Class="flex-grow-1 fw-medium">@Plural(_overview.ActiveRuns.Count, "swarm") · @Plural(AgentsWorking, "agent") working</Note>
+					<Button Icon="stop-fill" Text="Stop all" Tone="Tone.Danger" Size="ButtonSize.Small" Class="flex-shrink-0" Disabled="@_stoppingAll" OnClick="() => StopAllAsync(false)" />
 				}
-			</div>
+			</Inline>
 		</div>
 	}
 
@@ -303,7 +298,7 @@ else
 		}
 	}
 
-	private IEnumerable<(string Text, string CssClass)> GetStatusParts()
+	private IEnumerable<(string Text, Tone Tone)> GetStatusParts()
 	{
 		if (_overview == null)
 		{
@@ -313,20 +308,20 @@ else
 		var ready = _overview.Projects.Sum(project => project.ReadyIdeas);
 		if (ready > 0)
 		{
-			yield return ($"{Plural(ready, "idea")} ready", "fg-1");
+			yield return ($"{Plural(ready, "idea")} ready", Tone.Muted);
 		}
 
 		var now = DateTime.UtcNow;
 		var needYou = _overview.Projects.Count(project => FleetAdvice.Describe(project, now).NeedsAttention);
 		if (needYou > 0)
 		{
-			yield return ($"{needYou} need{(needYou == 1 ? "s" : "")} you", "fg-emphasis-warning");
+			yield return ($"{needYou} need{(needYou == 1 ? "s" : "")} you", Tone.Attention);
 		}
 
 		var busiest = _overview.Usage.OrderByDescending(line => line.PercentUsed).FirstOrDefault();
 		if (busiest != null)
 		{
-			yield return ($"{busiest.ProviderName} {busiest.PercentUsed}%", UsageMeter.GetTextColorClass(busiest.PercentUsed));
+			yield return ($"{busiest.ProviderName} {busiest.PercentUsed}%", UsageMeter.GetTextTone(busiest.PercentUsed));
 		}
 	}
 
@@ -366,13 +361,13 @@ else
 		_ => "check-circle"
 	};
 
-	private static string GetIconClass(FleetAdviceKind kind) => kind switch
+	private static Tone GetTone(FleetAdviceKind kind) => kind switch
 	{
-		FleetAdviceKind.NeedsAnswer or FleetAdviceKind.Suggestions => "fg-emphasis-warning",
-		FleetAdviceKind.LastJobFailed => "fg-danger",
-		FleetAdviceKind.Swarming or FleetAdviceKind.IdeasReady => "fg-primary",
-		FleetAdviceKind.Busy => "fg-success",
-		_ => "fg-2"
+		FleetAdviceKind.NeedsAnswer or FleetAdviceKind.Suggestions => Tone.Attention,
+		FleetAdviceKind.LastJobFailed => Tone.Danger,
+		FleetAdviceKind.Swarming or FleetAdviceKind.IdeasReady => Tone.Primary,
+		FleetAdviceKind.Busy => Tone.Success,
+		_ => Tone.Faint
 	};
 
 	private void OpenLaunch(Guid? projectId, SwarmRun? again = null)

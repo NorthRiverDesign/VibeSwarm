@@ -3,33 +3,31 @@
 @switch (Status)
 {
 	case JobStatus.Completed:
-		<i class="bi bi-check-circle-fill fg-success" title="Completed"></i>
+		<Icon Name="check-circle-fill" Tone="Tone.Success" title="Completed" />
 		break;
 	case JobStatus.Failed:
-		<i class="bi bi-x-circle-fill fg-danger" title="Failed"></i>
+		<Icon Name="x-circle-fill" Tone="Tone.Danger" title="Failed" />
 		break;
 	case JobStatus.Cancelled:
-		<i class="bi bi-slash-circle fg-1" title="Cancelled"></i>
+		<Icon Name="slash-circle" Tone="Tone.Muted" title="Cancelled" />
 		break;
 	case JobStatus.Started:
 	case JobStatus.Planning:
 	case JobStatus.Processing:
-		<span class="spinner-border spinner-sm fg-primary" role="status" title="@Status.ToString()">
-			<span class="visually-hidden">Running</span>
-		</span>
+		<Spinner Tone="Tone.Primary" Label="Running" title="@Status.ToString()" />
 		break;
 	case JobStatus.New:
 	case JobStatus.Pending:
-		<i class="bi bi-hourglass-split fg-warning" title="Queued"></i>
+		<Icon Name="hourglass-split" Tone="Tone.Warning" title="Queued" />
 		break;
 	case JobStatus.Paused:
-		<i class="bi bi-chat-dots-fill fg-warning" title="Waiting for your reply"></i>
+		<Icon Name="chat-dots-fill" Tone="Tone.Warning" title="Waiting for your reply" />
 		break;
 	case JobStatus.Stalled:
-		<i class="bi bi-exclamation-triangle-fill fg-warning" title="Stalled"></i>
+		<Icon Name="exclamation-triangle-fill" Tone="Tone.Warning" title="Stalled" />
 		break;
 	default:
-		<i class="bi bi-circle fg-secondary" title="@Status.ToString()"></i>
+		<Icon Name="circle" Tone="Tone.Secondary" title="@Status.ToString()" />
 		break;
 }
 

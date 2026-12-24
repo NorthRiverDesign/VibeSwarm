@@ -17,18 +17,18 @@ else if (_profiles.Count == 0)
 {
 	<EmptyState Icon="person-badge" Title="No profiles yet"
 				Message="A profile names a provider, model and reasoning level, such as Deep thinker or Quick fixer. Pick it for a job, or link it in project settings so changing the profile updates every project.">
-		<ActionButton Icon="plus-lg" Text="New profile" Style="ActionButton.ButtonStyle.Primary"
-					  Size="ActionButton.ButtonSize.Small" OnClick="ShowAddModal" />
+		<Button Icon="plus-lg" Text="New profile" Tone="Tone.Primary"
+					  Size="ButtonSize.Small" OnClick="ShowAddModal" />
 	</EmptyState>
 }
 else
 {
-	<div class="list-group rounded-9">
+	<GroupedList>
 		@foreach (var profile in _profiles)
 		{
 			<ProfileRow @key="profile.Id" Profile="profile" OnEdit="ShowEditModal" OnMakeDefault="MakeDefault" OnDelete="ShowDeleteConfirmation" />
 		}
-	</div>
+	</GroupedList>
 }
 
 <ProfileModal @bind-IsVisible="_showModal" EditProfile="_editing" OnSaved="LoadAsync" />
@@ -36,7 +36,7 @@ else
 <ConfirmationModal @bind-IsVisible="_showDeleteModal" Title="Delete profile"
 				   Message="@($"Delete {_deleting?.Name}?")"
 				   SubMessage="Anything that uses it switches to its provider's default profile."
-				   ConfirmText="Delete" ButtonClass="btn-solid theme-danger" IsProcessing="_isDeleting"
+				   ConfirmText="Delete" IsProcessing="_isDeleting"
 				   OnConfirm="ConfirmDelete" OnCancel="CancelDelete" />
 
 @code {

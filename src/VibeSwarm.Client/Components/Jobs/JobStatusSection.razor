@@ -7,7 +7,6 @@
     var steps = BuildSteps();
     var isTerminal = Job.Status is JobStatus.Completed or JobStatus.Failed or JobStatus.Cancelled or JobStatus.Stalled;
     var isActive = Job.Status is JobStatus.Started or JobStatus.Planning or JobStatus.Processing or JobStatus.Paused;
-    var variant = BannerVariant;
     var hasCommit = !string.IsNullOrEmpty(Job.GitCommitHash);
     var shortSha = hasCommit && Job.GitCommitHash is { Length: > 0 } ? Job.GitCommitHash[..Math.Min(7, Job.GitCommitHash.Length)] : null;
 }
@@ -17,37 +16,35 @@
     @* Bootstrap's stepper: equal columns, marker above label, so all four steps fit one row on
        a phone. A step's colour comes from its theme; the connector after it takes that colour
        while the next step is reached too. *@
-    <div class="card mb-5">
-        <div class="card-body py-5 px-1">
+    <Card Class="mb-5">
+        <CardBody Class="py-5 px-1">
             <ol class="stepper stepper-horizontal w-100 mb-0">
                 @foreach (var step in steps)
                 {
                     <li class="stepper-item @step.ItemClass" aria-current="@(step.State == State.Current ? "step" : null)">
-                        <div class="d-flex flex-column gap-1 min-w-0 w-100">
-                            <span class="small fw-medium lh-sm text-truncate px-1">@step.Name</span>
+                        <Stack Gap="Space.ExtraSmall" Class="min-w-0 w-100">
+                            <Note Tone="Tone.Default" Truncate="true" Class="fw-medium lh-sm px-1">@step.Name</Note>
                             @if (!string.IsNullOrEmpty(step.Sub))
                             {
                                 <span class="text-xs fg-1 text-truncate px-1 @(step.Mono ? "font-monospace" : "")">@step.Sub</span>
                             }
-                        </div>
+                        </Stack>
                     </li>
                 }
             </ol>
-        </div>
-    </div>
+        </CardBody>
+    </Card>
 }
 
 @if (isTerminal)
 {
-    <div class="alert theme-@variant gap-5 mb-5">
-        <i class="bi @BannerIcon fs-lg"></i>
-        <div class="flex-grow-1 min-w-0">
+    <Alert Tone="BannerTone" Icon="@BannerIcon" Class="gap-5 mb-5">
             <div class="fw-semibold">@BannerHeadline</div>
-            <div class="small">@BannerBody</div>
+            <Note As="div" Tone="Tone.Default">@BannerBody</Note>
             @if (SignInHref is { } signInHref)
             {
                 <div class="pt-3">
-                    <a class="btn-solid theme-danger btn-sm" href="@signInHref"><i class="bi bi-box-arrow-in-right"></i>Sign in again</a>
+                    <Button Icon="box-arrow-in-right" Text="Sign in again" Tone="Tone.Danger" Size="ButtonSize.Small" Href="@signInHref" />
                 </div>
             }
             @if (ChecksFailed && !string.IsNullOrWhiteSpace(Job.BuildOutput))
@@ -57,31 +54,31 @@
                     <pre class="mb-0 mt-3 p-3 bg-2 rounded small font-monospace white-space-pre-wrap text-break overflow-y-auto max-height-50dvh">@CheckOutputTail</pre>
                 </details>
             }
-            <div class="d-flex flex-wrap gap-3 align-items-center pt-3">
+            <Inline Gap="Space.Small" Wrap="true" Class="pt-3">
                 @if (Job.ChangedFilesCount > 0)
                 {
-                    <span class="badge theme-secondary"><i class="bi bi-file-earmark-diff"></i> @Job.ChangedFilesCount files</span>
+                    <Badge Tone="Tone.Secondary"><Icon Name="file-earmark-diff" /> @Job.ChangedFilesCount files</Badge>
                 }
                 @if (shortSha is not null)
                 {
-                    <span class="badge theme-secondary font-monospace"><i class="bi bi-git"></i> @shortSha</span>
+                    <Badge Tone="Tone.Secondary" Class="font-monospace"><Icon Name="git" /> @shortSha</Badge>
                 }
                 @if (IsPushed)
                 {
-                    <span class="badge theme-success"><i class="bi bi-cloud-check"></i> Pushed</span>
+                    <Badge Tone="Tone.Success"><Icon Name="cloud-check" /> Pushed</Badge>
                 }
                 @if (Job.Project?.BuildVerificationEnabled == true && Job.BuildVerified == true)
                 {
-                    <span class="badge theme-success"><i class="bi bi-shield-check"></i> Verified</span>
+                    <Badge Tone="Tone.Success"><Icon Name="shield-check" /> Verified</Badge>
                 }
                 @if (Job.ReviewStatus == JobReviewStatus.Approved)
                 {
-                    <span class="badge theme-success"><i class="bi bi-eye"></i> Reviewed</span>
+                    <Badge Tone="Tone.Success"><Icon Name="eye" /> Reviewed</Badge>
                 }
-            </div>
+            </Inline>
             @if (!string.IsNullOrWhiteSpace(Job.PlanSkippedReason))
             {
-                <div class="small fg-1 mt-3">Plan skipped: @Job.PlanSkippedReason</div>
+                <Note As="div" Class="mt-3">Plan skipped: @Job.PlanSkippedReason</Note>
             }
             @if (ReviewLine is { } review)
             {
@@ -90,12 +87,11 @@
                 {
                     <details class="mt-1">
                         <summary class="small fg-1 cursor-pointer">Last findings</summary>
-                        <div class="small white-space-pre-wrap text-break mt-1">@Job.ReviewNotes</div>
+                        <Note As="div" Tone="Tone.Default" Break="true" Class="white-space-pre-wrap mt-1">@Job.ReviewNotes</Note>
                     </details>
                 }
             }
-        </div>
-    </div>
+    </Alert>
 }
 
 @code {
@@ -145,24 +141,24 @@
         }
     }
 
-    private string BannerVariant => Job?.Status switch
+    private Tone BannerTone => Job?.Status switch
     {
-        JobStatus.Completed when ChecksFailed => "warning",
-        JobStatus.Completed => "success",
-        JobStatus.Failed => "danger",
-        JobStatus.Cancelled or JobStatus.Stalled or JobStatus.Paused => "warning",
-        _ => "primary"
+        JobStatus.Completed when ChecksFailed => Tone.Warning,
+        JobStatus.Completed => Tone.Success,
+        JobStatus.Failed => Tone.Danger,
+        JobStatus.Cancelled or JobStatus.Stalled or JobStatus.Paused => Tone.Warning,
+        _ => Tone.Primary
     };
 
     private string BannerIcon => Job?.Status switch
     {
-        JobStatus.Completed when ChecksFailed => "bi-shield-exclamation",
-        JobStatus.Completed => "bi-cloud-check",
-        JobStatus.Failed => "bi-x-octagon",
-        JobStatus.Cancelled => "bi-slash-circle",
-        JobStatus.Stalled => "bi-exclamation-triangle",
-        JobStatus.Paused => "bi-pause-circle",
-        _ => "bi-hourglass-split"
+        JobStatus.Completed when ChecksFailed => "shield-exclamation",
+        JobStatus.Completed => "cloud-check",
+        JobStatus.Failed => "x-octagon",
+        JobStatus.Cancelled => "slash-circle",
+        JobStatus.Stalled => "exclamation-triangle",
+        JobStatus.Paused => "pause-circle",
+        _ => "hourglass-split"
     };
 
     private string BannerHeadline => Job?.Status switch

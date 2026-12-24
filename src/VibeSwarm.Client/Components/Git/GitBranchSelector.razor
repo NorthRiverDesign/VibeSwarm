@@ -3,66 +3,64 @@
 @if (Branches.Any())
 {
 	<div class="git-branch-dropdown">
-		<button class="@(Subtle ? "btn-link btn-sm fg-1 text-decoration-none px-0" : "btn btn-sm bg-2 border d-flex gap-3")" type="button"
-			data-bs-toggle="menu" data-bs-placement="@(Subtle ? "bottom-start" : "bottom-end")" aria-expanded="false" disabled="@(IsDisabled || IsBusy || !Branches.Any())"
-			title="Current branch">
+		<MenuButton Variant="@(Subtle ? ButtonVariant.Link : ButtonVariant.Plain)" Tone="Tone.Muted" Size="ButtonSize.Small" Class="@(Subtle ? null : "bg-2 border")"
+			Placement="@(Subtle ? "bottom-start" : "bottom-end")" Disabled="@(IsDisabled || IsBusy || !Branches.Any())" title="Current branch">
 			@if (IsBusy)
 			{
-				<span class="spinner-border spinner-sm" aria-hidden="true"></span>
+				<Spinner aria-hidden="true" />
 				<span class="fw-medium" role="status">@BusyLabel</span>
 			}
 			else
 			{
-				<i class="bi bi-git @(Subtle ? "" : "fg-danger")"></i>
+				<Icon Name="git" Tone="@(Subtle ? Tone.Default : Tone.Danger)" />
 				<span class="fw-medium text-truncate" style="max-width: 120px;">@(CurrentBranch ?? "No branch")</span>
 				@if (!Subtle && !string.IsNullOrEmpty(CurrentCommitHash))
 				{
-					<span class="font-monospace fg-1 small d-none md:d-inline">@CurrentCommitHash[..Math.Min(7,
-									CurrentCommitHash.Length)]</span>
+					<Note Mono="true" Class="d-none md:d-inline">@CurrentCommitHash[..Math.Min(7,
+									CurrentCommitHash.Length)]</Note>
 				}
 			}
-			<i class="bi bi-chevron-down small opacity-75"></i>
-		</button>
-		<div class="menu menu-scrollable" style="--bs-menu-max-height: 300px;">
-				<h6 class="menu-header">Local Branches</h6>
+			<Icon Name="chevron-down" Class="small opacity-75" />
+		</MenuButton>
+		<Menu Scrollable="true" style="--bs-menu-max-height: 300px;">
+				<MenuHeader>Local Branches</MenuHeader>
 			@foreach (var branch in Branches.Where(b => !b.IsRemote))
 			{
 				var isCurrentBranch = branch.Name == CurrentBranch;
-					<button class="menu-item @(isCurrentBranch ? "active" : "")"
-						@onclick="@(() => OnBranchSelected.InvokeAsync(branch.Name))" disabled="@isCurrentBranch">
+					<MenuItem Active="isCurrentBranch"
+						OnClick="@(() => OnBranchSelected.InvokeAsync(branch.Name))" Disabled="@isCurrentBranch">
 						@if (isCurrentBranch)
 						{
-							<i class="bi bi-check-lg"></i>
+							<Icon Name="check-lg" />
 						}
 						else
 						{
-							<i class="bi bi-git opacity-50"></i>
+							<Icon Name="git" Class="opacity-50" />
 						}
 						<span>@branch.Name</span>
-					</button>
+					</MenuItem>
 			}
 			@if (Branches.Any(b => b.IsRemote))
 			{
-					<hr class="menu-divider">
-					<h6 class="menu-header">Remote Branches</h6>
+					<MenuDivider />
+					<MenuHeader>Remote Branches</MenuHeader>
 				@foreach (var branch in Branches.Where(b => b.IsRemote))
 				{
-						<button class="menu-item"
-							@onclick="@(() => OnBranchSelected.InvokeAsync(branch.ShortName))">
-							<i class="bi bi-cloud opacity-50"></i>
+						<MenuItem OnClick="@(() => OnBranchSelected.InvokeAsync(branch.ShortName))">
+							<Icon Name="cloud" Class="opacity-50" />
 							<span>@branch.Name</span>
-						</button>
+						</MenuItem>
 				}
 			}
-		</div>
+		</Menu>
 	</div>
 }
 else if (!string.IsNullOrEmpty(CurrentBranch))
 {
-	<span class="badge d-flex">
-		<i class="bi bi-git fg-danger"></i>
+	<Badge Class="d-flex">
+		<Icon Name="git" Tone="Tone.Danger" />
 		@CurrentBranch
-	</span>
+	</Badge>
 }
 
 @code {

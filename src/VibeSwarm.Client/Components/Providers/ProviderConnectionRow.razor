@@ -3,163 +3,150 @@
 @* One connection as a one-line row that opens in place. The collapsed row says how it connects
    and which model it uses; it only turns red or amber when something needs attention. *@
 
-<button type="button" class="list-group-item list-group-item-action d-flex align-items-center gap-5"
-		@onclick="ToggleExpanded" aria-expanded="@(_isExpanded ? "true" : "false")">
-	<i class="bi bi-@GetConnectionModeIcon(Provider.ConnectionMode) flex-shrink-0 @(Provider.IsEnabled ? "fg-primary" : "fg-2")"></i>
-	<span class="flex-grow-1 min-w-0 text-start">
-		<span class="d-flex align-items-center gap-3 min-w-0">
-			<span class="fw-medium text-truncate @(Provider.IsEnabled ? "" : "fg-1")">@Provider.Name</span>
-			@if (Provider.IsDefault)
+<ExpandableRow IsExpanded="_isExpanded" OnToggled="ToggleExpanded">
+	<Row>
+		<Icon Name="@GetConnectionModeIcon(Provider.ConnectionMode)" Class="@($"flex-shrink-0 {(Provider.IsEnabled ? "fg-primary" : "fg-2")}")" />
+		<span class="flex-grow-1 min-w-0 text-start">
+			<Inline As="span" Gap="Space.Small" Class="min-w-0">
+				<span class="fw-medium text-truncate @(Provider.IsEnabled ? "" : "fg-1")">@Provider.Name</span>
+				@if (Provider.IsDefault)
+				{
+					<Icon Name="star-fill" Tone="Tone.Warning" Class="small flex-shrink-0" title="Default connection" aria-label="Default connection" />
+				}
+			</Inline>
+			@if (GetAttentionLine() is { } attention)
 			{
-				<i class="bi bi-star-fill fg-warning small flex-shrink-0" title="Default connection" aria-label="Default connection"></i>
-			}
-		</span>
-		@if (GetAttentionLine() is { } attention)
-		{
-			<span class="d-block small fg-emphasis-danger text-truncate">@attention</span>
-		}
-		else
-		{
-			<span class="d-block small fg-1 text-truncate">@GetSummaryLine()</span>
-		}
-	</span>
-	@if (!Provider.IsEnabled)
-	{
-		<span class="small fg-2 flex-shrink-0">Off</span>
-	}
-	<i class="bi @(_isExpanded ? "bi-chevron-up" : "bi-chevron-down") fg-2 flex-shrink-0"></i>
-</button>
-@if (_isExpanded)
-{
-	var availableModels = GetSortedModels();
-	var defaultModel = availableModels.FirstOrDefault(model => model.IsDefault);
-	var unavailableDefaultModel = GetUnavailableDefaultModel();
-
-	<div class="list-group-item d-flex flex-column gap-5 py-5">
-		<div class="d-flex flex-column gap-3">
-			<div class="form-field mb-0">
-				<div class="switch">
-					<input type="checkbox" role="switch" switch id="@_enabledSwitchId"
-						   checked="@Provider.IsEnabled" @onchange="HandleToggleEnabled" />
-				</div>
-				<label for="@_enabledSwitchId">Use for jobs</label>
-			</div>
-			@if (Provider.IsDefault)
-			{
-				<div class="small fg-1">
-					<i class="bi bi-star-fill fg-warning me-1"></i>New jobs use this connection unless they pick another.
-				</div>
+				<Note Tone="Tone.Default" Truncate="true" Class="d-block fg-emphasis-danger">@attention</Note>
 			}
 			else
 			{
-				<button type="button" class="btn-sm btn-link text-decoration-none px-0 align-self-start" @onclick="HandleMakeDefault">
-					<i class="bi bi-star"></i>Make default for new jobs
-				</button>
+				<Note Truncate="true" Class="d-block">@GetSummaryLine()</Note>
 			}
-		</div>
+		</span>
+		@if (!Provider.IsEnabled)
+		{
+			<Note Tone="Tone.Faint" Class="flex-shrink-0">Off</Note>
+		}
+	</Row>
+	<ChildContent>
+		@{
+			var availableModels = GetSortedModels();
+			var defaultModel = availableModels.FirstOrDefault(model => model.IsDefault);
+			var unavailableDefaultModel = GetUnavailableDefaultModel();
+		}
 
-		<div class="d-flex flex-column gap-1">
-			<button type="button" class="btn-link text-decoration-none fg-body p-0 d-flex gap-3 text-start"
-					@onclick="HandleShowSelectDefaultModel">
-				<span class="small fg-1 flex-shrink-0">Default model</span>
-				<span class="small text-truncate ms-auto">@(defaultModel?.DisplayName ?? defaultModel?.ModelId ?? "Choose")</span>
-				<i class="bi bi-chevron-right small fg-2 flex-shrink-0"></i>
-			</button>
+		<Stack Gap="Space.Small">
+			<CheckField Id="@_enabledSwitchId" Label="Use for jobs" Switch="true" Value="@Provider.IsEnabled" ValueChanged="HandleToggleEnabled" Class="mb-0" />
+			@if (Provider.IsDefault)
+			{
+				<Note As="div">
+					<Icon Name="star-fill" Tone="Tone.Warning" Class="me-1" />New jobs use this connection unless they pick another.
+				</Note>
+			}
+			else
+			{
+				<Button Icon="star" Text="Make default for new jobs" Variant="ButtonVariant.Link" Size="ButtonSize.Small" Class="align-self-start" OnClick="HandleMakeDefault" />
+			}
+		</Stack>
+
+		<Stack Gap="Space.ExtraSmall">
+			<Button Variant="ButtonVariant.Ghost" Class="fg-body p-0 d-flex gap-3 text-start"
+					OnClick="HandleShowSelectDefaultModel">
+				<Note Class="flex-shrink-0">Default model</Note>
+				<Note Tone="Tone.Default" Truncate="true" Class="ms-auto">@(defaultModel?.DisplayName ?? defaultModel?.ModelId ?? "Choose")</Note>
+				<Icon Name="chevron-right" Tone="Tone.Faint" Class="small flex-shrink-0" />
+			</Button>
 			@if (unavailableDefaultModel != null)
 			{
-				<div class="small fg-emphasis-warning">
+				<Note As="div" Tone="Tone.Attention">
 					@(unavailableDefaultModel.DisplayName ?? unavailableDefaultModel.ModelId) is no longer available. Choose another default model.
-				</div>
+				</Note>
 			}
-		</div>
+		</Stack>
 
-		<div class="d-flex flex-column gap-3">
-			<div class="d-flex align-items-center gap-3">
-				<button type="button" class="btn-sm btn-link text-decoration-none px-0"
-						@onclick="ToggleModels" disabled="@(availableModels.Count == 0)">
-					<i class="bi bi-chevron-@(_showModels ? "down" : "right") small"></i>
+		<Stack Gap="Space.Small">
+			<Inline Gap="Space.Small">
+				<Button Variant="ButtonVariant.Link" Size="ButtonSize.Small"
+						OnClick="ToggleModels" Disabled="@(availableModels.Count == 0)">
+					<Icon Name="@($"chevron-{(_showModels ? "down" : "right")}")" Class="small" />
 					@availableModels.Count model@(availableModels.Count == 1 ? string.Empty : "s")
-				</button>
+				</Button>
 				@if (Provider.LastModelsRefreshAt.HasValue)
 				{
-					<span class="small fg-2 text-truncate">updated @Provider.LastModelsRefreshAt.Value.FormatDateTimeShort()</span>
+					<Note Tone="Tone.Faint" Truncate="true">updated @Provider.LastModelsRefreshAt.Value.FormatDateTimeShort()</Note>
 				}
-				<button type="button" class="btn-sm btn-link text-decoration-none px-0 ms-auto flex-shrink-0"
-						@onclick="HandleRefreshModels" disabled="@IsRefreshingModels">
-					<i class="bi bi-arrow-repeat @(IsRefreshingModels ? "spinner-rotate" : "")"></i>Refresh
-				</button>
-			</div>
+				<Button Icon="arrow-repeat" IconSpin="IsRefreshingModels" Text="Refresh" Variant="ButtonVariant.Link" Size="ButtonSize.Small" Class="ms-auto flex-shrink-0"
+						OnClick="HandleRefreshModels" Disabled="@IsRefreshingModels" />
+			</Inline>
 			@if (!string.IsNullOrEmpty(RefreshModelsError))
 			{
-				<div class="small fg-emphasis-warning">@RefreshModelsError</div>
+				<Note As="div" Tone="Tone.Attention">@RefreshModelsError</Note>
 			}
 			@if (_showModels && availableModels.Count > 0)
 			{
-				<div class="list-group list-group-flush">
+				<GroupedList Flush="true">
 					@foreach (var model in availableModels)
 					{
-						<div class="list-group-item px-0 py-3 d-flex align-items-start justify-content-between gap-5 small">
+						<ListItem Align="Align.Start" Class="px-0 py-3 justify-content-between small">
 							<span class="min-w-0">
-								<span class="d-flex align-items-center gap-3 flex-wrap">
+								<Inline As="span" Gap="Space.Small" Wrap="true">
 									<span class="text-break">@(model.DisplayName ?? model.ModelId)</span>
 									@if (model.IsDefault)
 									{
-										<span class="badge theme-primary">Default</span>
+										<Badge Tone="Tone.Primary">Default</Badge>
 									}
 									@if (model.RetiresOn.HasValue)
 									{
-										<span class="badge badge-subtle theme-warning">Retires @model.RetiresOn.Value:yyyy-MM-dd</span>
+										<Badge Tone="Tone.Warning" Subtle="true">Retires @model.RetiresOn.Value:yyyy-MM-dd</Badge>
 									}
-								</span>
+								</Inline>
 								@if (!string.Equals(model.DisplayName, model.ModelId, StringComparison.Ordinal))
 								{
 									<span class="d-block fg-1 font-monospace text-break">@model.ModelId</span>
 								}
 							</span>
-							<span class="fg-1 flex-shrink-0">@FormatPriceMultiplier(model.PriceMultiplier)</span>
-						</div>
+							<Toned Tone="Tone.Muted" Class="flex-shrink-0">@FormatPriceMultiplier(model.PriceMultiplier)</Toned>
+						</ListItem>
 					}
-				</div>
+				</GroupedList>
 			}
-		</div>
+		</Stack>
 
 		@if (SupportsUsageRefresh || UsageSummary?.LimitWindows.Count > 0 || UsageSummary?.EffectiveMaxUsage > 0)
 		{
-			<div class="d-flex flex-column gap-3">
-				<div class="d-flex align-items-center gap-3">
+			<Stack Gap="Space.Small">
+				<Inline Gap="Space.Small">
 					<span class="text-eyebrow me-auto">Usage</span>
 					@if (SupportsUsageRefresh)
 					{
-						<button type="button" class="btn-sm btn-link text-decoration-none px-0"
+						<Button Icon="arrow-repeat" IconSpin="IsRefreshingUsage" Text="Check usage" Variant="ButtonVariant.Link" Size="ButtonSize.Small"
 								title="@(ProviderCapabilities.IsUsageRefreshFree(Provider) ? "Reads your plan's quota without spending a request" : "Runs one tiny request to read your current limits")"
-								@onclick="HandleRefreshUsage" disabled="@IsRefreshingUsage">
-							<i class="bi bi-arrow-repeat @(IsRefreshingUsage ? "spinner-rotate" : "")"></i>Check usage
-						</button>
+								OnClick="HandleRefreshUsage" Disabled="@IsRefreshingUsage" />
 					}
-				</div>
+				</Inline>
 				@if (UsageSummary?.LimitWindows.Count > 0 || UsageSummary?.EffectiveMaxUsage > 0)
 				{
 					<UsageMeter UsageSummary="UsageSummary" ShowResetTime="true" />
 					@if (UsageSummary?.LastUpdatedAt is { } updatedAt)
 					{
-						<div class="small fg-2">Checked @updatedAt.FormatDateTimeShort()</div>
+						<Note As="div" Tone="Tone.Faint">Checked @updatedAt.FormatDateTimeShort()</Note>
 					}
 				}
 				else
 				{
-					<div class="small fg-1">No usage recorded yet. Check usage, or run a job and it fills in on its own.</div>
+					<Note As="div">No usage recorded yet. Check usage, or run a job and it fills in on its own.</Note>
 				}
 				@if (!string.IsNullOrWhiteSpace(UsageRefreshError))
 				{
-					<div class="small fg-emphasis-warning">@UsageRefreshError</div>
+					<Note As="div" Tone="Tone.Attention">@UsageRefreshError</Note>
 				}
-			</div>
+			</Stack>
 		}
 
 		@if (TestResult != null)
 		{
 			<div class="small rounded-5 p-3 @(TestResult.IsConnected ? "fg-emphasis-success bg-subtle-success" : "fg-emphasis-danger bg-subtle-danger")">
-				<i class="bi @(TestResult.IsConnected ? "bi-check-circle" : "bi-x-circle") me-1"></i>@(TestResult.IsConnected ? "Connected" : "Connection failed")
+				<Icon Name="@(TestResult.IsConnected ? "check-circle" : "x-circle")" Class="me-1" />@(TestResult.IsConnected ? "Connected" : "Connection failed")
 				@if (!TestResult.IsConnected && !string.IsNullOrEmpty(TestResult.ErrorMessage))
 				{
 					<pre class="mb-0 mt-1 small text-break white-space-pre-wrap">@TestResult.ErrorMessage</pre>
@@ -167,28 +154,20 @@
 			</div>
 		}
 
-		<div class="d-flex align-items-center gap-3">
-			<button type="button" class="btn-sm btn-solid theme-secondary" @onclick="HandleTestConnection" disabled="@IsTesting">
-				@if (IsTesting)
-				{
-					<span class="spinner-border spinner-sm me-1" role="status"></span>
-				}
-				Test connection
-			</button>
+		<Inline Gap="Space.Small">
+			<Button Text="Test connection" IsLoading="IsTesting" Size="ButtonSize.Small" OnClick="HandleTestConnection" />
 			<RowActionsDropdown AriaLabel="More connection actions" Placement="bottom-start">
-				<RowActionsItem Icon="pencil" Text="Edit" OnClick="HandleEditProvider" />
+				<MenuItem Icon="pencil" Text="Edit" OnClick="HandleEditProvider" StopPropagation="true" />
 				@if (Provider.ConnectionMode == ProviderConnectionMode.CLI)
 				{
-					<RowActionsItem Icon="download" IconSpin="@IsUpdatingCli" Text="Update CLI"
-									OnClick="HandleUpdateCli" Disabled="@IsUpdatingCli" />
+					<MenuItem Icon="download" IconSpin="@IsUpdatingCli" Text="Update CLI"
+									OnClick="HandleUpdateCli" Disabled="@IsUpdatingCli" StopPropagation="true" />
 				}
 			</RowActionsDropdown>
-			<button type="button" class="btn-sm btn-link fg-danger text-decoration-none px-0 ms-auto" @onclick="HandleDeleteProvider">
-				<i class="bi bi-trash"></i>Delete
-			</button>
-		</div>
-	</div>
-}
+			<Button Icon="trash" Text="Delete" Variant="ButtonVariant.Link" Tone="Tone.Danger" Size="ButtonSize.Small" Class="ms-auto" OnClick="HandleDeleteProvider" />
+		</Inline>
+	</ChildContent>
+</ExpandableRow>
 
 @code {
 	[Parameter, EditorRequired]
@@ -273,7 +252,7 @@
 
 	private void ToggleModels() => _showModels = !_showModels;
 
-	private Task HandleToggleEnabled(ChangeEventArgs _) => OnToggleEnabled.InvokeAsync(Provider);
+	private Task HandleToggleEnabled() => OnToggleEnabled.InvokeAsync(Provider);
 
 	private Task HandleMakeDefault() => OnMakeDefault.InvokeAsync(Provider);
 

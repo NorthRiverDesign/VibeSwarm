@@ -1,12 +1,12 @@
 @* Reusable status badge component with consistent styling *@
 
-<span class="badge @GetStatusClass()">
+<Badge Tone="GetTone()">
 	@if (ShowSpinner && IsActiveStatus())
 	{
-		<span class="spinner-border spinner-sm me-1" style="width: 0.6rem; height: 0.6rem;" role="status"></span>
+		<Spinner Class="me-1" style="width: 0.6rem; height: 0.6rem;" />
 	}
 	@DisplayText
-</span>
+</Badge>
 
 @code {
 	[Parameter]
@@ -26,21 +26,21 @@
 		return status is "started" or "planning" or "processing" or "cancelling";
 	}
 
-	private string GetStatusClass()
+	private Tone GetTone()
 	{
 		var status = Status.ToLowerInvariant();
 		return status switch
 		{
-			"new" => "theme-secondary",
-			"pending" => "theme-warning",
-			"started" or "planning" or "processing" => "theme-info",
-			"completed" => "theme-success",
-			"failed" => "theme-danger",
-			"cancelled" => "theme-secondary",
-			"cancelling" => "theme-warning",
-			"active" => "theme-success",
-			"disabled" or "off" => "theme-secondary",
-			_ => "theme-secondary"
+			"new" => Tone.Secondary,
+			"pending" => Tone.Warning,
+			"started" or "planning" or "processing" => Tone.Info,
+			"completed" => Tone.Success,
+			"failed" => Tone.Danger,
+			"cancelled" => Tone.Secondary,
+			"cancelling" => Tone.Warning,
+			"active" => Tone.Success,
+			"disabled" or "off" => Tone.Secondary,
+			_ => Tone.Secondary
 		};
 	}
 }

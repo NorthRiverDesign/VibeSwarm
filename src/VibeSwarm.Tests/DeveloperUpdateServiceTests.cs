@@ -55,7 +55,8 @@ public sealed class DeveloperUpdateServiceTests
 		});
 
 		await service.StartSelfUpdateAsync();
-		await WaitForAsync(async () => (await service.GetStatusAsync()).Stage == DeveloperUpdateStage.Restarting);
+		// The stage is set before the build output is recorded and the deadline after it.
+		await WaitForAsync(async () => await service.GetStatusAsync() is { Stage: DeveloperUpdateStage.Restarting, RestartDeadlineUtc: not null });
 		var restarting = await service.GetStatusAsync();
 
 		Assert.Equal(DeveloperUpdateStage.Restarting, restarting.Stage);

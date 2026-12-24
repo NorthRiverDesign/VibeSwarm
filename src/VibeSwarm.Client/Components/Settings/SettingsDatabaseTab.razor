@@ -4,7 +4,7 @@
 @using System.Text.Json
 @using System.Text.Json.Serialization
 
-<div class="d-flex flex-column gap-3 mb-7">
+<Stack Gap="Space.Small" Class="mb-7">
 <h2 class="text-eyebrow mb-0 px-1">Storage</h2>
 @if (DatabaseSummary == null)
 {
@@ -12,46 +12,46 @@
 }
 else
 {
-<div class="list-group rounded-9">
-	<div class="list-group-item d-flex flex-column gap-1 py-5">
+<GroupedList>
+	<ListItem Layout="ListItemLayout.Stack" Gap="Space.ExtraSmall" Class="py-5">
 		<span class="text-title fw-semibold">@FormatBytes(DatabaseSummary.TotalSizeBytes)</span>
-		<span class="small fg-1">@GetDatabaseProviderLabel()</span>
+		<Note>@GetDatabaseProviderLabel()</Note>
 		@if (!string.IsNullOrWhiteSpace(DatabaseSummary.Location))
 		{
-			<span class="small fg-1 font-monospace text-break">@DatabaseSummary.Location</span>
+			<Note Break="true" Mono="true">@DatabaseSummary.Location</Note>
 		}
 		@if (GetFileSizeParts() is { Count: > 0 } fileParts)
 		{
-			<span class="small fg-2">@string.Join(" · ", fileParts)</span>
+			<Note Tone="Tone.Faint">@string.Join(" · ", fileParts)</Note>
 		}
-	</div>
+	</ListItem>
 	@foreach (var (label, count, note) in GetStorageRows())
 	{
-		<div class="list-group-item d-flex align-items-center gap-5">
+		<ListItem>
 			<span class="flex-grow-1 min-w-0">
 				<span class="d-block">@label</span>
-				<span class="d-block small fg-1">@note</span>
+				<Note Class="d-block">@note</Note>
 			</span>
-			<span class="fg-1 flex-shrink-0">@count.ToString("N0")</span>
-		</div>
+			<Toned Tone="Tone.Muted" Class="flex-shrink-0">@count.ToString("N0")</Toned>
+		</ListItem>
 	}
-</div>
+</GroupedList>
 }
-</div>
+</Stack>
 
-<div class="d-flex flex-column gap-3 mb-7">
+<Stack Gap="Space.Small" Class="mb-7">
 <h2 class="text-eyebrow mb-0 px-1">Migration</h2>
-<div class="border rounded-9 p-5 d-flex flex-column gap-5">
+<Stack Gap="Space.Medium" Class="border rounded-9 p-5">
 @if (_databaseMigrationResult != null)
 {
-<Alert Type="Alert.AlertType.Info" Class="mb-0">
-<div class="d-flex flex-column gap-1">
+<Alert Tone="Tone.Info" Class="mb-0">
+<Stack Gap="Space.ExtraSmall">
 <span>@_databaseMigrationResult.Message</span>
 @if (!string.IsNullOrWhiteSpace(_databaseMigrationResult.ConnectionStringPreview))
 {
-<span class="small fg-1 font-monospace text-break">@_databaseMigrationResult.ConnectionStringPreview</span>
+<Note Break="true" Mono="true">@_databaseMigrationResult.ConnectionStringPreview</Note>
 }
-</div>
+</Stack>
 </Alert>
 }
 
@@ -63,7 +63,7 @@ else if (_databaseConfiguration != null)
 {
 @if (_databaseConfiguration.HasEnvironmentOverride)
 {
-<Alert Type="Alert.AlertType.Warning" Class="mb-0">
+<Alert Tone="Tone.Warning" Class="mb-0">
 Migration is disabled because the current database is controlled by environment variables. Clear
 <code>DATABASE_PROVIDER</code> and <code>ConnectionStrings__Default</code> to manage database
 switching from the UI.
@@ -72,220 +72,204 @@ switching from the UI.
 
 @if (!string.IsNullOrWhiteSpace(_databaseConfiguration.PendingProvider))
 {
-<Alert Type="Alert.AlertType.Info" Class="mb-0">
-<div class="d-flex flex-column gap-1">
+<Alert Tone="Tone.Info" Class="mb-0">
+<Stack Gap="Space.ExtraSmall">
 <span>Restart pending: VibeSwarm will switch to @GetDatabaseProviderDisplayName(_databaseConfiguration.PendingProvider) after restart.</span>
 @if (!string.IsNullOrWhiteSpace(_databaseConfiguration.PendingConnectionStringPreview))
 {
-<span class="small fg-1 font-monospace text-break">@_databaseConfiguration.PendingConnectionStringPreview</span>
+<Note Break="true" Mono="true">@_databaseConfiguration.PendingConnectionStringPreview</Note>
 }
-</div>
+</Stack>
 </Alert>
 }
 
 <div class="row g-5">
 <div class="col-12 lg:col-4">
-<div class="border rounded-5 p-5 h-100 bg-2 d-flex flex-column gap-3">
-<div class="small fg-1 text-uppercase fw-semibold">Current Configuration</div>
+<Stack Gap="Space.Small" Class="border rounded-5 p-5 h-100 bg-2">
+<Note As="div" Class="text-uppercase fw-semibold">Current Configuration</Note>
 <div class="fw-semibold">@GetDatabaseProviderDisplayName(_databaseConfiguration.Provider)</div>
-<div class="small fg-1">@_databaseConfiguration.ConfigurationSource</div>
+<Note As="div">@_databaseConfiguration.ConfigurationSource</Note>
 @if (!string.IsNullOrWhiteSpace(_databaseConfiguration.ConnectionStringPreview))
 {
-<div class="small fg-1 font-monospace text-break">@_databaseConfiguration.ConnectionStringPreview</div>
+<Note As="div" Break="true" Mono="true">@_databaseConfiguration.ConnectionStringPreview</Note>
 }
-<div class="small fg-1">Runtime config path: @_databaseConfiguration.RuntimeConfigurationPath</div>
-</div>
+<Note As="div">Runtime config path: @_databaseConfiguration.RuntimeConfigurationPath</Note>
+</Stack>
 </div>
 <div class="col-12 lg:col-8">
-<div class="border rounded-5 p-5 d-flex flex-column gap-5 h-100">
+<Stack Gap="Space.Medium" Class="border rounded-5 p-5 h-100">
 <div class="row g-5">
 <div class="col-12 md:col-4">
-<label class="form-label">Target Provider</label>
-<select class="form-control" @bind="_databaseMigrationRequest.Provider">
+<FieldLabel>Target Provider</FieldLabel>
+<SelectInput @bind-Value="_databaseMigrationRequest.Provider">
 <option value="sqlite">SQLite</option>
 <option value="mysql">MySQL</option>
-</select>
+</SelectInput>
 </div>
 <div class="col-12 md:col-8">
-<label class="form-label">Target Connection String</label>
-<input type="text" class="form-control font-monospace" @bind="_databaseMigrationRequest.ConnectionString"
+<FieldLabel>Target Connection String</FieldLabel>
+<TextInput Mono="true" @bind-Value="_databaseMigrationRequest.ConnectionString"
 placeholder="@GetDatabaseMigrationConnectionStringPlaceholder()" />
 </div>
 </div>
 
-<div class="small fg-1">
+<Note As="div">
 Copy the entire VibeSwarm database into an empty target database, then save the new provider and
 connection string to the runtime database config file. The current database is left unchanged until
 you restart the app.
-</div>
-<div class="small fg-1">
+</Note>
+<Note As="div">
 For SQLite, choose a new file path. For MySQL, point to an empty
 database that the app can create tables in.
-</div>
+</Note>
 
 @if (!string.IsNullOrWhiteSpace(GetDatabaseMigrationValidationMessage()))
 {
-<div class="small fg-danger">@GetDatabaseMigrationValidationMessage()</div>
+<Note As="div" Tone="Tone.Danger">@GetDatabaseMigrationValidationMessage()</Note>
 }
 
-<div class="d-flex flex-column sm:flex-row gap-3">
-<button type="button" class="btn-solid theme-primary btn-sm" @onclick="OpenDatabaseMigrationModal"
-disabled="@IsDatabaseMigrationDisabled()">
+<Stack Gap="Space.Small" Class="sm:flex-row">
+<Button Tone="Tone.Primary" Size="ButtonSize.Small" OnClick="OpenDatabaseMigrationModal"
+Disabled="@IsDatabaseMigrationDisabled()">
 @if (_isMigratingDatabase)
 {
-<span class="spinner-border spinner-sm me-1" role="status"></span>
+<Spinner Class="me-1" />
 }
-<i class="bi bi-arrow-left-right"></i>Migrate Database
-</button>
-<button type="button" class="btn-solid theme-secondary btn-sm" @onclick="RefreshDatabaseConfiguration"
-disabled="@_isLoadingDatabaseConfiguration">
-<i class="bi bi-arrow-clockwise"></i>Refresh Config
-</button>
-</div>
-</div>
+<Icon Name="arrow-left-right" />Migrate Database
+</Button>
+<Button Icon="arrow-clockwise" Text="Refresh Config" Size="ButtonSize.Small" OnClick="RefreshDatabaseConfiguration"
+Disabled="@_isLoadingDatabaseConfiguration" />
+</Stack>
+</Stack>
 </div>
 </div>
 }
-</div>
-</div>
+</Stack>
+</Stack>
 
-<div class="d-flex flex-column gap-3 mb-7">
+<Stack Gap="Space.Small" Class="mb-7">
 <h2 class="text-eyebrow mb-0 px-1">Cleanup</h2>
-<div class="border rounded-9 p-5 d-flex flex-column gap-5">
+<Stack Gap="Space.Medium" Class="border rounded-9 p-5">
 @if (_databaseMaintenanceResult != null)
 {
-<Alert Type="Alert.AlertType.Info" Class="mb-0">
-<div class="d-flex flex-column gap-1">
+<Alert Tone="Tone.Info" Class="mb-0">
+<Stack Gap="Space.ExtraSmall">
 <span>@_databaseMaintenanceResult.Message</span>
 @if (_databaseMaintenanceResult.SizeBeforeBytes.HasValue || _databaseMaintenanceResult.SizeAfterBytes.HasValue)
 {
-<span class="small fg-1">
+<Note>
 Size: @FormatBytes(_databaseMaintenanceResult.SizeBeforeBytes) -> @FormatBytes(_databaseMaintenanceResult.SizeAfterBytes)
-</span>
+</Note>
 }
-</div>
+</Stack>
 </Alert>
 }
 
-<div class="border rounded-5 p-5 d-flex flex-column md:flex-row md:align-items-center justify-content-between gap-5">
+<Stack Gap="Space.Medium" Justify="Justify.Between" Class="border rounded-5 p-5 md:flex-row md:align-items-center">
 <div>
 <div class="fw-semibold">Apply critical error log retention</div>
-<div class="small fg-1">Prune crash logs now using the retention settings configured on this page.</div>
+<Note As="div">Prune crash logs now using the retention settings configured on this page.</Note>
 </div>
-<button type="button" class="btn-solid theme-secondary btn-sm" @onclick='() => OpenDatabaseMaintenanceModal(DatabaseMaintenanceOperation.ApplyCriticalErrorLogRetention)' disabled="@_isRunningDatabaseMaintenance">
-<i class="bi bi-filter-circle"></i>Run Cleanup
-</button>
-</div>
+<Button Icon="filter-circle" Text="Run Cleanup" Size="ButtonSize.Small" @onclick='() => OpenDatabaseMaintenanceModal(DatabaseMaintenanceOperation.ApplyCriticalErrorLogRetention)' Disabled="@_isRunningDatabaseMaintenance" />
+</Stack>
 
-<div class="border rounded-5 p-5 d-flex flex-column md:flex-row md:align-items-center justify-content-between gap-5">
+<Stack Gap="Space.Medium" Justify="Justify.Between" Class="border rounded-5 p-5 md:flex-row md:align-items-center">
 <div>
 <div class="fw-semibold">Delete finished jobs older than @DatabaseMaintenanceDefaults.HistoryRetentionDays days</div>
-<div class="small fg-1">Removes old completed, failed and cancelled jobs with their transcripts and attachments. Current candidates: @(DatabaseSummary?.FinishedJobsOlderThanRetentionCount ?? 0).</div>
+<Note As="div">Removes old completed, failed and cancelled jobs with their transcripts and attachments. Current candidates: @(DatabaseSummary?.FinishedJobsOlderThanRetentionCount ?? 0).</Note>
 </div>
-<button type="button" class="btn-solid theme-danger btn-sm" @onclick='() => OpenDatabaseMaintenanceModal(DatabaseMaintenanceOperation.DeleteFinishedJobsOlderThanRetention)' disabled="@_isRunningDatabaseMaintenance">
-<i class="bi bi-trash3"></i>Delete Old Jobs
-</button>
-</div>
+<Button Icon="trash3" Text="Delete Old Jobs" Tone="Tone.Danger" Size="ButtonSize.Small" @onclick='() => OpenDatabaseMaintenanceModal(DatabaseMaintenanceOperation.DeleteFinishedJobsOlderThanRetention)' Disabled="@_isRunningDatabaseMaintenance" />
+</Stack>
 
-<div class="border rounded-5 p-5 d-flex flex-column md:flex-row md:align-items-center justify-content-between gap-5">
+<Stack Gap="Space.Medium" Justify="Justify.Between" Class="border rounded-5 p-5 md:flex-row md:align-items-center">
 <div>
 <div class="fw-semibold">Delete provider usage records older than @DatabaseMaintenanceDefaults.HistoryRetentionDays days</div>
-<div class="small fg-1">Clears historical provider usage snapshots that are no longer recent. Current candidates: @(DatabaseSummary?.ProviderUsageRecordsOlderThanRetentionCount ?? 0).</div>
+<Note As="div">Clears historical provider usage snapshots that are no longer recent. Current candidates: @(DatabaseSummary?.ProviderUsageRecordsOlderThanRetentionCount ?? 0).</Note>
 </div>
-<button type="button" class="btn-solid theme-danger btn-sm" @onclick='() => OpenDatabaseMaintenanceModal(DatabaseMaintenanceOperation.DeleteProviderUsageOlderThanRetention)' disabled="@_isRunningDatabaseMaintenance">
-<i class="bi bi-trash3"></i>Delete Old Usage
-</button>
-</div>
+<Button Icon="trash3" Text="Delete Old Usage" Tone="Tone.Danger" Size="ButtonSize.Small" @onclick='() => OpenDatabaseMaintenanceModal(DatabaseMaintenanceOperation.DeleteProviderUsageOlderThanRetention)' Disabled="@_isRunningDatabaseMaintenance" />
+</Stack>
 
-<div class="border rounded-5 p-5 d-flex flex-column md:flex-row md:align-items-center justify-content-between gap-5">
+<Stack Gap="Space.Medium" Justify="Justify.Between" Class="border rounded-5 p-5 md:flex-row md:align-items-center">
 <div>
 <div class="fw-semibold">Compact database</div>
-<div class="small fg-1">Rebuilds the database to return unused space to the disk. Run it after a cleanup, while no jobs are running.</div>
+<Note As="div">Rebuilds the database to return unused space to the disk. Run it after a cleanup, while no jobs are running.</Note>
 </div>
-<button type="button" class="btn-solid theme-primary btn-sm" @onclick='() => OpenDatabaseMaintenanceModal(DatabaseMaintenanceOperation.CompactDatabase)' disabled="@(_isRunningDatabaseMaintenance || DatabaseSummary?.SupportsCompaction != true)">
-<i class="bi bi-arrows-collapse"></i>Compact
-</button>
-</div>
-</div>
-</div>
+<Button Icon="arrows-collapse" Text="Compact" Tone="Tone.Primary" Size="ButtonSize.Small" @onclick='() => OpenDatabaseMaintenanceModal(DatabaseMaintenanceOperation.CompactDatabase)' Disabled="@(_isRunningDatabaseMaintenance || DatabaseSummary?.SupportsCompaction != true)" />
+</Stack>
+</Stack>
+</Stack>
 
-<div class="d-flex flex-column gap-3 mb-7">
+<Stack Gap="Space.Small" Class="mb-7">
 <h2 class="text-eyebrow mb-0 px-1">Export</h2>
 <div class="border rounded-9 p-5">
-<p class="fg-1 small mb-5">
+<Note As="p" Class="mb-5">
 Download a JSON backup of your configuration including projects, ideas, skills, agents,
 and schedules. Provider credentials and job history are not included.
-</p>
-<a href="/api/database/export" class="btn-solid theme-primary">
-<i class="bi bi-download"></i>Download Export
-</a>
+</Note>
+<Button Icon="download" Text="Download Export" Href="/api/database/export" Tone="Tone.Primary" />
 </div>
-</div>
+</Stack>
 
-<div class="d-flex flex-column gap-3 mb-7">
+<Stack Gap="Space.Small" Class="mb-7">
 <h2 class="text-eyebrow mb-0 px-1">Import</h2>
 <div class="border rounded-9 p-5">
-<p class="fg-1 small mb-5">
+<Note As="p" Class="mb-5">
 Import a previously exported JSON file. Existing records with the same name will be skipped
 to avoid duplicates. New ideas will be added to existing projects.
-</p>
+</Note>
 
 @if (_importResult == null && !_isImporting)
 {
 <div class="mb-5">
-<label class="form-label">Select export file</label>
-<InputFile OnChange="OnImportFileSelected" accept=".json" class="form-control" />
+<FieldLabel>Select export file</FieldLabel>
+<InputFile OnChange="OnImportFileSelected" accept=".json" class="@Css.Control" />
 </div>
 
 @if (_importParseError != null)
 {
-<div class="alert theme-danger mb-5">
-<i class="bi bi-exclamation-triangle-fill flex-shrink-0 mt-1"></i>
-<div>@_importParseError</div>
-</div>
+<Alert Tone="Tone.Danger" Icon="exclamation-triangle-fill" Class="mb-5">@_importParseError
+</Alert>
 }
 
 @if (_importPreview != null)
 {
 <div class="border rounded p-5 mb-5 bg-1">
 <h6 class="fw-semibold mb-3">Preview</h6>
-<div class="d-flex flex-wrap gap-5 small">
-<div class="d-flex align-items-center gap-1">
-<i class="bi bi-folder fg-primary"></i>
+<Inline Gap="Space.Medium" Align="Align.Stretch" Wrap="true" Class="small">
+<Inline Gap="Space.ExtraSmall">
+<Icon Name="folder" Tone="Tone.Primary" />
 <span>@_importPreview.Projects.Count project(s)</span>
-</div>
-<div class="d-flex align-items-center gap-1">
-<i class="bi bi-lightbulb fg-warning"></i>
+</Inline>
+<Inline Gap="Space.ExtraSmall">
+<Icon Name="lightbulb" Tone="Tone.Warning" />
 <span>@_importPreview.Projects.Sum(p => p.Ideas.Count) idea(s)</span>
-</div>
-<div class="d-flex align-items-center gap-1">
-<i class="bi bi-tools fg-success"></i>
+</Inline>
+<Inline Gap="Space.ExtraSmall">
+<Icon Name="tools" Tone="Tone.Success" />
 <span>@_importPreview.Skills.Count skill(s)</span>
-</div>
-<div class="d-flex align-items-center gap-1">
-<i class="bi bi-clock fg-secondary"></i>
+</Inline>
+<Inline Gap="Space.ExtraSmall">
+<Icon Name="clock" Tone="Tone.Secondary" />
 <span>@_importPreview.Schedules.Count schedule(s)</span>
-</div>
-</div>
+</Inline>
+</Inline>
 @if (_importPreview.ExportedAt != default)
 {
-<div class="fg-1 small mt-3">
+<Note As="div" Class="mt-3">
 Exported @_importPreview.ExportedAt.ToString("g") UTC
-</div>
+</Note>
 }
 </div>
 
-<button class="btn-solid theme-primary" @onclick="ConfirmImport">
-<i class="bi bi-check-lg"></i>Import
-</button>
+<Button Icon="check-lg" Text="Import" Tone="Tone.Primary" OnClick="ConfirmImport" />
 }
 }
 else if (_isImporting)
 {
-<div class="d-flex align-items-center gap-3 fg-1">
-<span class="spinner-border spinner-sm" role="status"></span>
+<Inline Gap="Space.Small" Class="fg-1">
+<Spinner />
 <span>Importing...</span>
-</div>
+</Inline>
 }
 else if (_importResult != null)
 {
@@ -293,15 +277,15 @@ else if (_importResult != null)
 {
 <div class="mb-5">
 <h6 class="fg-success fw-semibold mb-3">
-<i class="bi bi-check-circle me-1"></i>Imported (@_importResult.Imported.Count)
+<Icon Name="check-circle" Class="me-1" />Imported (@_importResult.Imported.Count)
 </h6>
 <ul class="list-unstyled small mb-0">
 @foreach (var item in _importResult.Imported)
 {
-<li class="d-flex align-items-start gap-1 mb-1">
-<i class="bi bi-check fg-success flex-shrink-0 mt-1"></i>
+<Inline As="li" Gap="Space.ExtraSmall" Align="Align.Start" Class="mb-1">
+<Icon Name="check" Tone="Tone.Success" Class="flex-shrink-0 mt-1" />
 <span>@item</span>
-</li>
+</Inline>
 }
 </ul>
 </div>
@@ -311,15 +295,15 @@ else if (_importResult != null)
 {
 <div class="mb-5">
 <h6 class="fg-warning fw-semibold mb-3">
-<i class="bi bi-skip-forward me-1"></i>Skipped — already exists (@_importResult.Skipped.Count)
+<Icon Name="skip-forward" Class="me-1" />Skipped — already exists (@_importResult.Skipped.Count)
 </h6>
 <ul class="list-unstyled small mb-0">
 @foreach (var item in _importResult.Skipped)
 {
-<li class="d-flex align-items-start gap-1 mb-1">
-<i class="bi bi-dash fg-warning flex-shrink-0 mt-1"></i>
+<Inline As="li" Gap="Space.ExtraSmall" Align="Align.Start" Class="mb-1">
+<Icon Name="dash" Tone="Tone.Warning" Class="flex-shrink-0 mt-1" />
 <span>@item</span>
-</li>
+</Inline>
 }
 </ul>
 </div>
@@ -329,15 +313,15 @@ else if (_importResult != null)
 {
 <div class="mb-5">
 <h6 class="fg-danger fw-semibold mb-3">
-<i class="bi bi-exclamation-triangle me-1"></i>Errors (@_importResult.Errors.Count)
+<Icon Name="exclamation-triangle" Class="me-1" />Errors (@_importResult.Errors.Count)
 </h6>
 <ul class="list-unstyled small mb-0">
 @foreach (var item in _importResult.Errors)
 {
-<li class="d-flex align-items-start gap-1 mb-1">
-<i class="bi bi-x fg-danger flex-shrink-0 mt-1"></i>
+<Inline As="li" Gap="Space.ExtraSmall" Align="Align.Start" Class="mb-1">
+<Icon Name="x" Tone="Tone.Danger" Class="flex-shrink-0 mt-1" />
 <span>@item</span>
-</li>
+</Inline>
 }
 </ul>
 </div>
@@ -345,23 +329,21 @@ else if (_importResult != null)
 
 @if (_importResult.Imported.Count == 0 && _importResult.Skipped.Count == 0 && _importResult.Errors.Count == 0)
 {
-<p class="fg-1 small">Nothing to import.</p>
+<Note As="p">Nothing to import.</Note>
 }
 
-<button class="btn-solid theme-secondary btn-sm" @onclick="ResetImport">
-<i class="bi bi-arrow-counterclockwise"></i>Import another file
-</button>
+<Button Icon="arrow-counterclockwise" Text="Import another file" Size="ButtonSize.Small" OnClick="ResetImport" />
 }
 </div>
-</div>
+</Stack>
 
 <ConfirmationModal @bind-IsVisible="_showDatabaseMaintenanceModal" Title="@GetDatabaseMaintenanceModalTitle()"
 Message="@GetDatabaseMaintenanceModalMessage()" SubMessage="@GetDatabaseMaintenanceModalSubMessage()"
-ConfirmText="@GetDatabaseMaintenanceConfirmText()" ButtonClass="@GetDatabaseMaintenanceButtonClass()"
+ConfirmText="@GetDatabaseMaintenanceConfirmText()" Tone="GetDatabaseMaintenanceTone()"
 IsProcessing="@_isRunningDatabaseMaintenance" OnConfirm="RunDatabaseMaintenance" />
 <ConfirmationModal @bind-IsVisible="_showDatabaseMigrationModal" Title="Migrate Database"
 Message="@GetDatabaseMigrationModalMessage()" SubMessage="@GetDatabaseMigrationModalSubMessage()"
-ConfirmText="Migrate" ButtonClass="btn-solid theme-primary" IsProcessing="@_isMigratingDatabase"
+ConfirmText="Migrate" Tone="Tone.Primary" IsProcessing="@_isMigratingDatabase"
 OnConfirm="RunDatabaseMigration" />
 
 @code {
@@ -623,12 +605,12 @@ OnConfirm="RunDatabaseMigration" />
 		_ => "Confirm"
 	};
 
-	private string GetDatabaseMaintenanceButtonClass() => _pendingDatabaseMaintenanceOperation switch
+	private Tone GetDatabaseMaintenanceTone() => _pendingDatabaseMaintenanceOperation switch
 	{
-		DatabaseMaintenanceOperation.DeleteFinishedJobsOlderThanRetention => "btn-solid theme-danger",
-		DatabaseMaintenanceOperation.DeleteProviderUsageOlderThanRetention => "btn-solid theme-danger",
-		DatabaseMaintenanceOperation.CompactDatabase => "btn-solid theme-primary",
-		_ => "btn-solid theme-secondary"
+		DatabaseMaintenanceOperation.DeleteFinishedJobsOlderThanRetention => Tone.Danger,
+		DatabaseMaintenanceOperation.DeleteProviderUsageOlderThanRetention => Tone.Danger,
+		DatabaseMaintenanceOperation.CompactDatabase => Tone.Primary,
+		_ => Tone.Secondary
 	};
 
 	private string GetDatabaseProviderLabel() => DatabaseSummary?.Provider switch

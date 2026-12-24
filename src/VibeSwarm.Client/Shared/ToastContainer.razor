@@ -8,30 +8,19 @@
 <div @ref="_layer" class="toast-container position-fixed top-0 end-0 p-5" popover="manual" data-vs-toast-layer>
 	@foreach (var notification in NotificationService.Notifications)
 	{
-		<div class="toast show @GetToastClass(notification.Type)" role="alert" aria-live="assertive"
-			aria-atomic="true">
-			<div class="toast-header gap-3">
-				<i class="@notification.IconClass"></i>
-				<strong class="me-auto">@notification.Title</strong>
-				<small class="fg-1">@notification.CreatedAt.FormatRelativeToNow()</small>
-				<button type="button" class="btn-close" aria-label="Close"
-					@onclick="() => Dismiss(notification.Id)"></button>
-			</div>
-			<div class="toast-body">
-				<div class="text-break">@notification.Message</div>
+		<Toast Title="@notification.Title" Icon="@notification.Icon" Tone="GetToastTone(notification.Type)" IconTone="notification.Tone"
+			   Meta="@notification.CreatedAt.FormatRelativeToNow()" OnDismiss="() => Dismiss(notification.Id)">
+			<div class="text-break">@notification.Message</div>
 
-				@if (notification.HasAction)
-				{
-					<div class="mt-5 d-flex justify-content-end">
-						<button type="button"
-								class="btn-solid theme-primary btn-sm"
-								@onclick="() => HandleAction(notification)">
-							<i class="bi bi-box-arrow-up-right"></i>@notification.ActionLabel
-						</button>
-					</div>
-				}
-			</div>
-		</div>
+			@if (notification.HasAction)
+			{
+				<Inline Align="Align.Stretch" Justify="Justify.End" Class="mt-5">
+					<Button Icon="box-arrow-up-right" Tone="Tone.Primary" Size="ButtonSize.Small"
+							OnClick="() => HandleAction(notification)">@notification.ActionLabel
+					</Button>
+				</Inline>
+			}
+		</Toast>
 	}
 </div>
 
@@ -89,15 +78,15 @@
 		NavigationManager.NavigateTo(notification.ActionUrl);
 	}
 
-	private string GetToastClass(NotificationType type)
+	private static Tone GetToastTone(NotificationType type)
 	{
 		return type switch
 		{
-			NotificationType.Success => "theme-success",
-			NotificationType.Error => "theme-danger",
-			NotificationType.Warning => "theme-warning",
-			NotificationType.Info => "theme-info",
-			_ => ""
+			NotificationType.Success => Tone.Success,
+			NotificationType.Error => Tone.Danger,
+			NotificationType.Warning => Tone.Warning,
+			NotificationType.Info => Tone.Info,
+			_ => Tone.Default
 		};
 	}
 

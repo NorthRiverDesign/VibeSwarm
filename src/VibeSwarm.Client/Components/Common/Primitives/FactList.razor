@@ -1,0 +1,17 @@
+@* A short list of facts about something, as an opened row shows: <Fact> labels on the left, values
+   on the right. *@
+
+<dl class="@Ui.Classes("d-flex flex-column gap-3 small mb-0", Class)" @attributes="Attributes">
+	@ChildContent
+</dl>
+
+@code {
+	[Parameter]
+	public string? Class { get; set; }
+
+	[Parameter]
+	public RenderFragment? ChildContent { get; set; }
+
+	[Parameter(CaptureUnmatchedValues = true)]
+	public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+}

@@ -11,101 +11,73 @@
 			<DataAnnotationsValidator />
 			<ValidationSummary class="fg-danger mb-5" />
 
-			<div class="mb-5">
-				<label for="modal-name" class="form-label">Name</label>
-				<InputText id="modal-name" @bind-Value="Skill.Name" class="form-control" placeholder="my-skill-name" />
+			<Field Label="Name" For="modal-name" Help="Used as the MCP tool identifier. Use lowercase with hyphens.">
+				<TextInput id="modal-name" @bind-Value="Skill.Name" placeholder="my-skill-name" />
 				<ValidationMessage For="@(() => Skill.Name)" class="fg-danger small" />
-				<div class="form-text">
-					Used as the MCP tool identifier. Use lowercase with hyphens.
-				</div>
-			</div>
+			</Field>
 
-			<div class="mb-5">
-				<label for="modal-description" class="form-label">Description</label>
-				<InputTextArea id="modal-description" @bind-Value="Skill.Description" class="form-control" rows="4"
+			<Field Label="Description" For="modal-description" Help="Shown to AI agents when they list available skills.">
+				<TextAreaInput id="modal-description" @bind-Value="Skill.Description" rows="4"
 							   placeholder="Brief description of what this skill does..." />
-				<div class="form-text">
-					Shown to AI agents when they list available skills.
-				</div>
-			</div>
+			</Field>
 
 			<div class="mb-5">
-				<label for="modal-content" class="form-label d-flex align-items-center justify-content-between">
+				<FieldLabel For="modal-content" Class="d-flex align-items-center justify-content-between">
 					<span>Content (Markdown)</span>
-					<button type="button" class="btn-sm btn-solid theme-info" @onclick="ToggleExpansionPanel"
-							disabled="@(string.IsNullOrWhiteSpace(Skill.Description))">
-						<i class="bi bi-magic"></i>AI Expand
-					</button>
-				</label>
+					<Button Icon="magic" Text="AI Expand" Tone="Tone.Info" Size="ButtonSize.Small" OnClick="ToggleExpansionPanel"
+							Disabled="@(string.IsNullOrWhiteSpace(Skill.Description))" />
+				</FieldLabel>
 
 				@* AI Expansion Panel *@
 				@if (_showExpansionPanel)
 				{
-					<div class="card bg-2 mb-3">
-						<div class="card-body py-3">
+					<Card Class="bg-2 mb-3">
+						<CardBody Class="py-3">
 							<div class="row g-3 align-items-end">
 								<ProfilePicker Id="skill-expand-profile" Class="col-12 md:col-9" Label="Write it with" Profiles="_profiles" Allowed="ProfileRoles.CanBuild"
 											   SelectedProfileId="_selectedProfileId" OnSelected="profile => _selectedProfileId = profile?.Id" />
 								<div class="col-12 md:col-3">
-									<button type="button" class="btn-sm btn-solid theme-primary w-100" @onclick="ExpandWithAI"
-											disabled="@(SelectedProfile == null || _isExpanding)">
-										@if (_isExpanding)
-										{
-											<span class="spinner-border spinner-sm me-1" role="status"></span>
-											<span>Expanding...</span>
-										}
-										else
-										{
-											<i class="bi bi-stars"></i>
-											<span>Generate</span>
-										}
-									</button>
+									<Button Icon="stars" Text="Generate" IsLoading="_isExpanding" LoadingText="Expanding..." Tone="Tone.Primary" Size="ButtonSize.Small" Class="w-100" OnClick="ExpandWithAI"
+											Disabled="@(SelectedProfile == null || _isExpanding)" />
 								</div>
 							</div>
 							@if (!string.IsNullOrEmpty(_expansionError))
 							{
-								<Alert Type="Alert.AlertType.Danger" Class="py-1 px-3 mt-3 mb-0 small">@_expansionError</Alert>
+								<Alert Tone="Tone.Danger" Class="py-1 px-3 mt-3 mb-0 small">@_expansionError</Alert>
 							}
-						</div>
-					</div>
+						</CardBody>
+					</Card>
 				}
 
-				<InputTextArea id="modal-content" @bind-Value="Skill.Content" class="form-control font-monospace"
+				<TextAreaInput id="modal-content" @bind-Value="Skill.Content" Mono="true"
 							   rows="10"
 							   placeholder="# Skill Instructions&#10;&#10;Provide detailed instructions for the AI agent..." />
 				<ValidationMessage For="@(() => Skill.Content)" class="fg-danger small" />
-				<div class="form-text">
+				<HelpText>
 					Markdown content defining the skill's instructions and capabilities.
-				</div>
+				</HelpText>
 			</div>
 
 			<div class="mb-5">
-				<div class="form-field">
-					<div class="switch">
-						<InputCheckbox role="switch" switch id="modal-isEnabled" @bind-Value="Skill.IsEnabled" />
-					</div>
-					<label for="modal-isEnabled">
-						Enabled
-					</label>
-				</div>
-				<div class="form-text">
+				<CheckField Id="modal-isEnabled" Label="Enabled" Switch="true" @bind-Value="Skill.IsEnabled" />
+				<HelpText>
 					Disabled skills will not be exposed to providers.
-				</div>
+				</HelpText>
 			</div>
 
 			@if (!string.IsNullOrEmpty(ErrorMessage))
 			{
-				<div class="fg-danger small mb-5">
-					<i class="bi bi-exclamation-circle me-1"></i>@ErrorMessage
-				</div>
+				<Note As="div" Tone="Tone.Danger" Class="mb-5">
+					<Icon Name="exclamation-circle" Class="me-1" />@ErrorMessage
+				</Note>
 			}
 
-			<div class="d-flex gap-3 justify-content-end">
-				<ActionButton Text="Cancel" OnClick="HandleCancel" />
-				<ActionButton Type="submit" Style="ActionButton.ButtonStyle.Primary"
+			<Inline Gap="Space.Small" Align="Align.Stretch" Justify="Justify.End">
+				<Button Text="Cancel" OnClick="HandleCancel" />
+				<Button Type="submit" Tone="Tone.Primary"
 							  Text="@(IsEdit ? "Update Skill" : "Add Skill")" LoadingText="Saving..."
 							  IsLoading="@IsSaving" />
-			</div>
+			</Inline>
 		</EditForm>
 	</ChildContent>
 </ModalDialog>

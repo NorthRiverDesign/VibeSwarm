@@ -37,7 +37,7 @@ OnWorkspaceInspected="HandleWorkspaceInspected" />
 
 @* Everything below has a working default. It stays collapsed so a new project needs
    nothing more than a folder and a name. *@
-<div class="accordion mb-7">
+<Accordion Class="mb-7">
 @if (!IsEdit && FormModel.CreationMode == ProjectCreationMode.CreateGitHubRepository)
 {
 <AccordionSection Title="Repository options" Icon="github"
@@ -75,33 +75,29 @@ Badge="@LinksSummary" @bind-IsOpen="_openLinks">
 <AccordionSection Title="Build verification" Icon="shield-check"
 Summary="Run build and tests before committing"
 Badge="@(FormModel.BuildVerificationEnabled ? "On" : null)"
-BadgeClass="theme-success" @bind-IsOpen="_openBuildVerification">
+BadgeTone="Tone.Success" @bind-IsOpen="_openBuildVerification">
 <ProjectBuildVerificationSection Project="@FormModel" DetectedStack="@_detectedStack" />
 </AccordionSection>
-</div>
+</Accordion>
 
 @if (!string.IsNullOrEmpty(_cloneProgressMessage))
 {
-<Alert Type="Alert.AlertType.Info" Message="@_cloneProgressMessage" Class="mb-5" />
+<Alert Tone="Tone.Info" Message="@_cloneProgressMessage" Class="mb-5" />
 }
 
 @if (!string.IsNullOrEmpty(ErrorMessage))
 {
-<div class="fg-danger small mb-5">
-<i class="bi bi-exclamation-circle me-1"></i>@ErrorMessage
-</div>
+<Note As="div" Tone="Tone.Danger" Class="mb-5">
+<Icon Name="exclamation-circle" Class="me-1" />@ErrorMessage
+</Note>
 }
 
 @* Pinned to the bottom of the scrolling body: the form is long on a phone and
    Create should never be a scroll away. z-sticky keeps it above content scrolling
    under it: an open accordion item and a focused input-group raise their own z-index. *@
-<div class="d-flex gap-3 sm:justify-content-end position-sticky z-sticky pt-5 border-top vs-dialog-sticky-actions">
-<button type="button" class="btn-solid theme-secondary flex-shrink-0" @onclick="HandleCancel">Cancel</button>
-<button type="submit" class="btn-solid theme-primary flex-grow-1 sm:flex-grow-0" disabled="@IsSaving">
-@if (IsSaving)
-{
-<span class="spinner-border spinner-sm me-1" role="status"></span>
-}
+<Inline Gap="Space.Small" Align="Align.Stretch" Class="sm:justify-content-end position-sticky z-sticky pt-5 border-top vs-dialog-sticky-actions">
+<Button Text="Cancel" Class="flex-shrink-0" OnClick="HandleCancel" />
+<Button IsLoading="IsSaving" Type="submit" Tone="Tone.Primary" Class="flex-grow-1 sm:flex-grow-0">
 @if (IsSaving && !string.IsNullOrEmpty(_cloneProgressMessage))
 {
 @_cloneProgressMessage
@@ -110,8 +106,8 @@ else
 {
 @_formState.GetSubmitButtonText(FormModel, IsSaving, IsEdit)
 }
-</button>
-</div>
+</Button>
+</Inline>
 </EditForm>
 </ChildContent>
 </ModalDialog>

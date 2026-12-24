@@ -3,13 +3,11 @@
 @inject IServiceProvider Services
 @inject IJSRuntime JSRuntime
 
-<section class="d-flex flex-column gap-3" aria-label="Environments">
-	<div class="d-flex align-items-center gap-5 px-1">
+<Stack As="section" Gap="Space.Small" aria-label="Environments">
+	<Inline Gap="Space.Medium" Class="px-1">
 		<h2 class="text-eyebrow mb-0 me-auto">Environments</h2>
-		<button type="button" class="btn-sm btn-link text-decoration-none px-0" @onclick="AddEnvironment">
-			<i class="bi bi-plus-lg"></i>Add
-		</button>
-	</div>
+		<Button Icon="plus-lg" Text="Add" Variant="ButtonVariant.Link" Size="ButtonSize.Small" OnClick="AddEnvironment" />
+	</Inline>
 
 	@if (!_environments.Any())
 	{
@@ -18,190 +16,160 @@
 	}
 	else
 	{
-		<div class="list-group rounded-9">
+		<GroupedList>
 			@foreach (var environment in _environments.Select((value, index) => new { value, index }))
 			{
 				var item = environment.value;
 				var isExpanded = _expandedIds.Contains(item.Id);
-				<button type="button" class="list-group-item list-group-item-action d-flex align-items-center gap-5"
-						@onclick="() => ToggleExpanded(item.Id)" aria-expanded="@(isExpanded ? "true" : "false")">
-					<i class="bi @GetKindIcon(item.Type) flex-shrink-0 @(item.IsEnabled ? "fg-primary" : "fg-2")"></i>
-					<span class="flex-grow-1 min-w-0 text-start">
-						<span class="d-flex align-items-center gap-3 min-w-0">
-							<span class="fw-medium text-truncate">@(string.IsNullOrWhiteSpace(item.Name) ? "Untitled environment" : item.Name)</span>
-							@if (item.IsPrimary)
-							{
-								<i class="bi bi-star-fill fg-warning small flex-shrink-0" title="Primary environment"></i>
-							}
+				<ExpandableRow IsExpanded="isExpanded" OnToggled="() => ToggleExpanded(item.Id)">
+					<Row>
+						<Icon Name="@GetKindIcon(item.Type)" Tone="@(item.IsEnabled ? Tone.Primary : Tone.Faint)" Class="flex-shrink-0" />
+						<span class="flex-grow-1 min-w-0 text-start">
+							<Inline As="span" Gap="Space.Small" Class="min-w-0">
+								<span class="fw-medium text-truncate">@(string.IsNullOrWhiteSpace(item.Name) ? "Untitled environment" : item.Name)</span>
+								@if (item.IsPrimary)
+								{
+									<Icon Name="star-fill" Tone="Tone.Warning" Class="small flex-shrink-0" title="Primary environment" />
+								}
+							</Inline>
+							<Note Truncate="true" Class="d-block">@GetEnvironmentSummary(item)</Note>
 						</span>
-						<span class="d-block small fg-1 text-truncate">@GetEnvironmentSummary(item)</span>
-					</span>
-					<i class="bi @(isExpanded ? "bi-chevron-up" : "bi-chevron-down") fg-2 flex-shrink-0"></i>
-				</button>
-				@if (isExpanded)
-				{
-					<div class="list-group-item d-flex flex-column gap-5 py-5">
+					</Row>
+					<ChildContent>
 						<div class="row g-5">
 							<div class="col-12 md:col-6">
-								<label class="form-label small fg-1 mb-1" for="@($"env-name-{item.Id}")">Name</label>
-								<InputText id="@($"env-name-{item.Id}")" @bind-Value="item.Name" class="form-control" placeholder="Staging" />
+								<FieldLabel Quiet="true" For="@($"env-name-{item.Id}")">Name</FieldLabel>
+								<TextInput id="@($"env-name-{item.Id}")" @bind-Value="item.Name" placeholder="Staging" />
 							</div>
 							<div class="col-12 md:col-6">
-								<label class="form-label small fg-1 mb-1" for="@($"env-url-{item.Id}")">URL</label>
-								<InputText id="@($"env-url-{item.Id}")" @bind-Value="item.Url" class="form-control font-monospace" placeholder="@GetUrlPlaceholder(item.Type)" />
+								<FieldLabel Quiet="true" For="@($"env-url-{item.Id}")">URL</FieldLabel>
+								<TextInput id="@($"env-url-{item.Id}")" @bind-Value="item.Url" Mono="true" placeholder="@GetUrlPlaceholder(item.Type)" />
 							</div>
 							<div class="col-6">
-								<label class="form-label small fg-1 mb-1" for="@($"env-kind-{item.Id}")">Kind</label>
-								<InputSelect id="@($"env-kind-{item.Id}")" @bind-Value="item.Type" @bind-Value:after="() => OnEnvironmentTypeChanged(item)" class="form-control">
+								<FieldLabel Quiet="true" For="@($"env-kind-{item.Id}")">Kind</FieldLabel>
+								<SelectInput id="@($"env-kind-{item.Id}")" @bind-Value="item.Type" @bind-Value:after="() => OnEnvironmentTypeChanged(item)">
 									<option value="@EnvironmentType.Web">Web</option>
 									<option value="@EnvironmentType.Release">GitHub Releases</option>
 									<option value="@EnvironmentType.Database">Database</option>
 									<option value="@EnvironmentType.Server">Server (SSH)</option>
 									<option value="@EnvironmentType.Other">Generic</option>
-								</InputSelect>
+								</SelectInput>
 							</div>
 							<div class="col-6">
-								<label class="form-label small fg-1 mb-1" for="@($"env-stage-{item.Id}")">Stage</label>
-								<InputSelect id="@($"env-stage-{item.Id}")" @bind-Value="item.Stage" class="form-control">
+								<FieldLabel Quiet="true" For="@($"env-stage-{item.Id}")">Stage</FieldLabel>
+								<SelectInput id="@($"env-stage-{item.Id}")" @bind-Value="item.Stage">
 									<option value="@EnvironmentStage.Production">Production</option>
 									<option value="@EnvironmentStage.Development">Development</option>
 									<option value="@EnvironmentStage.Local">Local</option>
-								</InputSelect>
+								</SelectInput>
 							</div>
 							<div class="col-12">
-								<label class="form-label small fg-1 mb-1" for="@($"env-description-{item.Id}")">Notes for agents <span class="fg-2">(optional)</span></label>
-								<InputTextArea id="@($"env-description-{item.Id}")" @bind-Value="item.Description" class="form-control" rows="2"
+								<FieldLabel Quiet="true" For="@($"env-description-{item.Id}")">Notes for agents <Toned Tone="Tone.Faint">(optional)</Toned></FieldLabel>
+								<TextAreaInput id="@($"env-description-{item.Id}")" @bind-Value="item.Description" rows="2"
 									placeholder="@GetNotesPlaceholder(item.Type)" />
 							</div>
 						</div>
 
-						<div class="d-flex flex-wrap gap-7">
-							<div class="form-field mb-0">
-								<div class="switch">
-									<InputCheckbox role="switch" switch id="@($"env-enabled-{item.Id}")" @bind-Value="item.IsEnabled" />
-								</div>
-								<label for="@($"env-enabled-{item.Id}")">Enabled</label>
-							</div>
-							<div class="form-field mb-0">
-								<div class="switch">
-									<InputCheckbox role="switch" switch id="@($"env-primary-{item.Id}")" Value="@item.IsPrimary"
-										ValueChanged="@(value => TogglePrimaryEnvironment(item.Id, value))"
-										ValueExpression="@(() => item.IsPrimary)" />
-								</div>
-								<label for="@($"env-primary-{item.Id}")">Primary</label>
-							</div>
-						</div>
+						<Inline Gap="Space.Large" Align="Align.Stretch" Wrap="true">
+							<CheckField Id="@($"env-enabled-{item.Id}")" Label="Enabled" Switch="true" @bind-Value="item.IsEnabled" Class="mb-0" />
+							<CheckField Id="@($"env-primary-{item.Id}")" Label="Primary" Switch="true" Value="@item.IsPrimary" ValueChanged="@(value => TogglePrimaryEnvironment(item.Id, value))" Class="mb-0" ValueExpression="@(() => item.IsPrimary)" />
+						</Inline>
 
 						@if (ProjectEnvironment.SupportsLogin(item.Type))
 						{
-							<div class="d-flex flex-column gap-3">
-								<div class="text-eyebrow">Login <span class="fg-2">· optional</span></div>
+							<Stack Gap="Space.Small">
+								<div class="text-eyebrow">Login <Toned Tone="Tone.Faint">· optional</Toned></div>
 								<div class="row g-5">
 									<div class="col-12 md:col-6">
-										<label class="form-label small fg-1 mb-1" for="@($"env-username-{item.Id}")">Username</label>
-										<InputText id="@($"env-username-{item.Id}")" @bind-Value="item.Username" class="form-control"
+										<FieldLabel Quiet="true" For="@($"env-username-{item.Id}")">Username</FieldLabel>
+										<TextInput id="@($"env-username-{item.Id}")" @bind-Value="item.Username"
 											placeholder="@(item.Type == EnvironmentType.Web ? "tester@example.com" : "readonly")" />
 									</div>
 									<div class="col-12 md:col-6">
-										<label class="form-label small fg-1 mb-1" for="@($"env-password-{item.Id}")">Password</label>
-										<InputText id="@($"env-password-{item.Id}")" @bind-Value="item.Password" class="form-control" type="password"
+										<FieldLabel Quiet="true" For="@($"env-password-{item.Id}")">Password</FieldLabel>
+										<TextInput id="@($"env-password-{item.Id}")" @bind-Value="item.Password" type="password"
 											placeholder="@(item.HasPassword ? "Leave blank to keep the saved password" : "Optional password")" />
 										@if (item.HasPassword)
 										{
-											<div class="form-field mt-3">
-												<InputCheckbox id="@($"env-clear-password-{item.Id}")" @bind-Value="item.ClearPassword" class="check" />
-												<label class="small" for="@($"env-clear-password-{item.Id}")">Clear saved password</label>
-											</div>
+											<CheckField Id="@($"env-clear-password-{item.Id}")" Label="Clear saved password" @bind-Value="item.ClearPassword" Small="true" Class="mt-3" />
 										}
 									</div>
 									<div class="col-12">
-										<label class="form-label small fg-1 mb-1" for="@($"env-totp-{item.Id}")">2FA key</label>
-										<InputText id="@($"env-totp-{item.Id}")" @bind-Value="item.TotpSecret" class="form-control" type="password" autocomplete="off"
+										<FieldLabel Quiet="true" For="@($"env-totp-{item.Id}")">2FA key</FieldLabel>
+										<TextInput id="@($"env-totp-{item.Id}")" @bind-Value="item.TotpSecret" type="password" autocomplete="off"
 											placeholder="@(item.HasTotpSecret ? "Leave blank to keep the saved key" : "Optional authenticator key")" />
 										@if (!string.IsNullOrWhiteSpace(item.TotpSecret) && !TotpCode.TryParse(item.TotpSecret, out _))
 										{
-											<div class="small fg-danger mt-1">Not an authenticator key. Paste the Base32 setup key or the otpauth:// link.</div>
+											<Note As="div" Tone="Tone.Danger" Class="mt-1">Not an authenticator key. Paste the Base32 setup key or the otpauth:// link.</Note>
 										}
 										else
 										{
-											<div class="small fg-2 mt-1">If this login asks for an authenticator code: its Base32 setup key or otpauth:// link. Jobs get the current code, never the key.</div>
+											<Note As="div" Tone="Tone.Faint" Class="mt-1">If this login asks for an authenticator code: its Base32 setup key or otpauth:// link. Jobs get the current code, never the key.</Note>
 										}
 										@if (item.HasTotpSecret)
 										{
-											<div class="form-field mt-3">
-												<InputCheckbox id="@($"env-clear-totp-{item.Id}")" @bind-Value="item.ClearTotpSecret" class="check" />
-												<label class="small" for="@($"env-clear-totp-{item.Id}")">Clear saved 2FA key</label>
-											</div>
+											<CheckField Id="@($"env-clear-totp-{item.Id}")" Label="Clear saved 2FA key" @bind-Value="item.ClearTotpSecret" Small="true" Class="mt-3" />
 										}
 									</div>
 								</div>
-							</div>
+							</Stack>
 						}
 
 						@if (item.Type == EnvironmentType.Server)
 						{
-							<div class="d-flex flex-column gap-3">
+							<Stack Gap="Space.Small">
 								<div class="text-eyebrow">This machine's SSH key</div>
 								@if (!string.IsNullOrEmpty(_sshKey?.PublicKey))
 								{
-									<div class="small fg-1">Add it to ~/.ssh/authorized_keys for the user on the server. Jobs sign in with it, so no password or secret is stored here.</div>
-									<div class="input-group">
-										<input id="@($"env-ssh-key-{item.Id}")" class="form-control font-monospace small" readonly value="@_sshKey.PublicKey" aria-label="Public SSH key" />
-										<button type="button" class="btn-sm btn-solid theme-secondary" @onclick="CopySshKey">
-											<i class="bi @(_sshKeyCopied ? "bi-check-lg" : "bi-clipboard")"></i>@(_sshKeyCopied ? "Copied" : "Copy")
-										</button>
-									</div>
+									<Note As="div">Add it to ~/.ssh/authorized_keys for the user on the server. Jobs sign in with it, so no password or secret is stored here.</Note>
+									<InputGroup>
+										<input id="@($"env-ssh-key-{item.Id}")" class="@Css.Control font-monospace small" readonly value="@_sshKey.PublicKey" aria-label="Public SSH key" />
+										<Button Icon="@(_sshKeyCopied ? "check-lg" : "clipboard")" Size="ButtonSize.Small" OnClick="CopySshKey">@(_sshKeyCopied ? "Copied" : "Copy")
+										</Button>
+									</InputGroup>
 								}
 								else if (_sshKey != null)
 								{
-									<div class="small fg-1">Jobs use this machine's own SSH setup. Create a key for VibeSwarm, then add its public half to the server.</div>
-									<button type="button" class="btn-sm btn-solid theme-secondary align-self-start" @onclick="CreateSshKey" disabled="@_isCreatingSshKey">
-										<i class="bi bi-key"></i>@(_isCreatingSshKey ? "Creating…" : "Create key")
-									</button>
+									<Note As="div">Jobs use this machine's own SSH setup. Create a key for VibeSwarm, then add its public half to the server.</Note>
+									<Button Icon="key" Size="ButtonSize.Small" Class="align-self-start" OnClick="CreateSshKey" Disabled="@_isCreatingSshKey">@(_isCreatingSshKey ? "Creating…" : "Create key")
+									</Button>
 								}
 								@if (!string.IsNullOrEmpty(_sshKey?.Error))
 								{
-									<div class="small fg-danger" role="alert">@_sshKey.Error</div>
+									<Note As="div" Tone="Tone.Danger" role="alert">@_sshKey.Error</Note>
 								}
-							</div>
+							</Stack>
 						}
 
-						<div class="small fg-2 text-break">@GetVariablesHint(item)</div>
+						<Note As="div" Tone="Tone.Faint" Break="true">@GetVariablesHint(item)</Note>
 
 						@if (_checkResults.TryGetValue(item.Id, out var checkResult))
 						{
 							<div class="small text-break @(checkResult.Success ? "fg-success" : "fg-danger")" role="status">
-								<i class="bi @(checkResult.Success ? "bi-check-circle" : "bi-exclamation-circle")"></i> @checkResult.Message
+								<Icon Name="@(checkResult.Success ? "check-circle" : "exclamation-circle")" /> @checkResult.Message
 							</div>
 						}
 
-						<div class="d-flex flex-wrap align-items-center gap-3">
-							<button type="button" class="btn-sm btn-solid theme-secondary" title="Move up" aria-label="Move up"
-									@onclick="() => MoveEnvironmentUp(item.Id)" disabled="@(environment.index == 0)">
-								<i class="bi bi-arrow-up"></i>
-							</button>
-							<button type="button" class="btn-sm btn-solid theme-secondary" title="Move down" aria-label="Move down"
-									@onclick="() => MoveEnvironmentDown(item.Id)" disabled="@(environment.index >= _environments.Count - 1)">
-								<i class="bi bi-arrow-down"></i>
-							</button>
+						<Inline Gap="Space.Small" Wrap="true">
+							<Button Icon="arrow-up" Size="ButtonSize.Small" title="Move up" aria-label="Move up"
+									OnClick="() => MoveEnvironmentUp(item.Id)" Disabled="@(environment.index == 0)" />
+							<Button Icon="arrow-down" Size="ButtonSize.Small" title="Move down" aria-label="Move down"
+									OnClick="() => MoveEnvironmentDown(item.Id)" Disabled="@(environment.index >= _environments.Count - 1)" />
 							@if (AccessService != null)
 							{
-								<button type="button" class="btn-sm btn-solid theme-secondary" id="@($"env-check-{item.Id}")"
-										@onclick="() => CheckAccess(item)" disabled="@(_checkingIds.Contains(item.Id) || string.IsNullOrWhiteSpace(item.Url))">
-									<i class="bi bi-plug"></i>@(_checkingIds.Contains(item.Id) ? "Checking…" : "Check access")
-								</button>
+								<Button Icon="plug" Size="ButtonSize.Small" id="@($"env-check-{item.Id}")"
+										OnClick="() => CheckAccess(item)" Disabled="@(_checkingIds.Contains(item.Id) || string.IsNullOrWhiteSpace(item.Url))">@(_checkingIds.Contains(item.Id) ? "Checking…" : "Check access")
+								</Button>
 							}
-							<button type="button" class="btn-sm btn-link fg-danger text-decoration-none ms-auto px-0"
-									@onclick="() => RemoveEnvironment(item.Id)">
-								<i class="bi bi-trash"></i>Remove
-							</button>
-						</div>
-					</div>
-				}
+							<Button Icon="trash" Text="Remove" Variant="ButtonVariant.Link" Tone="Tone.Danger" Size="ButtonSize.Small" Class="ms-auto"
+									OnClick="() => RemoveEnvironment(item.Id)" />
+						</Inline>
+					</ChildContent>
+				</ExpandableRow>
 			}
-		</div>
+		</GroupedList>
 	}
-</section>
+</Stack>
 
 @code {
 	[Parameter, EditorRequired]
@@ -461,10 +429,10 @@
 
 	private static string GetKindIcon(EnvironmentType type) => type switch
 	{
-		EnvironmentType.Web => "bi-globe",
-		EnvironmentType.Release => "bi-box-seam",
-		EnvironmentType.Database => "bi-database",
-		EnvironmentType.Server => "bi-terminal",
-		_ => "bi-hdd-network"
+		EnvironmentType.Web => "globe",
+		EnvironmentType.Release => "box-seam",
+		EnvironmentType.Database => "database",
+		EnvironmentType.Server => "terminal",
+		_ => "hdd-network"
 	};
 }

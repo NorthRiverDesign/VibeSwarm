@@ -1,13 +1,13 @@
 @* Project title, with the branch and any uncommitted changes on one quiet line beneath it *@
 
-<div class="d-flex flex-column gap-1 mb-5">
+<Stack Gap="Space.ExtraSmall" Class="mb-5">
 	<div>
 		<a href="/projects" class="small fg-1 text-decoration-none d-inline-flex align-items-center gap-1">
-			<i class="bi bi-chevron-left"></i>Projects
+			<Icon Name="chevron-left" />Projects
 		</a>
 	</div>
 
-	<div class="d-flex align-items-center gap-3">
+	<Inline Gap="Space.Small">
 		<h1 class="mb-0 me-auto min-w-0 text-break">@Name</h1>
 		<ProjectActionsDropdown IconOnly="true" OnEdit="OnEdit" IsActive="IsActive"
 								OnToggleActive="OnToggleActive" ShowSyncAction="@IsGitRepository"
@@ -19,11 +19,11 @@
 								OnRefresh="OnRefresh" OnPruneBranches="OnPruneBranches"
 								GitHubRepository="@GitHubRepository"
 								ShowDeleteAction="@OnDelete.HasDelegate" DeleteLabel="Delete project…" OnDelete="OnDelete" />
-	</div>
+	</Inline>
 
 	@if (IsGitRepository)
 	{
-		<div class="d-flex flex-wrap align-items-center column-gap-3 small fg-1">
+		<Inline Wrap="true" Class="column-gap-3 small fg-1">
 			@if (Branches.Any())
 			{
 				<GitBranchSelector Branches="@Branches" CurrentBranch="@CurrentBranch" Subtle="true"
@@ -33,49 +33,47 @@
 			else if (!string.IsNullOrEmpty(CurrentBranch))
 			{
 				<span class="d-inline-flex align-items-center gap-1 fw-medium" title="Current branch: @CurrentBranch">
-					<i class="bi bi-git"></i>@CurrentBranch
+					<Icon Name="git" />@CurrentBranch
 				</span>
 			}
 
 			@if (HasUncommittedChanges)
 			{
-				<span class="fg-2" aria-hidden="true">·</span>
-				<button type="button" class="btn-sm btn-link fg-warning text-decoration-none px-0"
-						@onclick="OnUncommittedChangesClick" title="Review uncommitted changes">
-					@UncommittedChangesLabel
-				</button>
+				<Toned Tone="Tone.Faint" aria-hidden="true">·</Toned>
+				<Button Text="@UncommittedChangesLabel" Variant="ButtonVariant.Link" Tone="Tone.Warning" Size="ButtonSize.Small"
+						OnClick="OnUncommittedChangesClick" title="Review uncommitted changes" />
 			}
 
 			@if (RemoteSyncStatus?.IsBehind == true)
 			{
-				<span class="fg-2" aria-hidden="true">·</span>
+				<Toned Tone="Tone.Faint" aria-hidden="true">·</Toned>
 				<span class="d-inline-flex align-items-center gap-3">
-					<span class="fg-warning" title="@BehindOriginTitle">@BehindOriginLabel</span>
-					<button type="button" class="btn-sm btn-outline theme-warning rounded-pill"
-							@onclick="OnSync" disabled="@IsGitOperationInProgress" title="Sync with origin">
+					<Toned Tone="Tone.Warning" title="@BehindOriginTitle">@BehindOriginLabel</Toned>
+					<Button Variant="ButtonVariant.Outline" Tone="Tone.Warning" Size="ButtonSize.Small" Shape="ButtonShape.Pill"
+							OnClick="OnSync" Disabled="@IsGitOperationInProgress" title="Sync with origin">
 						@if (IsSyncing)
 						{
-							<span class="spinner-border spinner-sm" role="status" aria-hidden="true"></span>
+							<Spinner aria-hidden="true" />
 							<span>Syncing…</span>
 						}
 						else
 						{
-							<i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+							<Icon Name="arrow-repeat" aria-hidden="true" />
 							<span>Sync</span>
 						}
-					</button>
+					</Button>
 				</span>
 			}
-		</div>
+		</Inline>
 	}
 	else if (IsLoadingGitInfo)
 	{
-		<div class="d-flex align-items-center gap-3 small fg-1 py-1">
-			<span class="spinner-border spinner-sm" role="status" aria-hidden="true"></span>
+		<Inline Gap="Space.Small" Class="small fg-1 py-1">
+			<Spinner aria-hidden="true" />
 			<span>Checking Git…</span>
-		</div>
+		</Inline>
 	}
-</div>
+</Stack>
 
 @code {
 	[Parameter, EditorRequired]

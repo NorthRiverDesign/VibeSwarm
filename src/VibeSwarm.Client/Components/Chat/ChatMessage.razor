@@ -9,7 +9,7 @@
 			var call = ToolCall;
 			<details class="chat-tool-call">
 				<summary class="d-flex align-items-start gap-3 cursor-pointer user-select-none">
-					<i class="bi bi-@call.Icon flex-shrink-0 opacity-75"></i>
+					<Icon Name="@call.Icon" Class="flex-shrink-0 opacity-75" />
 					<span class="d-flex flex-column min-w-0 flex-grow-1">
 						<span class="fw-semibold small text-break">@call.Title</span>
 						@if (!string.IsNullOrEmpty(call.Preview))
@@ -17,7 +17,7 @@
 							<span class="font-monospace small text-truncate opacity-75">@call.Preview</span>
 						}
 					</span>
-					<i class="bi bi-chevron-right details-chevron flex-shrink-0 small opacity-75"></i>
+					<Icon Name="chevron-right" Class="details-chevron flex-shrink-0 small opacity-75" />
 				</summary>
 				<div class="d-flex flex-column gap-3 mt-3">
 					@if (!string.IsNullOrEmpty(call.Command))
@@ -26,7 +26,7 @@
 					}
 					@if (call.Fields.Count > 0)
 					{
-						<dl class="d-flex flex-column gap-3 small mb-0">
+						<FactList>
 							@foreach (var field in call.Fields)
 							{
 								@if (field.IsBlock)
@@ -44,7 +44,7 @@
 									</div>
 								}
 							}
-						</dl>
+						</FactList>
 					}
 					@if (!string.IsNullOrEmpty(call.RawInput))
 					{
@@ -68,7 +68,7 @@
 		{
 			<details>
 				<summary class="fw-semibold small opacity-75">
-					<i class="bi bi-arrow-return-right me-1"></i>@GetToolDisplayName()
+					<Icon Name="arrow-return-right" Class="me-1" />@GetToolDisplayName()
 				</summary>
 				@if (Images.Count == 0 || Output.Text.Length > 0)
 				{
@@ -96,7 +96,7 @@
 		}
 	</div>
 	<div class="d-flex gap-3 mt-1 px-3 small fg-secondary max-w-100">
-		<span class="fw-medium text-truncate"><i class="@GetLabelIcon() me-1"></i>@GetLabel()</span>
+		<span class="fw-medium text-truncate"><Icon Name="@GetLabelIcon()" Class="me-1" />@GetLabel()</span>
 		<span class="opacity-75 flex-shrink-0">@Timestamp.FormatTime()</span>
 	</div>
 </div>
@@ -264,29 +264,29 @@
 			return IconOverride;
 
 		if (DisplayVariant == MessageDisplayVariant.Thinking)
-			return "bi bi-lightbulb";
+			return "lightbulb";
 
 		if (IsCombinedToolActivity)
-			return "bi bi-tools";
+			return "tools";
 
 		if (Role == MessageRole.System)
 		{
 			return Level switch
 			{
-				MessageLevel.Success => "bi bi-check-circle",
-				MessageLevel.Warning => "bi bi-exclamation-triangle",
-				MessageLevel.Error => "bi bi-x-circle",
-				_ => "bi bi-info-circle"
+				MessageLevel.Success => "check-circle",
+				MessageLevel.Warning => "exclamation-triangle",
+				MessageLevel.Error => "x-circle",
+				_ => "info-circle"
 			};
 		}
 
 		return Role switch
 		{
-			MessageRole.User => "bi bi-person-circle",
-			MessageRole.Assistant => "bi bi-stars",
-			MessageRole.ToolUse => "bi bi-tools",
-			MessageRole.ToolResult => "bi bi-arrow-return-right",
-			_ => "bi bi-chat-left-text"
+			MessageRole.User => "person-circle",
+			MessageRole.Assistant => "stars",
+			MessageRole.ToolUse => "tools",
+			MessageRole.ToolResult => "arrow-return-right",
+			_ => "chat-left-text"
 		};
 	}
 

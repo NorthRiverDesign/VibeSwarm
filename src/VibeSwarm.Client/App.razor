@@ -5,26 +5,19 @@
         <Found Context="routeData">
             <AuthorizeRouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)">
                 <Authorizing>
-                    <div class="login-layout d-flex align-items-center justify-content-center">
-                        <div class="text-center">
-                            <div class="spinner-border fs-2xl fg-primary mb-5" role="status">
-                                <span class="visually-hidden">Loading...</span>
-                            </div>
-                            <p class="fg-1 mb-0">Loading...</p>
-                        </div>
-                    </div>
+                    <Inline Justify="Justify.Center" Class="login-layout">
+                        <LoadingSpinner Message="Loading..." />
+                    </Inline>
                 </Authorizing>
                 <NotAuthorized>
                     @if (context.User.Identity?.IsAuthenticated == true)
                     {
                         <LayoutView Layout="@typeof(MainLayout)">
                             <div class="container mt-12">
-                                <div class="alert theme-danger" role="alert">
-                                    <div class="flex-grow-1 min-w-0">
-                                        <h4 class="alert-heading">Access Denied</h4>
+                                <Alert Tone="Tone.Danger" ShowIcon="false">
+                                        <h4>Access Denied</h4>
                                         <p>You do not have permission to access this page.</p>
-                                    </div>
-                                </div>
+                                </Alert>
                             </div>
                         </LayoutView>
                     }

@@ -2,43 +2,29 @@
    launches it with that it refused. It sits under the host row in amber until dismissed, and opens
    for the full text, when and where it was seen, and the job that last carried it. *@
 
-<ListRow Icon="@(Notice.Kind == ProviderNoticeKind.RejectedOption ? "x-octagon" : "megaphone")" IconClass="fg-warning"
+<ListRow Icon="@(Notice.Kind == ProviderNoticeKind.RejectedOption ? "x-octagon" : "megaphone")" IconTone="Tone.Warning"
 		 Title="@Title" AttentionLine="@Notice.Message">
 	<p class="mb-0 text-break">@Notice.Message</p>
-	<dl class="d-flex flex-column gap-3 small mb-0">
-		<div class="d-flex justify-content-between gap-5">
-			<dt class="fw-normal fg-1">First seen</dt>
-			<dd class="mb-0 text-end">@Notice.FirstSeenAt.ToLocalTime().ToString("MMM d, h:mm tt")</dd>
-		</div>
+	<FactList>
+		<Fact Label="First seen">@Notice.FirstSeenAt.ToLocalTime().ToString("MMM d, h:mm tt")</Fact>
 		@if (Notice.SeenCount > 1)
 		{
-			<div class="d-flex justify-content-between gap-5">
-				<dt class="fw-normal fg-1">Last seen</dt>
-				<dd class="mb-0 text-end">@Notice.LastSeenAt.ToLocalTime().ToString("MMM d, h:mm tt") · @Notice.SeenCount runs</dd>
-			</div>
+			<Fact Label="Last seen">@Notice.LastSeenAt.ToLocalTime().ToString("MMM d, h:mm tt") · @Notice.SeenCount runs</Fact>
 		}
 		@if (!string.IsNullOrWhiteSpace(Notice.CliVersion))
 		{
-			<div class="d-flex justify-content-between gap-5">
-				<dt class="fw-normal fg-1">CLI version</dt>
-				<dd class="mb-0 text-end">@Notice.CliVersion</dd>
-			</div>
+			<Fact Label="CLI version">@Notice.CliVersion</Fact>
 		}
-		<div class="d-flex justify-content-between gap-5">
-			<dt class="fw-normal fg-1">Seen in</dt>
-			<dd class="mb-0 text-end text-break">@SourceText</dd>
-		</div>
-	</dl>
-	<div class="d-flex flex-wrap align-items-center gap-3">
+		<Fact Label="Seen in">@SourceText</Fact>
+	</FactList>
+	<Inline Gap="Space.Small" Wrap="true">
 		@if (Notice.LastJobId is { } jobId)
 		{
-			<a class="btn btn-sm btn-solid theme-secondary" href="@($"/jobs/view/{jobId}")">Open job</a>
+			<Button Text="Open job" Size="ButtonSize.Small" Href="@($"/jobs/view/{jobId}")" />
 		}
-		<button type="button" class="btn-sm btn-link text-decoration-none px-0 ms-auto" disabled="@IsDismissing"
-				@onclick="() => OnDismiss.InvokeAsync(Notice)">
-			Dismiss
-		</button>
-	</div>
+		<Button Text="Dismiss" Variant="ButtonVariant.Link" Size="ButtonSize.Small" Class="ms-auto" Disabled="@IsDismissing"
+				OnClick="() => OnDismiss.InvokeAsync(Notice)" />
+	</Inline>
 </ListRow>
 
 @code {

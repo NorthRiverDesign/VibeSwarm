@@ -7,73 +7,68 @@
 	<Actions>
 		@* Every way to add a skill sits behind the one + button. *@
 		<div>
-			<button type="button" class="btn-solid theme-primary rounded-circle p-0 icon-button-round"
-					data-bs-toggle="menu" data-bs-placement="bottom-end" aria-expanded="false" title="Add a skill" aria-label="Add a skill">
-				<i class="bi bi-plus-lg"></i>
-			</button>
-			<div class="menu">
-				<button type="button" class="menu-item" @onclick="ShowAddModal"><i class="bi bi-pencil"></i>Write a new skill</button>
-				<button type="button" class="menu-item" @onclick="ShowMarketplaceModal"><i class="bi bi-shop"></i>From the marketplace</button>
-				<button type="button" class="menu-item" @onclick="ShowLocalPathModal"><i class="bi bi-folder2-open"></i>From a folder on this host</button>
-					<label class="menu-item mb-0">
-						<i class="bi bi-box-arrow-in-down"></i>Import a .skill file
-						<InputFile OnChange="HandleImportFileSelected" accept=".skill" class="d-none" />
-					</label>
-			</div>
+			<MenuButton Icon="plus-lg" Tone="Tone.Primary" Shape="ButtonShape.Round" title="Add a skill" aria-label="Add a skill" />
+			<Menu>
+				<MenuItem Icon="pencil" Text="Write a new skill" OnClick="ShowAddModal" />
+				<MenuItem Icon="shop" Text="From the marketplace" OnClick="ShowMarketplaceModal" />
+				<MenuItem Icon="folder2-open" Text="From a folder on this host" OnClick="ShowLocalPathModal" />
+				<MenuItem Icon="box-arrow-in-down" Text="Import a .skill file" For="skill-import-file" />
+			</Menu>
+			<InputFile id="skill-import-file" OnChange="HandleImportFileSelected" accept=".skill" class="d-none" />
 		</div>
 	</Actions>
 </PageHeader>
 
 @if (_importErrorMessage != null)
 {
-	<Alert Type="Alert.AlertType.Danger" Message="@_importErrorMessage" Class="mb-5" />
+	<Alert Tone="Tone.Danger" Message="@_importErrorMessage" Class="mb-5" />
 }
 
 @if (_importPreview != null)
 {
-	<div class="card mb-5">
-		<div class="card-header flex-row align-items-center justify-content-between gap-3">
+	<Card Class="mb-5">
+		<CardHeader Row="true" Class="justify-content-between gap-3">
 			<h3 class="mb-0 text-truncate">Import skill preview</h3>
-			<div class="d-flex gap-3">
-				<ActionButton Text="Cancel" OnClick="ResetImportPreview" Disabled="_isImportingSkill" />
-				<ActionButton Text="@(_isImportingSkill ? "Importing..." : "Import skill")" Style="ActionButton.ButtonStyle.Primary"
+			<Inline Gap="Space.Small" Align="Align.Stretch">
+				<Button Text="Cancel" OnClick="ResetImportPreview" Disabled="_isImportingSkill" />
+				<Button Text="@(_isImportingSkill ? "Importing..." : "Import skill")" Tone="Tone.Primary"
 							  OnClick="ConfirmImportAsync" IsLoading="_isImportingSkill" Disabled="_isImportingSkill" />
-			</div>
-		</div>
-		<div class="card-body">
-			<div class="d-flex flex-column gap-5">
+			</Inline>
+		</CardHeader>
+		<CardBody>
+			<Stack Gap="Space.Medium">
 				<div>
-					<div class="small fg-1 mb-1">Name</div>
+					<Note As="div" Class="mb-1">Name</Note>
 					<div class="fw-semibold font-monospace">@_importPreview.Name</div>
 				</div>
 				@if (!string.IsNullOrWhiteSpace(_importPreview.Description))
 				{
 					<div>
-						<div class="small fg-1 mb-1">Description</div>
+						<Note As="div" Class="mb-1">Description</Note>
 						<div>@_importPreview.Description</div>
 					</div>
 				}
-				<div class="d-flex flex-wrap gap-5 small fg-1">
-					<span class="d-flex align-items-center gap-1">
-						<i class="bi bi-file-text opacity-75"></i>
+				<Inline Gap="Space.Medium" Align="Align.Stretch" Wrap="true" Class="small fg-1">
+					<Inline As="span" Gap="Space.ExtraSmall">
+						<Icon Name="file-text" Class="opacity-75" />
 						@_importPreview.Content.Length chars
-					</span>
-					<span class="d-flex align-items-center gap-1">
-						<i class="bi bi-folder2-open opacity-75"></i>
+					</Inline>
+					<Inline As="span" Gap="Space.ExtraSmall">
+						<Icon Name="folder2-open" Class="opacity-75" />
 						@_importPreview.IncludedFiles.Count file(s)
-					</span>
+					</Inline>
 					@if (_importPreview.NameExists)
 					{
-						<span class="d-flex align-items-center gap-1 fg-warning">
-							<i class="bi bi-exclamation-circle"></i>
+						<Inline As="span" Gap="Space.ExtraSmall" Class="fg-warning">
+							<Icon Name="exclamation-circle" />
 							This skill already exists and will be skipped.
-						</span>
+						</Inline>
 					}
-				</div>
+				</Inline>
 
 				@if (_importPreview.Warnings.Count > 0)
 				{
-					<Alert Type="Alert.AlertType.Warning" Class="mb-0">
+					<Alert Tone="Tone.Warning" Class="mb-0">
 						<div class="fw-semibold mb-3">Warnings</div>
 						<ul class="mb-0 ps-5">
 							@foreach (var warning in _importPreview.Warnings)
@@ -85,17 +80,17 @@
 				}
 
 				<div>
-					<div class="small fg-1 mb-1">Included files</div>
-					<div class="d-flex flex-column gap-1 small">
+					<Note As="div" Class="mb-1">Included files</Note>
+					<Stack Gap="Space.ExtraSmall" Class="small">
 						@foreach (var file in _importPreview.IncludedFiles)
 						{
 							<div class="font-monospace">@file</div>
 						}
-					</div>
+					</Stack>
 				</div>
-			</div>
-		</div>
-	</div>
+			</Stack>
+		</CardBody>
+	</Card>
 }
 
 @if (_isLoading)
@@ -106,65 +101,48 @@ else if (!_skillsList.Any())
 {
 	<EmptyState Icon="lightbulb" Title="No skills yet"
 				Message="Skills define capabilities agents can use during a job. Browse the marketplace or write your own.">
-		<ActionButton Icon="shop" Text="Browse marketplace" Style="ActionButton.ButtonStyle.Primary"
-					  Size="ActionButton.ButtonSize.Small" OnClick="ShowMarketplaceModal" />
-		<ActionButton Icon="plus-lg" Text="New skill" Size="ActionButton.ButtonSize.Small" OnClick="ShowAddModal" />
+		<Button Icon="shop" Text="Browse marketplace" Tone="Tone.Primary"
+					  Size="ButtonSize.Small" OnClick="ShowMarketplaceModal" />
+		<Button Icon="plus-lg" Text="New skill" Size="ButtonSize.Small" OnClick="ShowAddModal" />
 	</EmptyState>
 }
 else
 {
-	<div class="list-group rounded-9">
+	<GroupedList>
 		@foreach (var skill in _skillsList)
 		{
 			<ListRow @key="skill.Id" Icon="lightbulb"
-					 IconClass="@(skill.IsEnabled ? "fg-primary" : "fg-2")"
-					 Title="@skill.Name" TitleClass="@(skill.IsEnabled ? "font-monospace" : "font-monospace fg-1")"
+					 IconTone="@(skill.IsEnabled ? Tone.Primary : Tone.Faint)"
+					 Title="@skill.Name" MonoTitle="true" TitleTone="@(skill.IsEnabled ? Tone.Default : Tone.Muted)"
 					 Subtitle="@skill.Description">
 				<Trailing>
 					@if (!skill.IsEnabled)
 					{
-						<span class="small fg-2 flex-shrink-0">Off</span>
+						<Note Tone="Tone.Faint" Class="flex-shrink-0">Off</Note>
 					}
 				</Trailing>
 				<ChildContent>
 					@if (!string.IsNullOrWhiteSpace(skill.Description))
 					{
-						<div class="small fg-1">@skill.Description</div>
+						<Note As="div">@skill.Description</Note>
 					}
-					<dl class="d-flex flex-column gap-3 small mb-0">
-						<div class="d-flex justify-content-between gap-5">
-							<dt class="fw-normal fg-1">Size</dt>
-							<dd class="mb-0">@skill.Content.Length.ToString("N0") characters</dd>
-						</div>
-						<div class="d-flex justify-content-between gap-5">
-							<dt class="fw-normal fg-1">Added</dt>
-							<dd class="mb-0">@skill.CreatedAt.FormatDateTimeShort()</dd>
-						</div>
+					<FactList>
+						<Fact Label="Size">@skill.Content.Length.ToString("N0") characters</Fact>
+						<Fact Label="Added">@skill.CreatedAt.FormatDateTimeShort()</Fact>
 						@if (skill.UpdatedAt is { } updatedAt)
 						{
-							<div class="d-flex justify-content-between gap-5">
-								<dt class="fw-normal fg-1">Changed</dt>
-								<dd class="mb-0">@updatedAt.FormatDateTimeShort()</dd>
-							</div>
+							<Fact Label="Changed">@updatedAt.FormatDateTimeShort()</Fact>
 						}
-					</dl>
-					<div class="form-field mb-0">
-						<div class="switch">
-							<input type="checkbox" role="switch" switch id="@($"skill-enabled-{skill.Id:N}")"
-								   checked="@skill.IsEnabled" @onchange="() => ToggleEnabled(skill)" />
-						</div>
-						<label for="@($"skill-enabled-{skill.Id:N}")">Jobs can load this skill</label>
-					</div>
-					<div class="d-flex align-items-center gap-3">
-						<button type="button" class="btn-sm btn-solid theme-secondary" @onclick="() => EditSkill(skill)">Edit</button>
-						<button type="button" class="btn-sm btn-link fg-danger text-decoration-none px-0 ms-auto" @onclick="() => ShowDeleteConfirmation(skill)">
-							<i class="bi bi-trash"></i>Delete
-						</button>
-					</div>
+					</FactList>
+					<CheckField Id="@($"skill-enabled-{skill.Id:N}")" Label="Jobs can load this skill" Switch="true" Value="@skill.IsEnabled" ValueChanged="() => ToggleEnabled(skill)" Class="mb-0" />
+					<Inline Gap="Space.Small">
+						<Button Text="Edit" Size="ButtonSize.Small" OnClick="() => EditSkill(skill)" />
+						<Button Icon="trash" Text="Delete" Variant="ButtonVariant.Link" Tone="Tone.Danger" Size="ButtonSize.Small" Class="ms-auto" OnClick="() => ShowDeleteConfirmation(skill)" />
+					</Inline>
 				</ChildContent>
 			</ListRow>
 		}
-	</div>
+	</GroupedList>
 }
 
 @* Skill Modal for Add/Edit *@
@@ -174,7 +152,7 @@ else
 @* Delete Confirmation Modal *@
 <ConfirmationModal @bind-IsVisible="_showDeleteModal" Title="Delete Skill"
 				   Message="@($"Are you sure you want to delete {_skillToDelete?.Name}?")" SubMessage="This action cannot be undone."
-				   ConfirmText="Delete" ButtonClass="btn-solid theme-danger" IsProcessing="_isDeleting" OnConfirm="ConfirmDelete"
+				   ConfirmText="Delete" IsProcessing="_isDeleting" OnConfirm="ConfirmDelete"
 				   OnCancel="CancelDelete" />
 
 @* Marketplace browse modal *@

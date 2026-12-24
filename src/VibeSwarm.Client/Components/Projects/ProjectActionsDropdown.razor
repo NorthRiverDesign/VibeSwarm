@@ -3,139 +3,127 @@
 <div class="flex-shrink-0">
 	@if (IconOnly)
 	{
-		<button class="btn-solid theme-secondary rounded-circle p-0 icon-button-round" type="button"
-				data-bs-toggle="menu" data-bs-placement="bottom-end" aria-expanded="false" title="Project actions" aria-label="Options">
-			<i class="bi bi-three-dots"></i>
-		</button>
+		<MenuButton Icon="three-dots" Shape="ButtonShape.Round" title="Project actions" aria-label="Options" />
 	}
 	else
 	{
-		<button class="btn-sm btn-solid theme-secondary" type="button" data-bs-toggle="menu" data-bs-placement="bottom-end"
-				aria-expanded="false" title="Project actions">
-			<i class="bi bi-gear sm:me-1"></i>
+		<MenuButton Size="ButtonSize.Small" title="Project actions">
+			<Icon Name="gear" Class="sm:me-1" />
 			<span class="d-none sm:d-inline">Options</span>
-			<i class="bi bi-chevron-down small opacity-75"></i>
-		</button>
+			<Icon Name="chevron-down" Class="small opacity-75" />
+		</MenuButton>
 	}
-	<div class="menu">
+	<Menu>
 		@if (!string.IsNullOrEmpty(DetailsHref))
 		{
-				<a class="menu-item" href="@DetailsHref">
-					<i class="bi bi-eye"></i>View Details
-				</a>
+				<MenuItem Icon="eye" Text="View Details" Href="@DetailsHref" />
 		}
 		@if (OnEdit.HasDelegate)
 		{
-				<button class="menu-item" @onclick="OnEdit">
-					<i class="bi bi-pencil fg-primary"></i>Edit Project
-				</button>
+				<MenuItem OnClick="OnEdit">
+					<Icon Name="pencil" Tone="Tone.Primary" />Edit Project
+				</MenuItem>
 		}
 		@if (OnToggleActive.HasDelegate)
 		{
-				<button class="menu-item" @onclick="OnToggleActive">
+				<MenuItem OnClick="OnToggleActive">
 					@if (IsActive)
 					{
-						<i class="bi bi-pause-circle fg-secondary"></i>
+						<Icon Name="pause-circle" Tone="Tone.Secondary" />
 						@:Deactivate
 					}
 					else
 					{
-						<i class="bi bi-play-circle fg-success"></i>
+						<Icon Name="play-circle" Tone="Tone.Success" />
 						@:Activate
 					}
-				</button>
+				</MenuItem>
 		}
 		@if (ShowStartIdeaQueueAction)
 		{
-				<button class="menu-item" @onclick="OnStartIdeaQueue"
-						disabled="@(!StartIdeaQueueEnabled || IsStartingIdeaQueue)"
+				<MenuItem OnClick="OnStartIdeaQueue"
+						Disabled="@(!StartIdeaQueueEnabled || IsStartingIdeaQueue)"
 						title="@StartIdeaQueueTooltip">
 					@if (IsStartingIdeaQueue)
 					{
-						<span class="spinner-border spinner-sm me-3" role="status"></span>
+						<Spinner Class="me-3" />
 					}
 					else
 					{
-						<i class="bi bi-play-fill fg-success"></i>
+						<Icon Name="play-fill" Tone="Tone.Success" />
 					}
 					@StartIdeaQueueLabel
-				</button>
+				</MenuItem>
 		}
 		@if (HasGitActions)
 		{
-			<hr class="menu-divider">
-			<h6 class="menu-header">Git</h6>
+			<MenuDivider />
+			<MenuHeader>Git</MenuHeader>
 			@if (!string.IsNullOrEmpty(GitHubRepository))
 			{
-					<a class="menu-item" href="https://github.com/@GitHubRepository" target="_blank">
-						<i class="bi bi-github"></i>View Repository
-						<div class="small fg-1 font-monospace text-truncate" style="max-width: 200px;">@GitHubRepository</div>
-					</a>
+					<MenuItem Icon="github" Href="@($"https://github.com/{GitHubRepository}")" target="_blank">View Repository
+						<Note As="div" Truncate="true" Mono="true" style="max-width: 200px;">@GitHubRepository</Note>
+					</MenuItem>
 			}
 			@if (ShowSyncAction)
 			{
-					<button class="menu-item" @onclick="OnSync" disabled="@AreGitActionsBusy">
+					<MenuItem OnClick="OnSync" Disabled="@AreGitActionsBusy">
 						@if (IsSyncing)
 						{
-							<span class="spinner-border spinner-sm me-3" role="status"></span>
+							<Spinner Class="me-3" />
 						}
 						else
 						{
-							<i class="bi bi-arrow-repeat fg-success"></i>
+							<Icon Name="arrow-repeat" Tone="Tone.Success" />
 						}
 						@SyncLabel
-					</button>
+					</MenuItem>
 			}
 		@if (ShowCreateBranchAction)
 		{
-				<button class="menu-item" @onclick="OnCreateBranch" disabled="@AreGitActionsBusy">
-					<i class="bi bi-plus-lg fg-primary"></i>New Branch
-				</button>
+				<MenuItem OnClick="OnCreateBranch" Disabled="@AreGitActionsBusy">
+					<Icon Name="plus-lg" Tone="Tone.Primary" />New Branch
+				</MenuItem>
 		}
 		@if (ShowMergeBranchAction)
 		{
-				<button class="menu-item" @onclick="OnMergeBranch" disabled="@AreGitActionsBusy">
+				<MenuItem OnClick="OnMergeBranch" Disabled="@AreGitActionsBusy">
 					@if (IsMerging)
 					{
-						<span class="spinner-border spinner-sm me-3" role="status"></span>
+						<Spinner Class="me-3" />
 					}
 					else
 					{
-						<i class="bi bi-arrow-left-right fg-success"></i>
+						<Icon Name="arrow-left-right" Tone="Tone.Success" />
 					}
 					Merge Branch...
-				</button>
+				</MenuItem>
 		}
 		@if (ShowPruneBranchesAction)
 		{
-				<button class="menu-item" @onclick="OnPruneBranches" disabled="@AreGitActionsBusy">
+				<MenuItem OnClick="OnPruneBranches" Disabled="@AreGitActionsBusy">
 						@if (IsPruning)
 						{
-							<span class="spinner-border spinner-sm me-3" role="status"></span>
+							<Spinner Class="me-3" />
 						}
 						else
 						{
-							<i class="bi bi-scissors fg-warning"></i>
+							<Icon Name="scissors" Tone="Tone.Warning" />
 						}
 						Prune Stale Branches
-					</button>
+					</MenuItem>
 			}
 			@if (ShowRefreshAction)
 			{
-					<button class="menu-item" @onclick="OnRefresh" disabled="@AreGitActionsBusy">
-						<i class="bi bi-arrow-clockwise @(IsRefreshing ? "spinner-rotate" : string.Empty)"></i>
-						Refresh Branches
-					</button>
+					<MenuItem Icon="arrow-clockwise" IconSpin="IsRefreshing" Text="Refresh Branches" OnClick="OnRefresh" Disabled="@AreGitActionsBusy" />
 			}
 		}
 		@if (ShowDeleteAction)
 		{
-			<hr class="menu-divider">
-				<button class="menu-item theme-danger" @onclick="OnDelete">
-					<i class="bi bi-trash"></i>@DeleteLabel
-				</button>
+			<MenuDivider />
+				<MenuItem Icon="trash" Text="@DeleteLabel" Tone="Tone.Danger" OnClick="OnDelete" />
 		}
-	</div>
+	</Menu>
 </div>
 
 @code {

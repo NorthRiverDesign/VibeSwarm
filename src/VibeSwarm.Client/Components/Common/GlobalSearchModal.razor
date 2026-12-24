@@ -5,19 +5,19 @@
 <ModalDialog IsVisible="IsVisible" IsVisibleChanged="IsVisibleChanged" Title="Search" ShowHeader="false" FullscreenOnPhones="false"
              DialogClass="vs-search-dialog" BodyClass="p-0 d-flex flex-column">
             @* Search Input *@
-            <div class="d-flex align-items-center gap-3 px-5 border-bottom" style="min-height: 52px;">
+            <Inline Gap="Space.Small" Class="px-5 border-bottom" style="min-height: 52px;">
                 @if (_isLoading)
                 {
-                    <span class="spinner-border spinner-sm fg-secondary flex-shrink-0" role="status"></span>
+                    <Spinner Tone="Tone.Secondary" Class="flex-shrink-0" />
                 }
                 else
                 {
-                    <i class="bi bi-search fg-secondary flex-shrink-0"></i>
+                    <Icon Name="search" Tone="Tone.Secondary" Class="flex-shrink-0" />
                 }
                 <input @ref="_inputRef"
                        autofocus
                        type="text"
-                       class="form-control border-0 shadow-none ps-0 bg-transparent"
+                       class="@Css.Control border-0 shadow-none ps-0 bg-transparent"
                        placeholder="Search projects, jobs, ideas..."
                        value="@_query"
                        @oninput="OnQueryChanged"
@@ -26,12 +26,10 @@
                        spellcheck="false" />
                 @if (!string.IsNullOrEmpty(_query))
                 {
-                    <button class="btn-link p-0 fg-secondary flex-shrink-0" @onclick="ClearQuery" tabindex="-1" aria-label="Clear">
-                        <i class="bi bi-x-lg"></i>
-                    </button>
+                    <Button Icon="x-lg" Variant="ButtonVariant.Ghost" Tone="Tone.Secondary" Class="p-0 flex-shrink-0" OnClick="ClearQuery" tabindex="-1" aria-label="Clear" />
                 }
                 <kbd class="border rounded px-1 fg-secondary bg-transparent flex-shrink-0 d-none sm:d-inline text-xs">Esc</kbd>
-            </div>
+            </Inline>
 
             @* Results *@
             <div class="overflow-y-auto flex-grow-1 overscroll-contain" @onkeydown="OnKeyDown">
@@ -47,110 +45,81 @@
                         @if (projectItems.Count > 0)
                         {
                             <div class="px-5 pt-3 pb-1">
-                                <small class="fg-secondary fw-semibold text-uppercase text-eyebrow">Projects</small>
+                                <small class="text-eyebrow">Projects</small>
                             </div>
                             @foreach (var item in projectItems)
                             {
                                 var flatIndex = allItems.IndexOf(item);
-                                <button class="w-100 text-start border-0 bg-transparent d-flex align-items-center gap-5 px-5 py-3 hover-bg-tertiary @(_selectedIndex == flatIndex ? "bg-1" : "")"
-                                        @onclick="() => NavigateTo(item)"
-                                        @onmouseover="() => _selectedIndex = flatIndex">
-                                    <i class="bi bi-folder fg-primary flex-shrink-0"></i>
-                                    <div class="min-w-0 flex-grow-1">
-                                        <div class="fw-medium text-truncate">@item.Title</div>
-                                        @if (!string.IsNullOrEmpty(item.Subtitle))
-                                        {
-                                            <div class="small fg-secondary text-truncate">@item.Subtitle</div>
-                                        }
-                                    </div>
-                                </button>
+                                <SearchResultRow Icon="folder" IconTone="Tone.Primary" Title="@item.Title" Subtitle="@item.Subtitle"
+                                				 Highlighted="@(_selectedIndex == flatIndex)" OnClick="() => NavigateTo(item)" OnHover="() => _selectedIndex = flatIndex" />
                             }
                         }
 
                         @if (jobItems.Count > 0)
                         {
                             <div class="px-5 pt-3 pb-1 @(projectItems.Count > 0 ? "border-top mt-1" : "")">
-                                <small class="fg-secondary fw-semibold text-uppercase text-eyebrow">Jobs</small>
+                                <small class="text-eyebrow">Jobs</small>
                             </div>
                             @foreach (var item in jobItems)
                             {
                                 var flatIndex = allItems.IndexOf(item);
-                                <button class="w-100 text-start border-0 bg-transparent d-flex align-items-center gap-5 px-5 py-3 hover-bg-tertiary @(_selectedIndex == flatIndex ? "bg-1" : "")"
-                                        @onclick="() => NavigateTo(item)"
-                                        @onmouseover="() => _selectedIndex = flatIndex">
-                                    <i class="bi bi-list-check fg-info flex-shrink-0"></i>
-                                    <div class="min-w-0 flex-grow-1">
-                                        <div class="fw-medium text-truncate">@TruncateTitle(item.Title)</div>
-                                        <div class="d-flex align-items-center gap-3">
-                                            @if (!string.IsNullOrEmpty(item.Subtitle))
-                                            {
-                                                <span class="small fg-secondary text-truncate">@item.Subtitle</span>
-                                            }
-                                            @if (!string.IsNullOrEmpty(item.StatusLabel))
-                                            {
-                                                <StatusBadge Status="@item.StatusLabel" ShowSpinner="false" />
-                                            }
-                                        </div>
-                                    </div>
-                                </button>
+                                <SearchResultRow Icon="list-check" IconTone="Tone.Info" Title="@TruncateTitle(item.Title)" Subtitle="@item.Subtitle"
+                                				 Highlighted="@(_selectedIndex == flatIndex)" OnClick="() => NavigateTo(item)" OnHover="() => _selectedIndex = flatIndex">
+                                	<Trailing>
+                                		@if (!string.IsNullOrEmpty(item.StatusLabel))
+                                		{
+                                			<StatusBadge Status="@item.StatusLabel" ShowSpinner="false" />
+                                		}
+                                	</Trailing>
+                                </SearchResultRow>
                             }
                         }
 
                         @if (ideaItems.Count > 0)
                         {
                             <div class="px-5 pt-3 pb-1 @((projectItems.Count > 0 || jobItems.Count > 0) ? "border-top mt-1" : "")">
-                                <small class="fg-secondary fw-semibold text-uppercase text-eyebrow">Ideas</small>
+                                <small class="text-eyebrow">Ideas</small>
                             </div>
                             @foreach (var item in ideaItems)
                             {
                                 var flatIndex = allItems.IndexOf(item);
-                                <button class="w-100 text-start border-0 bg-transparent d-flex align-items-center gap-5 px-5 py-3 hover-bg-tertiary @(_selectedIndex == flatIndex ? "bg-1" : "")"
-                                        @onclick="() => NavigateTo(item)"
-                                        @onmouseover="() => _selectedIndex = flatIndex">
-                                    <i class="bi bi-lightbulb fg-warning flex-shrink-0"></i>
-                                    <div class="min-w-0 flex-grow-1">
-                                        <div class="fw-medium text-truncate">@TruncateTitle(item.Title)</div>
-                                        @if (!string.IsNullOrEmpty(item.Subtitle))
-                                        {
-                                            <div class="small fg-secondary text-truncate">@item.Subtitle</div>
-                                        }
-                                    </div>
-                                </button>
+                                <SearchResultRow Icon="lightbulb" IconTone="Tone.Warning" Title="@TruncateTitle(item.Title)" Subtitle="@item.Subtitle"
+                                				 Highlighted="@(_selectedIndex == flatIndex)" OnClick="() => NavigateTo(item)" OnHover="() => _selectedIndex = flatIndex" />
                             }
                         }
 
                         <div class="px-5 py-3 border-top">
-                            <small class="fg-secondary">@_result.TotalCount result@(_result.TotalCount == 1 ? "" : "s")</small>
+                            <Toned As="small" Tone="Tone.Secondary">@_result.TotalCount result@(_result.TotalCount == 1 ? "" : "s")</Toned>
                         </div>
                     }
                     else if (!_isLoading && _result != null)
                     {
-                        <div class="d-flex flex-column align-items-center justify-content-center p-12 fg-secondary">
-                            <i class="bi bi-search mb-3 fs-xl"></i>
+                        <Stack Align="Align.Center" Justify="Justify.Center" Class="p-12 fg-secondary">
+                            <Icon Name="search" Class="mb-3 fs-xl" />
                             <div>No results for "<strong>@_query</strong>"</div>
-                        </div>
+                        </Stack>
                     }
                 }
                 else if (string.IsNullOrWhiteSpace(_query))
                 {
-                    <div class="d-flex flex-column align-items-center justify-content-center p-12 fg-secondary">
-                        <i class="bi bi-search mb-3 fs-xl"></i>
-                        <div class="small">Search projects, jobs, and ideas</div>
-                    </div>
+                    <Stack Align="Align.Center" Justify="Justify.Center" Class="p-12 fg-secondary">
+                        <Icon Name="search" Class="mb-3 fs-xl" />
+                        <Note As="div" Tone="Tone.Default">Search projects, jobs, and ideas</Note>
+                    </Stack>
                 }
             </div>
 
             @* Footer hints (keyboard shortcuts, so not on phones and tablets) *@
             <div class="px-5 py-3 border-top d-none lg:d-flex align-items-center gap-5 bg-1">
-                <span class="small fg-secondary d-flex align-items-center gap-1">
+                <Inline As="span" Gap="Space.ExtraSmall" Class="small fg-secondary">
                     <kbd class="border rounded px-1 text-xs">↑↓</kbd> navigate
-                </span>
-                <span class="small fg-secondary d-flex align-items-center gap-1">
+                </Inline>
+                <Inline As="span" Gap="Space.ExtraSmall" Class="small fg-secondary">
                     <kbd class="border rounded px-1 text-xs">↵</kbd> open
-                </span>
-                <span class="small fg-secondary d-flex align-items-center gap-1">
+                </Inline>
+                <Inline As="span" Gap="Space.ExtraSmall" Class="small fg-secondary">
                     <kbd class="border rounded px-1 text-xs">Esc</kbd> close
-                </span>
+                </Inline>
             </div>
 </ModalDialog>
 

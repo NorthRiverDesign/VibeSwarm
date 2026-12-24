@@ -13,35 +13,24 @@ Size="ModalDialog.ModalSize.Large" OnClose="Close">
 <ValidationSummary class="fg-danger mb-5" />
 
 <div class="mb-7">
-<label for="jobTemplate" class="form-label">Template Library <span class="fg-1 fw-normal">(optional)</span></label>
-<div class="input-group">
-<InputSelect TValue="Guid?" id="jobTemplate" @bind-Value="_selectedTemplateId" @bind-Value:after="HandleTemplateSelectionChanged" class="form-control" disabled="@_isApplyingTemplate">
+<FieldLabel For="jobTemplate">Template Library <Toned Tone="Tone.Muted" Class="fw-normal">(optional)</Toned></FieldLabel>
+<InputGroup>
+<SelectInput TValue="Guid?" id="jobTemplate" @bind-Value="_selectedTemplateId" @bind-Value:after="HandleTemplateSelectionChanged" disabled="@_isApplyingTemplate">
 <option value="">Start from scratch...</option>
 @foreach (var template in TemplateLibrary)
 {
 <option value="@template.Id">@template.Name</option>
 }
-</InputSelect>
-<button type="button" class="btn-solid theme-secondary" @onclick="RefreshTemplatesAsync"
-disabled="@(_isApplyingTemplate || _isSavingTemplate)" title="Refresh templates" aria-label="Refresh templates">
-<i class="bi bi-arrow-clockwise"></i>
-</button>
-<button type="button" class="btn-solid theme-secondary" @onclick="SaveAsTemplateAsync"
-disabled="@(_isApplyingTemplate || _isSavingTemplate)" title="Save as Template" aria-label="Save as Template">
-@if (_isSavingTemplate)
-{
-<span class="spinner-border spinner-sm" role="status"></span>
-}
-else
-{
-<i class="bi bi-bookmark-plus"></i>
-}
-</button>
-</div>
-<div class="form-text d-flex flex-wrap justify-content-between gap-3">
+</SelectInput>
+<Button Icon="arrow-clockwise" OnClick="RefreshTemplatesAsync"
+Disabled="@(_isApplyingTemplate || _isSavingTemplate)" title="Refresh templates" aria-label="Refresh templates" />
+<Button Icon="bookmark-plus" IsLoading="_isSavingTemplate" OnClick="SaveAsTemplateAsync"
+Disabled="@(_isApplyingTemplate || _isSavingTemplate)" title="Save as Template" aria-label="Save as Template" />
+</InputGroup>
+<HelpText Spread="true">
 <span>@_templateStatusMessage</span>
 <a href="/templates">Manage templates</a>
-</div>
+</HelpText>
 </div>
 
 <div class="mb-5">
@@ -56,17 +45,12 @@ Placeholder="Describe what you want the AI agent to accomplish..." />
 @if ((_buildProject ?? Project)?.TeamEnabled == true)
 {
 <div class="mb-5">
-<div class="form-field mb-0">
-<div class="switch">
-<InputCheckbox role="switch" switch id="jobWorkAsTeam" @bind-Value="FormModel.WorkAsTeam" />
-</div>
-<label for="jobWorkAsTeam">Work as a team</label>
-</div>
-<div class="form-text">@(FormModel.WorkAsTeam
+<CheckField Id="jobWorkAsTeam" Label="Work as a team" Switch="true" @bind-Value="FormModel.WorkAsTeam" Class="mb-0" />
+<HelpText>@(FormModel.WorkAsTeam
 	? "The Lead plans this job into steps, the builder builds them and the reviewer checks each one."
 	: IsReviewed
 		? "The builder works this job alone, with no plan."
-		: "The builder works this job alone, with no plan and no review.")</div>
+		: "The builder works this job alone, with no plan and no review.")</HelpText>
 </div>
 }
 
@@ -74,60 +58,54 @@ Placeholder="Describe what you want the AI agent to accomplish..." />
 <ProfilePicker Id="jobReviewProfile" Label="Review with" Profiles="_profiles" Allowed="CanReview"
 			   SelectedProfileId="FormModel.ReviewProfileId" EmptyLabel="@ReviewEmptyLabel"
 			   OnSelected="profile => FormModel.ReviewProfileId = profile?.Id" />
-<div class="form-text">@ReviewHint</div>
+<HelpText>@ReviewHint</HelpText>
 </div>
 
-<div class="accordion mb-5">
+<Accordion Class="mb-5">
 <AccordionSection Title="Branch and delivery" Icon="git"
 Summary="Where the job works and where the changes land"
 Badge="@DeliverySummary" @bind-IsOpen="_openDeliverySection">
 @if (ShowBranchSelector && Branches.Any())
 {
-<div class="mb-5">
-<label for="branch" class="form-label">Branch</label>
-<InputSelect id="branch" @bind-Value="FormModel.Branch" class="form-control">
+<Field Label="Branch" For="branch" Help="The branch where the AI agent will operate.">
+<SelectInput id="branch" @bind-Value="FormModel.Branch">
 @foreach (var branch in Branches.Where(b => !b.IsRemote).OrderByDescending(b => b.Name == CurrentBranch))
 {
 <option value="@branch.Name">
 @branch.Name @(branch.Name == CurrentBranch ? "(current)" : "")
 </option>
 }
-</InputSelect>
-<div class="form-text">The branch where the AI agent will operate.</div>
-</div>
+</SelectInput>
+</Field>
 }
 
-<div class="mb-5">
-<label for="gitChangeDeliveryMode" class="form-label">Result Delivery</label>
-<InputSelect id="gitChangeDeliveryMode" @bind-Value="FormModel.GitChangeDeliveryMode" class="form-control">
+<Field Label="Result Delivery" For="gitChangeDeliveryMode" Help="Control where the job's final changes should land after successful execution.">
+<SelectInput id="gitChangeDeliveryMode" @bind-Value="FormModel.GitChangeDeliveryMode">
 <option value="@GitChangeDeliveryMode.CommitToBranch">Commit to the selected branch</option>
 <option value="@GitChangeDeliveryMode.PullRequest">Create a pull request</option>
-</InputSelect>
-<div class="form-text">Control where the job's final changes should land after successful execution.</div>
-</div>
+</SelectInput>
+</Field>
 
 @if (FormModel.GitChangeDeliveryMode == GitChangeDeliveryMode.PullRequest)
 {
-<div class="mb-5">
-<label for="targetBranch" class="form-label">Target Branch</label>
+<Field Label="Target Branch" For="targetBranch" Help="Completed work will be proposed from the source branch into this branch.">
 @if (Branches.Any(b => !b.IsRemote))
 {
-<InputSelect id="targetBranch" @bind-Value="FormModel.TargetBranch" class="form-control">
+<SelectInput id="targetBranch" @bind-Value="FormModel.TargetBranch">
 @foreach (var branch in Branches.Where(b => !b.IsRemote).OrderByDescending(b => b.Name == CurrentBranch))
 {
 <option value="@branch.Name">
 @branch.Name @(branch.Name == CurrentBranch ? "(current)" : "")
 </option>
 }
-</InputSelect>
+</SelectInput>
 }
 else
 {
-<InputText id="targetBranch" @bind-Value="FormModel.TargetBranch" class="form-control" placeholder="develop" />
+<TextInput id="targetBranch" @bind-Value="FormModel.TargetBranch" placeholder="develop" />
 }
 <ValidationMessage For="@(() => FormModel.TargetBranch)" class="fg-danger small" />
-<div class="form-text">Completed work will be proposed from the source branch into this branch.</div>
-</div>
+</Field>
 }
 
 </AccordionSection>
@@ -137,41 +115,38 @@ else
 <AccordionSection Title="Credentials" Icon="key"
 Summary="Logins this job may use on outside services"
 Badge="@CredentialsSummary" @bind-IsOpen="_openCredentialsSection">
-<div class="d-flex flex-column gap-3 mb-3">
+<Stack Gap="Space.Small" Class="mb-3">
 @foreach (var credential in _credentials)
 {
 	var checkboxId = $"job-credential-{credential.Id:N}";
-	<div class="form-field mb-0">
-		<input type="checkbox" class="check" id="@checkboxId" checked="@SelectedCredentialIds.Contains(credential.Id)"
-			   @onchange="e => ToggleCredential(credential.Id, e.Value is true)" />
-		<label for="@checkboxId" class="text-break">@credential.Name@(ProjectCredentialIds.Contains(credential.Id) ? " · this project's" : string.Empty)</label>
-	</div>
+	<CheckField Id="@checkboxId" Value="@SelectedCredentialIds.Contains(credential.Id)" ValueChanged="isOn => ToggleCredential(credential.Id, isOn)" Class="mb-0" LabelClass="text-break">
+		@credential.Name@(ProjectCredentialIds.Contains(credential.Id) ? " · this project's" : string.Empty)
+	</CheckField>
 }
-</div>
-<div class="form-text mb-5">The job signs in to these as you, and what it changes there is real. This project's credentials start ticked; <a href="/credentials">manage credentials</a>.</div>
+</Stack>
+<HelpText Class="mb-5">The job signs in to these as you, and what it changes there is real. This project's credentials start ticked; <a href="/credentials">manage credentials</a>.</HelpText>
 </AccordionSection>
 }
 
 <AccordionSection Title="Instances" Icon="copy"
 Summary="Run copies of this job side by side"
 Badge="@InstancesSummary" @bind-IsOpen="_openInstancesSection">
-<div class="mb-5">
-<label for="instances" class="form-label">Instances</label>
-<InputSelect id="instances" @bind-Value="FormModel.Instances" class="form-control">
+<Field Label="Instances" For="instances">
+<SelectInput id="instances" @bind-Value="FormModel.Instances">
 @for (var count = 1; count <= ValidationLimits.JobInstancesMax; count++)
 {
 <option value="@count">@(count == 1 ? "1 (just this job)" : $"{count} side by side")</option>
 }
-</InputSelect>
+</SelectInput>
 <ValidationMessage For="@(() => FormModel.Instances)" class="fg-danger small" />
-<div class="form-text">Write the goal as objectives or a list: its items are split between copies, each running in its own worktree on the same profile, and each copy's work lands on the branch as it finishes. @InstancesNote</div>
-</div>
+<HelpText>Write the goal as objectives or a list: its items are split between copies, each running in its own worktree on the same profile, and each copy's work lands on the branch as it finishes. @InstancesNote</HelpText>
+</Field>
 </AccordionSection>
-</div>
+</Accordion>
 
 @if (!string.IsNullOrEmpty(ErrorMessage))
 {
-<Alert Type="Alert.AlertType.Danger" Message="@ErrorMessage" Class="mb-0" />
+<Alert Tone="Tone.Danger" Message="@ErrorMessage" Class="mb-0" />
 }
 </EditForm>
 </ChildContent>

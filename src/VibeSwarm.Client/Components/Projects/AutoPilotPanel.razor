@@ -5,33 +5,33 @@
 @inject NavigationManager NavigationManager
 @inject NotificationService NotificationService
 
-<div class="d-flex flex-column gap-7">
+<Stack Gap="Space.Large">
 	@if (_isLoading)
 	{
-		<div class="d-flex align-items-center gap-3 fg-1">
-			<span class="spinner-border spinner-sm" role="status" aria-hidden="true"></span>
+		<Inline Gap="Space.Small" Class="fg-1">
+			<Spinner aria-hidden="true" />
 			<span>Loading auto-pilot status...</span>
-		</div>
+		</Inline>
 	}
 	else if (_loop == null || IsTerminal(_loop.Status))
 	{
 		@* IDLE / STOPPED STATE — the choices that change a run, with tuning folded away *@
-		<p class="small fg-1 mb-0 px-1">
+		<Note As="p" Class="mb-0 px-1">
 			Picks an improvement, builds and commits it, then the next. It waits out usage limits and tidies its own work every few changes.
-		</p>
+		</Note>
 
 		@if (!string.IsNullOrEmpty(_error))
 		{
-			<Alert Type="Alert.AlertType.Danger" Class="mb-0">@_error</Alert>
+			<Alert Tone="Tone.Danger" Class="mb-0">@_error</Alert>
 		}
 
-		<section class="d-flex flex-column gap-3" aria-label="Run">
+		<Stack As="section" Gap="Space.Small" aria-label="Run">
 			<SectionHeader Title="Run" />
-			<div class="list-group rounded-9">
-				<div class="list-group-item d-flex align-items-center gap-5">
-					<i class="bi bi-lightbulb fg-primary flex-shrink-0"></i>
+			<GroupedList>
+				<ListItem>
+					<Icon Name="lightbulb" Tone="Tone.Primary" Class="flex-shrink-0" />
 					<label for="ap-idea-source" class="flex-grow-1 min-w-0 fw-medium">Ideas</label>
-					<select id="ap-idea-source" class="form-control w-auto min-w-0" value="@IdeaSource" @onchange="OnIdeaSourceChanged">
+					<select id="ap-idea-source" class="@Css.Control w-auto min-w-0" value="@IdeaSource" @onchange="OnIdeaSourceChanged">
 						<option value="@ApprovedSource">Only ones I approve</option>
 						@if (AvailableInferenceProviders.Count > 0)
 						{
@@ -43,140 +43,123 @@
 						}
 						<option value="@CodingAgentSource">The coding agent</option>
 					</select>
-				</div>
-				<div class="list-group-item d-flex align-items-center gap-5">
-					<i class="bi bi-terminal fg-primary flex-shrink-0"></i>
+				</ListItem>
+				<ListItem>
+					<Icon Name="terminal" Tone="Tone.Primary" Class="flex-shrink-0" />
 					<label for="ap-coding-profile" class="flex-grow-1 min-w-0 fw-medium">Built by</label>
-					<ProfilePicker Id="ap-coding-profile" Bare="true" SelectClass="form-control w-auto min-w-0"
+					<ProfilePicker Id="ap-coding-profile" Bare="true" SelectClass="w-auto min-w-0"
 								   Profiles="_profiles" Allowed="ProfileRoles.CanBuild" SelectedProfileId="_config.ProfileId"
 								   EmptyLabel="Project's Build profile" OnSelected="profile => _config.ProfileId = profile?.Id" />
-				</div>
-				<div class="list-group-item d-flex align-items-center gap-5">
-					<i class="bi bi-flag fg-primary flex-shrink-0"></i>
+				</ListItem>
+				<ListItem>
+					<Icon Name="flag" Tone="Tone.Primary" Class="flex-shrink-0" />
 					<label for="ap-max-iterations" class="flex-grow-1 min-w-0 fw-medium">Stop after</label>
-					<input id="ap-max-iterations" type="number" inputmode="numeric" class="form-control w-auto text-end setting-value"
+					<input id="ap-max-iterations" type="number" inputmode="numeric" class="@Css.Control w-auto text-end setting-value"
 						   @bind="_config.MaxIterations" min="0" max="@AutoPilotConfig.MaxIterationsLimit" />
-					<span class="fg-1 flex-shrink-0">@(_config.MaxIterations switch { 0 => "no limit", 1 => "change", _ => "changes" })</span>
-				</div>
+					<Toned Tone="Tone.Muted" Class="flex-shrink-0">@(_config.MaxIterations switch { 0 => "no limit", 1 => "change", _ => "changes" })</Toned>
+				</ListItem>
 				<SwitchRow Id="ap-autopush" Icon="cloud-arrow-up" Title="Push each change"
 						   Subtitle="@(_config.AutoPush ? "Each commit goes to the remote" : "Commits stay on this machine")"
 						   @bind-Value="_config.AutoPush" />
-			</div>
-		</section>
+			</GroupedList>
+		</Stack>
 
-		<section class="d-flex flex-column gap-3" aria-label="More options">
-			<div class="list-group rounded-9">
-				<ListRow Icon="sliders" IconClass="fg-2" Title="More options" Subtitle="@GetMoreOptionsSummary()">
+		<Stack As="section" Gap="Space.Small" aria-label="More options">
+			<GroupedList>
+				<ListRow Icon="sliders" IconTone="Tone.Faint" Title="More options" Subtitle="@GetMoreOptionsSummary()">
 					<div class="row g-5">
 						<div class="col-6">
-							<label for="ap-max-cost" class="form-label small fg-1 mb-1">Spend up to ($)</label>
-							<input id="ap-max-cost" type="number" inputmode="decimal" class="form-control" @bind="_config.MaxTotalCostUsd" min="0" step="1" placeholder="No limit" />
+							<FieldLabel For="ap-max-cost" Class="small fg-1 mb-1">Spend up to ($)</FieldLabel>
+							<input id="ap-max-cost" type="number" inputmode="decimal" class="@Css.Control" @bind="_config.MaxTotalCostUsd" min="0" step="1" placeholder="No limit" />
 						</div>
 						<div class="col-6">
-							<label for="ap-max-failures" class="form-label small fg-1 mb-1">Failures in a row</label>
-							<input id="ap-max-failures" type="number" inputmode="numeric" class="form-control" @bind="_config.MaxConsecutiveFailures"
+							<FieldLabel For="ap-max-failures" Class="small fg-1 mb-1">Failures in a row</FieldLabel>
+							<input id="ap-max-failures" type="number" inputmode="numeric" class="@Css.Control" @bind="_config.MaxConsecutiveFailures"
 								   min="1" max="@AutoPilotConfig.MaxConsecutiveFailuresLimit" />
 						</div>
 						<div class="col-6">
-							<label for="ap-cooldown" class="form-label small fg-1 mb-1">Pause between (sec)</label>
-							<input id="ap-cooldown" type="number" inputmode="numeric" class="form-control" @bind="_config.CooldownSeconds"
+							<FieldLabel For="ap-cooldown" Class="small fg-1 mb-1">Pause between (sec)</FieldLabel>
+							<input id="ap-cooldown" type="number" inputmode="numeric" class="@Css.Control" @bind="_config.CooldownSeconds"
 								   min="@AutoPilotConfig.MinCooldownSeconds" max="@AutoPilotConfig.MaxCooldownSeconds" />
 						</div>
 						<div class="col-6">
-							<label for="ap-polish-every" class="form-label small fg-1 mb-1">Polish every</label>
-							<input id="ap-polish-every" type="number" inputmode="numeric" class="form-control" @bind="_config.PolishEveryIterations"
+							<FieldLabel For="ap-polish-every" Class="small fg-1 mb-1">Polish every</FieldLabel>
+							<input id="ap-polish-every" type="number" inputmode="numeric" class="@Css.Control" @bind="_config.PolishEveryIterations"
 								   min="0" max="@AutoPilotConfig.MaxPolishEveryIterations" />
 						</div>
 					</div>
-					<div class="small fg-1">
+					<Note As="div">
 						A polish pass fixes, refactors and tests the recent changes without adding features. 0 = never.
-					</div>
+					</Note>
 				</ListRow>
-			</div>
-		</section>
+			</GroupedList>
+		</Stack>
 
-		<div class="d-flex flex-column gap-3">
+		<Stack Gap="Space.Small">
 			@if (GetAgentQuestionsNote() is { } note)
 			{
 				<p class="small mb-0 px-1 @(note.NeedsAttention ? "fg-emphasis-warning" : "fg-1")">
-					<i class="bi bi-chat-left-dots me-1"></i>@note.Text
+					<Icon Name="chat-left-dots" Class="me-1" />@note.Text
 					@if (note.NeedsAttention)
 					{
 						<a href="/settings" class="text-nowrap">Settings</a>
 					}
 				</p>
 			}
-			<button type="button" class="btn-solid theme-primary" @onclick="StartAutoPilot" disabled="@_isStarting">
-				@if (_isStarting)
-				{
-					<span class="spinner-border spinner-sm" role="status" aria-hidden="true"></span>
-				}
-				else
-				{
-					<i class="bi bi-play-fill"></i>
-				}
-				Start Auto-Pilot
-			</button>
+			<Button Icon="play-fill" Text="Start Auto-Pilot" IsLoading="_isStarting" Tone="Tone.Primary" OnClick="StartAutoPilot" />
 			@if (_loop != null && (_loop.CompletedIterations > 0 || !string.IsNullOrEmpty(_loop.LastStopReason)))
 			{
-				<p class="small mb-0 px-1 @GetLastRunTextClass(_loop.Status)">
+				<Note As="p" Tone="GetLastRunTone(_loop.Status)" Class="mb-0 px-1">
 					Last run @_loop.Status.ToString().ToLowerInvariant()@(string.IsNullOrEmpty(_loop.LastStopReason) ? "" : $": {_loop.LastStopReason}")
-					<span class="fg-1">
+					<Toned Tone="Tone.Muted">
 						· @_loop.CompletedIterations change@(_loop.CompletedIterations == 1 ? "" : "s") · $@_loop.TotalCostUsd.ToString("F2")
-					</span>
-				</p>
+					</Toned>
+				</Note>
 			}
-		</div>
+		</Stack>
 	}
 	else
 	{
 		@* RUNNING / PAUSED / STOPPING STATE — one status card with one action; Stop is a quiet link *@
-		<section class="d-flex flex-column gap-3" aria-label="Auto-Pilot status">
+		<Stack As="section" Gap="Space.Small" aria-label="Auto-Pilot status">
 			<SectionHeader Title="Auto-Pilot" />
-			<div class="list-group rounded-9">
-				<div class="list-group-item d-flex flex-column gap-5 py-5">
-					<div class="d-flex align-items-center gap-5">
+			<GroupedList>
+				<ListItem Layout="ListItemLayout.Stack" Class="py-5">
+					<Inline Gap="Space.Medium">
 						@if (_loop.Status == IterationLoopStatus.Paused)
 						{
-							<i class="bi bi-pause-circle-fill fg-warning fs-lg flex-shrink-0"></i>
+							<Icon Name="pause-circle-fill" Tone="Tone.Warning" Class="fs-lg flex-shrink-0" />
 						}
 						else
 						{
-							<span class="spinner-border spinner-sm @(_loop.Status == IterationLoopStatus.Stopping ? "fg-warning" : "fg-primary") flex-shrink-0"
-								  role="status" aria-hidden="true"></span>
+							<Spinner Class="@($"{(_loop.Status == IterationLoopStatus.Stopping ? "fg-warning" : "fg-primary")} flex-shrink-0")" aria-hidden="true" />
 						}
 						<div class="flex-grow-1 min-w-0">
 							<div class="fw-medium">@GetStatusHeadline(_loop.Status)</div>
 							@if (_loop.ConsecutiveFailures > 0)
 							{
-								<div class="small fg-emphasis-warning">@_loop.ConsecutiveFailures failed in a row · stops at @_loop.MaxConsecutiveFailures</div>
+								<Note As="div" Tone="Tone.Attention">@_loop.ConsecutiveFailures failed in a row · stops at @_loop.MaxConsecutiveFailures</Note>
 							}
 							else
 							{
-								<div class="small fg-1 text-truncate">@GetProgressSummary(_loop)</div>
+								<Note As="div" Truncate="true">@GetProgressSummary(_loop)</Note>
 							}
 						</div>
 						@if (_loop.Status == IterationLoopStatus.Running)
 						{
-							<button type="button" class="btn-sm btn-solid theme-secondary rounded-pill flex-shrink-0" @onclick="PauseAutoPilot" disabled="@_isToggling">
-								<i class="bi bi-pause-fill"></i>Pause
-							</button>
+							<Button Icon="pause-fill" Text="Pause" Size="ButtonSize.Small" Shape="ButtonShape.Pill" Class="flex-shrink-0" OnClick="PauseAutoPilot" Disabled="@_isToggling" />
 						}
 						else if (_loop.Status == IterationLoopStatus.Paused)
 						{
-							<button type="button" class="btn-sm btn-solid theme-primary rounded-pill flex-shrink-0" @onclick="ResumeAutoPilot" disabled="@_isToggling">
-								<i class="bi bi-play-fill"></i>Resume
-							</button>
+							<Button Icon="play-fill" Text="Resume" Tone="Tone.Primary" Size="ButtonSize.Small" Shape="ButtonShape.Pill" Class="flex-shrink-0" OnClick="ResumeAutoPilot" Disabled="@_isToggling" />
 						}
-					</div>
+					</Inline>
 					@if (_loop.MaxIterations > 0)
 					{
-						<div class="progress progress-xs" role="progressbar" aria-label="Changes made"
-							 aria-valuenow="@_loop.CompletedIterations" aria-valuemin="0" aria-valuemax="@_loop.MaxIterations">
-							<div class="progress-bar" style="width: @(Math.Min(100, _loop.CompletedIterations * 100 / _loop.MaxIterations))%"></div>
-						</div>
+						<Meter Percent="@(Math.Min(100, _loop.CompletedIterations * 100 / _loop.MaxIterations))" Size="MeterSize.Hairline" Label="Changes made"
+							   aria-valuetext="@($"{_loop.CompletedIterations} of {_loop.MaxIterations}")" />
 					}
-				</div>
+				</ListItem>
 				@if (_loop.CurrentJobId.HasValue)
 				{
 					<ListRow Icon="terminal" Href="@($"/jobs/view/{_loop.CurrentJobId}")"
@@ -186,37 +169,35 @@
 				}
 				else
 				{
-					<div class="list-group-item d-flex align-items-start gap-5">
-						<i class="bi @(string.IsNullOrWhiteSpace(_loop.StatusMessage) ? "bi-stars" : "bi-hourglass-split") fg-2 flex-shrink-0"></i>
+					<ListItem Align="Align.Start">
+						<Icon Name="@(string.IsNullOrWhiteSpace(_loop.StatusMessage) ? "stars" : "hourglass-split")" Tone="Tone.Faint" Class="flex-shrink-0" />
 						<span class="min-w-0">
 							<span class="d-block">@GetUpNextTitle(_loop)</span>
 							@if (GetUpNextLine(_loop) is { } upNextLine)
 							{
-								<span class="d-block small fg-1">@upNextLine</span>
+								<Note Class="d-block">@upNextLine</Note>
 							}
 						</span>
-					</div>
+					</ListItem>
 				}
-			</div>
+			</GroupedList>
 			@if (_loop.Status != IterationLoopStatus.Stopping)
 			{
-				<button type="button" class="btn-link fg-danger text-decoration-none align-self-center" @onclick="() => _showStopConfirmation = true"
-						disabled="@_isToggling">
-					Stop Auto-Pilot
-				</button>
+				<Button Text="Stop Auto-Pilot" Variant="ButtonVariant.Ghost" Tone="Tone.Danger" Class="align-self-center" OnClick="() => _showStopConfirmation = true"
+						Disabled="@_isToggling" />
 			}
-		</section>
+		</Stack>
 
 		@if (!string.IsNullOrEmpty(_error))
 		{
-			<Alert Type="Alert.AlertType.Danger" Class="mb-0">@_error</Alert>
+			<Alert Tone="Tone.Danger" Class="mb-0">@_error</Alert>
 		}
 
 		<ConfirmationModal @bind-IsVisible="_showStopConfirmation" Title="Stop Auto-Pilot?"
 						   Message="@(_loop.CurrentJobId.HasValue ? "The current job finishes first, and nothing new starts after it." : "Nothing new will start.")"
 						   ConfirmText="Stop" IsProcessing="@_isToggling" OnConfirm="StopAutoPilot" />
 	}
-</div>
+</Stack>
 
 @code {
 	private const string AnyInferenceSource = "any";
@@ -461,10 +442,10 @@
 		status is IterationLoopStatus.Stopped or IterationLoopStatus.Exhausted
 			or IterationLoopStatus.Failed or IterationLoopStatus.Idle;
 
-	private static string GetLastRunTextClass(IterationLoopStatus status) => status switch
+	private static Tone GetLastRunTone(IterationLoopStatus status) => status switch
 	{
-		IterationLoopStatus.Failed => "fg-danger",
-		_ => "fg-1"
+		IterationLoopStatus.Failed => Tone.Danger,
+		_ => Tone.Muted
 	};
 
 	private static string GetStatusHeadline(IterationLoopStatus status) => status switch

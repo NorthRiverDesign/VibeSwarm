@@ -4,36 +4,27 @@
 @inject HttpClient Http
 @inject NotificationService NotificationService
 
-<div class="d-flex flex-column gap-5">
+<Stack Gap="Space.Medium">
 	@if (_status is null)
 	{
-		<div class="d-flex align-items-center gap-3 small fg-1">
-			<span class="spinner-border spinner-sm" role="status"></span>
+		<Inline Gap="Space.Small" Class="small fg-1">
+			<Spinner />
 			<span>Checking this host...</span>
-		</div>
+		</Inline>
 	}
 	else
 	{
-		<dl class="d-flex flex-column gap-3 small mb-0">
-			<div class="d-flex justify-content-between gap-5">
-				<dt class="fw-normal fg-1">Chromium</dt>
-				<dd class="mb-0 text-end">@(_status.ChromiumPath is null ? "Not installed" : _status.ChromiumVersion ?? "Installed")</dd>
-			</div>
+		<FactList>
+			<Fact Label="Chromium">@(_status.ChromiumPath is null ? "Not installed" : _status.ChromiumVersion ?? "Installed")</Fact>
 			@if (_status.ChromiumPath is not null)
 			{
-				<div class="d-flex justify-content-between gap-5">
-					<dt class="fw-normal fg-1">Path</dt>
-					<dd class="mb-0 text-end min-w-0 font-monospace text-break">@_status.ChromiumPath</dd>
-				</div>
+				<Fact Label="Path" Mono="true">@_status.ChromiumPath</Fact>
 			}
-			<div class="d-flex justify-content-between gap-5">
-				<dt class="fw-normal fg-1">Node.js</dt>
-				<dd class="mb-0 text-end">@(_status.NodeAvailable ? _status.NodeVersion ?? "Installed" : "Not installed")</dd>
-			</div>
-		</dl>
+			<Fact Label="Node.js">@(_status.NodeAvailable ? _status.NodeVersion ?? "Installed" : "Not installed")</Fact>
+		</FactList>
 		@if (!IsReady)
 		{
-			<div class="small fg-emphasis-warning">Jobs get no browser until Node.js and Chromium are installed.</div>
+			<Note As="div" Tone="Tone.Attention">Jobs get no browser until Node.js and Chromium are installed.</Note>
 		}
 	}
 
@@ -41,40 +32,27 @@
 
 	@if (_status is not null)
 	{
-		<div class="d-flex flex-wrap align-items-center gap-3">
+		<Inline Gap="Space.Small" Wrap="true">
 			@if (!IsReady || IsInstalling)
 			{
-				<button type="button" class="btn-solid theme-primary btn-sm" @onclick="InstallAsync" disabled="@(IsInstalling || _isChecking)">
-					@if (IsInstalling)
-					{
-						<span class="spinner-border spinner-sm" role="status"></span>
-						<span>Installing...</span>
-					}
-					else
-					{
-						<i class="bi bi-download"></i>
-						<span>Install Playwright and Chromium</span>
-					}
-				</button>
+				<Button Icon="download" Text="Install Playwright and Chromium" IsLoading="IsInstalling" LoadingText="Installing..." Tone="Tone.Primary" Size="ButtonSize.Small" OnClick="InstallAsync" Disabled="@(IsInstalling || _isChecking)" />
 			}
-			<button type="button" class="btn-sm btn-link text-decoration-none px-0" @onclick="CheckAgainAsync" disabled="@(_isInstalling || _isChecking)">
-				<i class="bi bi-arrow-clockwise @(_isChecking ? "spinner-rotate" : "")"></i>Check again
-			</button>
-		</div>
+			<Button Icon="arrow-clockwise" IconSpin="_isChecking" Text="Check again" Variant="ButtonVariant.Link" Size="ButtonSize.Small" OnClick="CheckAgainAsync" Disabled="@(_isInstalling || _isChecking)" />
+		</Inline>
 		@if (IsInstalling)
 		{
-			<div class="small fg-1">Downloading Chromium can take a few minutes. It keeps going if you leave this page.</div>
+			<Note As="div">Downloading Chromium can take a few minutes. It keeps going if you leave this page.</Note>
 		}
 	}
 
 	@if (!string.IsNullOrWhiteSpace(_installError))
 	{
-		<Alert Type="Alert.AlertType.Danger" Class="mb-0" Dismissible="true" OnDismiss="() => _installError = null">
-			<div class="small fw-semibold mb-1">Install failed</div>
+		<Alert Tone="Tone.Danger" Class="mb-0" Dismissible="true" OnDismiss="() => _installError = null">
+			<Note As="div" Tone="Tone.Default" Class="fw-semibold mb-1">Install failed</Note>
 			<pre class="mb-0 small white-space-pre-wrap text-break overflow-y-auto max-height-50dvh">@_installError</pre>
 		</Alert>
 	}
-</div>
+</Stack>
 
 @code {
 	/// <summary>Rendered between the host facts and the install actions.</summary>

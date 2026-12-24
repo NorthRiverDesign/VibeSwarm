@@ -2,34 +2,30 @@
    Search and bulk actions stay folded away until the search icon or Select is tapped. *@
 
 <SectionErrorBoundary SectionTitle="job list">
-	<section class="d-flex flex-column gap-3" aria-label="Recent jobs">
-		<div class="d-flex align-items-center gap-5 px-1">
+	<Stack As="section" Gap="Space.Small" aria-label="Recent jobs">
+		<Inline Gap="Space.Medium" Class="px-1">
 			<h2 class="text-eyebrow mb-0 me-auto">@SectionTitle</h2>
 			@if (IsPageLoading)
 			{
-				<span class="spinner-border spinner-sm fg-1" role="status" aria-label="Refreshing jobs"></span>
+				<Spinner Tone="Tone.Muted" Label="Refreshing jobs" />
 			}
-			<button type="button" class="btn-sm btn-link text-decoration-none px-0 @(IsSearchVisible ? "fg-primary" : "fg-1")"
-					@onclick="ToggleSearch" title="Search and filter jobs" aria-label="Search jobs" aria-pressed="@IsSearchVisible.ToString().ToLowerInvariant()">
-				<i class="bi bi-search"></i>
-			</button>
+			<Button Icon="search" Variant="ButtonVariant.Link" Size="ButtonSize.Small" Class="@(IsSearchVisible ? "fg-primary" : "fg-1")"
+					OnClick="ToggleSearch" title="Search and filter jobs" aria-label="Search jobs" aria-pressed="@IsSearchVisible.ToString().ToLowerInvariant()" />
 			@if (VisibleJobs.Count > 0 || HasBulkActions)
 			{
-				<button type="button" class="btn-sm btn-link text-decoration-none px-0" @onclick="ToggleSelectMode">
-					@(_isSelecting ? "Done" : "Select")
-				</button>
+				<Button Text="@(_isSelecting ? "Done" : "Select")" Variant="ButtonVariant.Link" Size="ButtonSize.Small" OnClick="ToggleSelectMode" />
 			}
-		</div>
+		</Inline>
 
 		@if (IsSearchVisible)
 		{
-			<div class="input-group input-group-sm">
-				<span class="input-group-text"><i class="bi bi-search"></i></span>
-				<input type="search" class="form-control" placeholder="Search jobs…"
+			<InputGroup Small="true">
+				<InputAddon><Icon Name="search" /></InputAddon>
+				<input type="search" class="@Css.Control" placeholder="Search jobs…"
 					   value="@SearchQuery"
 					   @oninput="HandleSearchInput"
 					   title="Filter jobs by name" />
-				<select class="form-control flex-grow-0 w-auto"
+				<select class="@Css.Control flex-grow-0 w-auto"
 						value="@StatusFilter"
 						@onchange="HandleStatusFilterChange"
 						title="Filter by status">
@@ -39,76 +35,57 @@
 					<option value="failed">Failed</option>
 					<option value="cancelled">Cancelled</option>
 				</select>
-			</div>
+			</InputGroup>
 		}
 
 		@if (_isSelecting)
 		{
-			<div class="d-flex align-items-center gap-3 px-1">
+			<Inline Gap="Space.Small" Class="px-1">
 				@if (VisibleJobs.Count > 0)
 				{
-					<div class="form-field mb-0 me-auto">
-						<input id="@_selectAllCheckboxId" class="check" type="checkbox"
-							   checked="@IsAllVisibleJobsSelected"
-							   @onchange="HandleSelectAllChanged"
-							   aria-label="Select all visible jobs" />
-						<label class="small" for="@_selectAllCheckboxId">
-							@(SelectedJobsCount > 0 ? $"{SelectedJobsCount} selected" : "Select all")
-						</label>
-					</div>
+					<CheckField Id="@_selectAllCheckboxId" Value="@IsAllVisibleJobsSelected" ValueChanged="HandleSelectAllChanged" Small="true" Class="mb-0 me-auto" aria-label="Select all visible jobs">
+						@(SelectedJobsCount > 0 ? $"{SelectedJobsCount} selected" : "Select all")
+					</CheckField>
 				}
 				<div class="ms-auto">
-					<button type="button" class="btn-sm btn-solid theme-secondary" data-bs-toggle="menu" data-bs-placement="bottom-end"
-							aria-expanded="false" disabled="@IsAnyActionInProgress" title="Job actions">
-						@if (IsAnyActionInProgress)
-						{
-							<span class="spinner-border spinner-sm me-1" role="status" aria-hidden="true"></span>
-						}
+					<MenuButton IsLoading="IsAnyActionInProgress" Size="ButtonSize.Small" title="Job actions">
 						Actions
-						<i class="bi bi-chevron-down small opacity-75"></i>
-					</button>
-					<div class="menu">
-							<button type="button" class="menu-item" @onclick="HandleRetrySelected"
-									disabled="@(RetryableSelectedJobsCount == 0)"
-									title="Retry selected failed, cancelled, or stopped jobs">
-								<i class="bi bi-arrow-clockwise"></i>Retry (@RetryableSelectedJobsCount)
-							</button>
-							<button type="button" class="menu-item" @onclick="HandlePrioritizeSelected"
-									disabled="@(PrioritizableSelectedJobsCount == 0)"
-									title="Move selected queued jobs to the front">
-								<i class="bi bi-arrow-up-circle"></i>Move to front (@PrioritizableSelectedJobsCount)
-							</button>
-							<button type="button" class="menu-item theme-danger" @onclick="HandleCancelSelected"
-									disabled="@(CancellableSelectedJobsCount == 0)"
-									title="Cancel selected queued or active jobs">
-								<i class="bi bi-x-octagon"></i>Cancel (@CancellableSelectedJobsCount)
-							</button>
-							<button type="button" class="menu-item theme-danger" @onclick="HandleDeleteSelected"
-									disabled="@(DeletableSelectedJobsCount == 0)"
-									title="Delete selected jobs that are not running">
-								<i class="bi bi-trash"></i>Delete (@DeletableSelectedJobsCount)
-							</button>
+						<Icon Name="chevron-down" Class="small opacity-75" />
+					</MenuButton>
+					<Menu>
+							<MenuItem Icon="arrow-clockwise" OnClick="HandleRetrySelected"
+									Disabled="@(RetryableSelectedJobsCount == 0)"
+									title="Retry selected failed, cancelled, or stopped jobs">Retry (@RetryableSelectedJobsCount)
+							</MenuItem>
+							<MenuItem Icon="arrow-up-circle" OnClick="HandlePrioritizeSelected"
+									Disabled="@(PrioritizableSelectedJobsCount == 0)"
+									title="Move selected queued jobs to the front">Move to front (@PrioritizableSelectedJobsCount)
+							</MenuItem>
+							<MenuItem Icon="x-octagon" Tone="Tone.Danger" OnClick="HandleCancelSelected"
+									Disabled="@(CancellableSelectedJobsCount == 0)"
+									title="Cancel selected queued or active jobs">Cancel (@CancellableSelectedJobsCount)
+							</MenuItem>
+							<MenuItem Icon="trash" Tone="Tone.Danger" OnClick="HandleDeleteSelected"
+									Disabled="@(DeletableSelectedJobsCount == 0)"
+									title="Delete selected jobs that are not running">Delete (@DeletableSelectedJobsCount)
+							</MenuItem>
 						@if (HasBulkActions)
 						{
-							<hr class="menu-divider">
+							<MenuDivider />
 						}
 						@if (HasActiveJobs)
 						{
-								<button type="button" class="menu-item theme-danger" @onclick="HandleCancelAll"
-										title="Cancel all queued and active jobs">
-									<i class="bi bi-x-octagon"></i>Cancel all active jobs
-								</button>
+								<MenuItem Icon="x-octagon" Text="Cancel all active jobs" Tone="Tone.Danger" OnClick="HandleCancelAll"
+										title="Cancel all queued and active jobs" />
 						}
 						@if (HasCompletedJobs)
 						{
-								<button type="button" class="menu-item theme-danger" @onclick="HandleDeleteCompleted"
-										title="Delete completed jobs for this project">
-									<i class="bi bi-trash"></i>Delete all completed jobs
-								</button>
+								<MenuItem Icon="trash" Text="Delete all completed jobs" Tone="Tone.Danger" OnClick="HandleDeleteCompleted"
+										title="Delete completed jobs for this project" />
 						}
-					</div>
+					</Menu>
 				</div>
-			</div>
+			</Inline>
 		}
 
 		@if (VisibleJobs.Count == 0)
@@ -126,30 +103,30 @@
 		}
 		else
 		{
-			<div class="list-group rounded-9">
+			<GroupedList>
 				@foreach (var job in VisibleJobs)
 				{
 					@if (_isSelecting)
 					{
-						<label class="list-group-item list-group-item-action d-flex align-items-center gap-5 cursor-pointer">
-							<input class="check flex-shrink-0 m-0" type="checkbox"
+						<ListItem As="label" Interactive="true" Class="cursor-pointer">
+							<input class="@Css.Check flex-shrink-0 m-0" type="checkbox"
 								   checked="@IsJobSelected(job.Id)"
 								   @onchange="e => HandleJobSelectionChanged(job.Id, e)"
 								   aria-label="@($"Select job {job.DisplayTitle}")" />
 							<span class="flex-grow-1 min-w-0 text-truncate">@job.DisplayTitle</span>
-						</label>
+						</ListItem>
 					}
 					else
 					{
 						<JobRow Job="@job" />
 					}
 				}
-			</div>
+			</GroupedList>
 		}
 
 		<PaginationControls PageNumber="@CurrentPage" PageSize="@PageSize" TotalCount="@TotalJobsCount"
 							IsLoading="@IsPageLoading" OnPreviousPage="OnPreviousPage" OnNextPage="OnNextPage" />
-	</section>
+	</Stack>
 </SectionErrorBoundary>
 
 @code {
@@ -264,9 +241,9 @@
 
 	private bool IsJobSelected(Guid jobId) => _selectedJobIds.Contains(jobId);
 
-	private void HandleSelectAllChanged(ChangeEventArgs e)
+	private void HandleSelectAllChanged(bool selectAll)
 	{
-		if (e.Value as bool? == true)
+		if (selectAll)
 		{
 			foreach (var job in VisibleJobs)
 			{

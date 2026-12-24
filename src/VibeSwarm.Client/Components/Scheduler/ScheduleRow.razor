@@ -3,51 +3,34 @@
    cadence, a link to the job it last queued, and the pause, edit and delete actions. *@
 
 <ListRow Icon="@(IsIdeas ? "stars" : "calendar-event")"
-		 IconClass="@(Schedule.IsEnabled ? "fg-primary" : "fg-2")"
-		 Title="@GetTitle(Schedule)" TitleClass="@(Schedule.IsEnabled ? null : "fg-1")"
+		 IconTone="@(Schedule.IsEnabled ? Tone.Primary : Tone.Faint)"
+		 Title="@GetTitle(Schedule)" TitleTone="@(Schedule.IsEnabled ? Tone.Default : Tone.Muted)"
 		 Subtitle="@GetSummary()"
 		 AttentionLine="@(string.IsNullOrWhiteSpace(Schedule.LastError) ? null : "Last run failed")">
 	<Trailing>
 		@if (ActiveJob != null)
 		{
-			<span class="small fg-success flex-shrink-0 d-inline-flex align-items-center gap-1"><span class="live-dot"></span>Running</span>
+			<Note Tone="Tone.Success" Class="flex-shrink-0 d-inline-flex align-items-center gap-1"><span class="live-dot"></span>Running</Note>
 		}
 		else if (!Schedule.IsEnabled)
 		{
-			<span class="small fg-2 flex-shrink-0">Paused</span>
+			<Note Tone="Tone.Faint" Class="flex-shrink-0">Paused</Note>
 		}
 	</Trailing>
 	<ChildContent>
-		<dl class="d-flex flex-column gap-3 small mb-0">
-			<div class="d-flex justify-content-between gap-5">
-				<dt class="fw-normal fg-1 flex-shrink-0">Project</dt>
-				<dd class="mb-0 text-end text-break">@(Schedule.Project?.Name ?? "Unknown project")</dd>
-			</div>
-			<div class="d-flex justify-content-between gap-5">
-				<dt class="fw-normal fg-1 flex-shrink-0">@(IsIdeas ? "Inference" : "Profile")</dt>
-				<dd class="mb-0 text-end text-break">@GetRunner()</dd>
-			</div>
+		<FactList>
+			<Fact Label="Project">@(Schedule.Project?.Name ?? "Unknown project")</Fact>
+			<Fact Label="@(IsIdeas ? "Inference" : "Profile")">@GetRunner()</Fact>
 			@* A job's model comes with its profile; only an idea schedule names one of its own. *@
 			@if (IsIdeas && !string.IsNullOrWhiteSpace(Schedule.ModelId))
 			{
-				<div class="d-flex justify-content-between gap-5">
-					<dt class="fw-normal fg-1 flex-shrink-0">Model</dt>
-					<dd class="mb-0 text-end text-break">@Schedule.ModelId</dd>
-				</div>
+				<Fact Label="Model">@Schedule.ModelId</Fact>
 			}
-			<div class="d-flex justify-content-between gap-5">
-				<dt class="fw-normal fg-1 flex-shrink-0">Repeats</dt>
-				<dd class="mb-0 text-end">@DescribeCadence()</dd>
-			</div>
-			<div class="d-flex justify-content-between gap-5">
-				<dt class="fw-normal fg-1 flex-shrink-0">Next run</dt>
-				<dd class="mb-0 text-end" title="@Schedule.NextRunAtUtc.FormatDateTimeShort()">@(Schedule.IsEnabled ? FormatNextRun(Schedule.NextRunAtUtc) : "Paused")</dd>
-			</div>
+			<Fact Label="Repeats">@DescribeCadence()</Fact>
+			<Fact Label="Next run" title="@Schedule.NextRunAtUtc.FormatDateTimeShort()">@(Schedule.IsEnabled ? FormatNextRun(Schedule.NextRunAtUtc) : "Paused")</Fact>
 			@if (Schedule.LastRunAtUtc is { } lastRun)
 			{
-				<div class="d-flex justify-content-between gap-5">
-					<dt class="fw-normal fg-1 flex-shrink-0">Last run</dt>
-					<dd class="mb-0 text-end" title="@lastRun.FormatDateTimeShort()">
+				<Fact Label="Last run" title="@lastRun.FormatDateTimeShort()">
 						@if (Schedule.LastJobId is Guid lastJobId)
 						{
 							<a href="@($"/jobs/view/{lastJobId}")">@DescribeLastRun(lastRun)</a>
@@ -56,24 +39,23 @@
 						{
 							@lastRun.FormatRelativeToNow()
 						}
-					</dd>
-				</div>
+					</Fact>
 			}
-		</dl>
+		</FactList>
 
 		@if (!IsIdeas && !string.IsNullOrWhiteSpace(Schedule.Prompt))
 		{
-			<div class="d-flex flex-column gap-1">
+			<Stack Gap="Space.ExtraSmall">
 				<div class="text-eyebrow">Prompt</div>
-				<div class="small white-space-pre-wrap text-break">@Schedule.Prompt</div>
-			</div>
+				<Note As="div" Tone="Tone.Default" Break="true" Class="white-space-pre-wrap">@Schedule.Prompt</Note>
+			</Stack>
 		}
 
 		@if (!string.IsNullOrWhiteSpace(Schedule.LastError))
 		{
-			<div class="small rounded-5 p-3 fg-emphasis-danger bg-subtle-danger text-break">
-				<i class="bi bi-exclamation-triangle me-1"></i>@TruncateText(Schedule.LastError, 400)
-			</div>
+			<Note As="div" Tone="Tone.Default" Break="true" Class="rounded-5 p-3 fg-emphasis-danger bg-subtle-danger">
+				<Icon Name="exclamation-triangle" Class="me-1" />@TruncateText(Schedule.LastError, 400)
+			</Note>
 		}
 
 		@if (ActiveJob != null)
@@ -82,19 +64,16 @@
 			   href="@($"/jobs/view/{ActiveJob.Id}")">
 				<span class="live-dot flex-shrink-0"></span>
 				<span class="text-truncate">@(string.IsNullOrEmpty(ActiveJob.CurrentActivity) ? "Job running" : ActiveJob.CurrentActivity)</span>
-				<i class="bi bi-chevron-right ms-auto flex-shrink-0"></i>
+				<Icon Name="chevron-right" Class="ms-auto flex-shrink-0" />
 			</a>
 		}
 
-		<div class="d-flex align-items-center gap-3">
-			<button type="button" class="btn-sm btn-solid theme-secondary" @onclick="() => OnToggle.InvokeAsync(Schedule)">
-				<i class="bi @(Schedule.IsEnabled ? "bi-pause-fill" : "bi-play-fill")"></i>@(Schedule.IsEnabled ? "Pause" : "Resume")
-			</button>
-			<button type="button" class="btn-sm btn-solid theme-secondary" @onclick="() => OnEdit.InvokeAsync(Schedule)">Edit</button>
-			<button type="button" class="btn-sm btn-link fg-danger text-decoration-none px-0 ms-auto" @onclick="() => OnDelete.InvokeAsync(Schedule)">
-				<i class="bi bi-trash"></i>Delete
-			</button>
-		</div>
+		<Inline Gap="Space.Small">
+			<Button Icon="@(Schedule.IsEnabled ? "pause-fill" : "play-fill")" Size="ButtonSize.Small" OnClick="() => OnToggle.InvokeAsync(Schedule)">@(Schedule.IsEnabled ? "Pause" : "Resume")
+			</Button>
+			<Button Text="Edit" Size="ButtonSize.Small" OnClick="() => OnEdit.InvokeAsync(Schedule)" />
+			<Button Icon="trash" Text="Delete" Variant="ButtonVariant.Link" Tone="Tone.Danger" Size="ButtonSize.Small" Class="ms-auto" OnClick="() => OnDelete.InvokeAsync(Schedule)" />
+		</Inline>
 	</ChildContent>
 </ListRow>
 

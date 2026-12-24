@@ -3,46 +3,37 @@
 
 @if (Project != null)
 {
-	<div class="mb-5">
-		<label for="modal-projectFolder" class="form-label">Folder</label>
-		<InputSelect TValue="Guid?" id="modal-projectFolder" @bind-Value="Project.FolderId" class="form-control">
+	<Field Label="Folder" For="modal-projectFolder" Help="Groups this project with others on the Projects page. Add folders from the + menu there.">
+		<SelectInput TValue="Guid?" id="modal-projectFolder" @bind-Value="Project.FolderId">
 			<option value="">No folder</option>
 			@foreach (var folder in Folders)
 			{
 				<option value="@folder.Id">@folder.Name</option>
 			}
-		</InputSelect>
-		<div class="form-text">
-			Groups this project with others on the Projects page. Add folders from the + menu there.
-		</div>
-	</div>
+		</SelectInput>
+	</Field>
 
-	<div class="d-flex flex-column gap-3" role="group" aria-labelledby="modal-linkedProjects-label">
-		<div id="modal-linkedProjects-label" class="form-label mb-0">Linked projects</div>
-		<p class="small fg-1 mb-0">
+	<Stack Gap="Space.Small" role="group" aria-labelledby="modal-linkedProjects-label">
+		<FieldLabel id="modal-linkedProjects-label" As="div" Class="mb-0">Linked projects</FieldLabel>
+		<Note As="p" Class="mb-0">
 			Jobs on this project are told where linked projects live, so agents can read them for context.
 			Links go both ways. Projects in the same folder aren't linked unless you check them here.
-		</p>
+		</Note>
 		@if (OrderedProjects.Count == 0)
 		{
-			<p class="small fg-2 mb-0">There are no other projects to link yet.</p>
+			<Note As="p" Tone="Tone.Faint" Class="mb-0">There are no other projects to link yet.</Note>
 		}
 		else
 		{
 			@foreach (var other in OrderedProjects)
 			{
-				<div class="form-field">
-					<input class="check" type="checkbox" id="modal-linkedProject-@other.Id"
-						   checked="@Project.LinkedProjectIds.Contains(other.Id)"
-						   @onchange="@(e => ToggleLink(other.Id, e.Value is true))" />
-					<label for="modal-linkedProject-@other.Id" class="min-w-0">
-						<span class="d-block text-truncate">@other.Name</span>
-						<span class="d-block small fg-1 text-truncate">@DescribeProject(other)</span>
-					</label>
-				</div>
+				<CheckField Id="@($"modal-linkedProject-{other.Id}")" Value="@Project.LinkedProjectIds.Contains(other.Id)" ValueChanged="isOn => ToggleLink(other.Id, isOn)" LabelClass="min-w-0">
+					<span class="d-block text-truncate">@other.Name</span>
+						<Note Truncate="true" Class="d-block">@DescribeProject(other)</Note>
+				</CheckField>
 			}
 		}
-	</div>
+	</Stack>
 }
 
 @code {

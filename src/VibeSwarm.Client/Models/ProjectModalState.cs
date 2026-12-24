@@ -153,9 +153,6 @@ InitializeReadme = project.NewGitHubInitializeReadme
 return request;
 }
 
-public string GetSourceModeButtonClass(ProjectModalFormModel project, ProjectCreationMode mode)
-=> project.CreationMode == mode ? "btn-solid theme-primary" : "btn-solid theme-secondary";
-
 public string GetWorkingPathHelpText(ProjectModalFormModel project) => project.CreationMode switch
 {
 ProjectCreationMode.CloneGitHubRepository => "Repository contents will be cloned into this directory when the project is created.",

@@ -1,26 +1,26 @@
 @* Standard Cancel + Submit modal footer. Supports click-handler or form-submit primary action. *@
 
-<div class="d-flex justify-content-end gap-3 flex-wrap">
+<Inline Gap="Space.Small" Align="Align.Stretch" Justify="Justify.End" Wrap="true">
 	@if (OnCancel.HasDelegate)
 	{
-		<ActionButton Icon="@CancelIcon" Text="@CancelText"
-					  Style="ActionButton.ButtonStyle.Secondary"
+		<Button Icon="@CancelIcon" Text="@CancelText"
+					  Tone="Tone.Secondary"
 					  OnClick="OnCancel" Disabled="@Busy" />
 	}
 	@if (OnSubmit.HasDelegate || IsSubmit || !string.IsNullOrEmpty(SubmitFormId))
 	{
-		<ActionButton Type="@((IsSubmit || !string.IsNullOrEmpty(SubmitFormId)) ? "submit" : "button")"
-					  Form="@SubmitFormId"
+		<Button Type="@((IsSubmit || !string.IsNullOrEmpty(SubmitFormId)) ? "submit" : "button")"
+					  form="@SubmitFormId"
 					  Icon="@SubmitIcon"
 					  Text="@SubmitText"
 					  LoadingText="@SubmitLoadingText"
-					  Style="@SubmitStyle"
+					  Tone="SubmitTone"
 					  OnClick="OnSubmit"
 					  IsLoading="@Busy"
 					  Disabled="@SubmitDisabled" />
 	}
 	@ExtraActions
-</div>
+</Inline>
 
 @code {
 	/// <summary>Click handler for the cancel button. Omit to hide the cancel button entirely.</summary>
@@ -41,7 +41,7 @@
 	[Parameter] public string SubmitText { get; set; } = "Save";
 	[Parameter] public string? SubmitIcon { get; set; }
 	[Parameter] public string? SubmitLoadingText { get; set; }
-	[Parameter] public ActionButton.ButtonStyle SubmitStyle { get; set; } = ActionButton.ButtonStyle.Primary;
+	[Parameter] public Tone SubmitTone { get; set; } = Tone.Primary;
 	[Parameter] public bool SubmitDisabled { get; set; }
 
 	/// <summary>When true, disables cancel and shows a spinner on submit.</summary>

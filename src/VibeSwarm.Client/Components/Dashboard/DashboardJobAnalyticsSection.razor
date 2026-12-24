@@ -2,10 +2,10 @@
    average duration, and tokens (output stacked on input). DashboardView owns the figures, so
    the number tiles above it read the same fetch. *@
 
-<section class="d-flex flex-column gap-3" aria-label="Job analytics">
+<Stack As="section" Gap="Space.Small" aria-label="Job analytics">
 	<SectionHeader Title="Job analytics">
 		<Actions>
-			<select class="form-control form-control-sm" aria-label="Time range" disabled="@IsRefreshing"
+			<select class="@Css.SmallControl" aria-label="Time range" disabled="@IsRefreshing"
 					value="@RangeDays" @onchange="OnRangeSelectedAsync">
 				@foreach (var rangeDays in RangeOptions)
 				{
@@ -22,58 +22,54 @@
 	else if (!string.IsNullOrWhiteSpace(LoadError))
 	{
 		<EmptyState Icon="exclamation-triangle" Title="Unable to load analytics" Message="@LoadError">
-			<button type="button" class="btn-sm btn-solid theme-primary" @onclick="OnRetry">
-				<i class="bi bi-arrow-clockwise"></i>Try Again
-			</button>
+			<Button Icon="arrow-clockwise" Text="Try Again" Tone="Tone.Primary" Size="ButtonSize.Small" OnClick="OnRetry" />
 		</EmptyState>
 	}
 	else if (Metrics.TotalCompletedJobs + Metrics.TotalFailedJobs == 0)
 	{
 		@* An empty chart would fill the screen to say one thing. *@
-		<div class="list-group rounded-9">
-			<div class="list-group-item d-flex align-items-center gap-5">
-				<i class="bi bi-graph-up fg-2 flex-shrink-0"></i>
+		<GroupedList>
+			<ListItem>
+				<Icon Name="graph-up" Tone="Tone.Faint" Class="flex-shrink-0" />
 				<span class="flex-grow-1 min-w-0">
 					<span class="d-block">No jobs finished @GetEmptyRangeText()</span>
-					<span class="d-block small fg-1">Charts of jobs, duration and tokens appear once they do.</span>
+					<Note Class="d-block">Charts of jobs, duration and tokens appear once they do.</Note>
 				</span>
-			</div>
-		</div>
+			</ListItem>
+		</GroupedList>
 	}
 	else
 	{
-		<div class="list-group rounded-9">
-			<div class="list-group-item d-flex flex-column gap-5 p-5">
-				<div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
-					<ul class="nav gap-1 small flex-nowrap" aria-label="Chart">
+		<GroupedList>
+			<ListItem Layout="ListItemLayout.Stack" Class="p-5">
+				<Inline Gap="Space.Small" Justify="Justify.Between" Wrap="true">
+					<Tabs Scrolls="false" aria-label="Chart">
 						@foreach (var metric in ChartMetrics)
 						{
-							<li class="nav-item">
-								<button type="button" class="nav-link rounded-pill px-5 @(SelectedMetric == metric ? "active" : "")"
+							<Tab Active="@(SelectedMetric == metric)"
 										aria-pressed="@(SelectedMetric == metric ? "true" : "false")"
-										@onclick="() => SelectedMetric = metric">
+										OnClick="() => SelectedMetric = metric">
 									@GetMetricLabel(metric)
-								</button>
-							</li>
+								</Tab>
 						}
-					</ul>
-					<div class="d-flex flex-wrap align-items-center gap-5 small fg-1">
+					</Tabs>
+					<Inline Gap="Space.Medium" Wrap="true" Class="small fg-1">
 						@switch (SelectedMetric)
 						{
 							case ChartMetric.Jobs:
-								<span class="d-flex align-items-center gap-3"><span class="dashboard-swatch bg-data-success"></span>Completed <strong class="fg-body tabular-nums">@Metrics.TotalCompletedJobs</strong></span>
-								<span class="d-flex align-items-center gap-3"><span class="dashboard-swatch bg-data-danger"></span>Failed <strong class="fg-body tabular-nums">@Metrics.TotalFailedJobs</strong></span>
+								<Inline As="span" Gap="Space.Small"><span class="dashboard-swatch bg-data-success"></span>Completed <strong class="fg-body tabular-nums">@Metrics.TotalCompletedJobs</strong></Inline>
+								<Inline As="span" Gap="Space.Small"><span class="dashboard-swatch bg-data-danger"></span>Failed <strong class="fg-body tabular-nums">@Metrics.TotalFailedJobs</strong></Inline>
 								break;
 							case ChartMetric.Duration:
 								<span>Average <strong class="fg-body tabular-nums">@(Metrics.AverageDurationSeconds.HasValue ? TokenHelper.FormatDuration(Metrics.AverageDurationSeconds) : "none yet")</strong></span>
 								break;
 							default:
-								<span class="d-flex align-items-center gap-3"><span class="dashboard-swatch bg-data-warning"></span>In <strong class="fg-body tabular-nums">@FormatTokens(Metrics.TotalInputTokens)</strong></span>
-								<span class="d-flex align-items-center gap-3"><span class="dashboard-swatch bg-data-violet"></span>Out <strong class="fg-body tabular-nums">@FormatTokens(Metrics.TotalOutputTokens)</strong></span>
+								<Inline As="span" Gap="Space.Small"><span class="dashboard-swatch bg-data-warning"></span>In <strong class="fg-body tabular-nums">@FormatTokens(Metrics.TotalInputTokens)</strong></Inline>
+								<Inline As="span" Gap="Space.Small"><span class="dashboard-swatch bg-data-violet"></span>Out <strong class="fg-body tabular-nums">@FormatTokens(Metrics.TotalOutputTokens)</strong></Inline>
 								break;
 						}
-					</div>
-				</div>
+					</Inline>
+				</Inline>
 
 				@switch (SelectedMetric)
 				{
@@ -99,10 +95,10 @@
 											  YAxisLabelFormatter="FormatTokenAxisLabel" />
 						break;
 				}
-			</div>
-		</div>
+			</ListItem>
+		</GroupedList>
 	}
-</section>
+</Stack>
 
 @code {
 	public enum ChartMetric
