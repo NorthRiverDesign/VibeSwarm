@@ -1,0 +1,48 @@
+@* A row of a grouped list that opens in place. Row is the closed line, up to its chevron, and the
+   child content is the panel under it. <ListRow> covers the usual icon, title and second line. *@
+
+<ListItem OnClick="ToggleAsync" Class="@Class" aria-expanded="@(IsExpanded ? "true" : "false")" @attributes="Attributes">
+	@Row
+	<Icon Name="@(IsExpanded ? "chevron-up" : "chevron-down")" Tone="Tone.Faint" Class="flex-shrink-0" />
+</ListItem>
+@if (IsExpanded)
+{
+	<ListItem Layout="@(Flush ? ListItemLayout.Block : ListItemLayout.Stack)" Class="@Ui.Classes(Flush ? "p-0" : "py-5", "transition starting:opacity-0 starting:-translate-y-1")">
+		@ChildContent
+	</ListItem>
+}
+
+@code {
+	[Parameter, EditorRequired]
+	public RenderFragment? Row { get; set; }
+
+	[Parameter]
+	public RenderFragment? ChildContent { get; set; }
+
+	[Parameter]
+	public bool IsExpanded { get; set; }
+
+	[Parameter]
+	public EventCallback<bool> IsExpandedChanged { get; set; }
+
+	/// <summary>Drops the panel's padding, for text that runs edge to edge.</summary>
+	[Parameter]
+	public bool Flush { get; set; }
+
+	/// <summary>Raised after either change, for a parent that loads the panel when it opens.</summary>
+	[Parameter]
+	public EventCallback OnToggled { get; set; }
+
+	[Parameter]
+	public string? Class { get; set; }
+
+	[Parameter(CaptureUnmatchedValues = true)]
+	public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+	private async Task ToggleAsync()
+	{
+		IsExpanded = !IsExpanded;
+		await IsExpandedChanged.InvokeAsync(IsExpanded);
+		await OnToggled.InvokeAsync();
+	}
+}

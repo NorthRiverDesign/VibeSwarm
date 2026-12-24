@@ -1,0 +1,27 @@
+@* Lines added and deleted, as "+12 −3". A zero is left out unless ShowZero. *@
+
+<Note Tone="Tone.Default" Mono="true" Class="@Class">
+	@if (Added > 0 || ShowZero)
+	{
+		<Toned Tone="Tone.Success">+@Added</Toned>
+	}
+	@if (Deleted > 0 || ShowZero)
+	{
+		<Toned Tone="Tone.Danger" Class="ms-1">−@Deleted</Toned>
+	}
+</Note>
+
+@code {
+	[Parameter]
+	public int Added { get; set; }
+
+	[Parameter]
+	public int Deleted { get; set; }
+
+	/// <summary>Shows both figures even when nothing changed, for a total.</summary>
+	[Parameter]
+	public bool ShowZero { get; set; }
+
+	[Parameter]
+	public string? Class { get; set; }
+}

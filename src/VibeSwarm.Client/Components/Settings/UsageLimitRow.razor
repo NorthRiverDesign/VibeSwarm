@@ -5,34 +5,34 @@
    much of each limit is used now, and how many of its jobs run at once. Opening the row edits
    them; each saves on change. Only admins change the job limit. *@
 
-<ListRow Icon="speedometer2" IconClass="@(Provider.IsEnabled ? "fg-primary" : "fg-2")" Title="@Provider.Name"
+<ListRow Icon="speedometer2" IconTone="@(Provider.IsEnabled ? Tone.Primary : Tone.Faint)" Title="@Provider.Name"
 		 Subtitle="@Subtitle" AttentionLine="@AttentionLine">
 	<Trailing>
 		@if (!Provider.IsEnabled)
 		{
-			<span class="small fg-2 flex-shrink-0">Off</span>
+			<Note Tone="Tone.Faint" Class="flex-shrink-0">Off</Note>
 		}
 	</Trailing>
 	<ChildContent>
 		@if (UsageWindows.Count > 0)
 		{
-			<dl class="d-flex flex-column gap-3 small mb-0">
+			<FactList>
 				@foreach (var window in UsageWindows)
 				{
-					<div class="d-flex justify-content-between gap-5">
+					<Inline Gap="Space.Medium" Align="Align.Stretch" Justify="Justify.Between">
 						<dt class="fw-normal fg-1 flex-shrink-0">@DescribeWindow(window)</dt>
 						<dd class="mb-0 text-end">@DescribeUsage(window)</dd>
-					</div>
+					</Inline>
 				}
-			</dl>
+			</FactList>
 		}
 
 		@if (IsUnmetered)
 		{
-			<div class="small fg-1">
+			<Note As="div">
 				@Provider.Name has no plan of its own: the model's provider bills its usage, and models you host
 				yourself cost nothing. Set limits with that provider.
-			</div>
+			</Note>
 		}
 		else
 		{
@@ -40,53 +40,53 @@
 				@if (IsMonthlyRequestPlan && ReportedMonthlyAllowance == null)
 				{
 					<div class="col-6">
-						<label for="@($"monthly-{Provider.Id}")" class="form-label small fg-1 mb-1">Requests a month</label>
-						<input id="@($"monthly-{Provider.Id}")" type="number" class="form-control" min="0" placeholder="300"
+						<FieldLabel For="@($"monthly-{Provider.Id}")" Class="small fg-1 mb-1">Requests a month</FieldLabel>
+						<input id="@($"monthly-{Provider.Id}")" type="number" class="@Css.Control" min="0" placeholder="300"
 							   @bind="_monthlyRequests" @bind:after="SaveAsync" />
 					</div>
 				}
 				@if (HasSession)
 				{
 					<div class="col-6">
-						<label for="@($"session-{Provider.Id}")" class="form-label small fg-1 mb-1">Session</label>
-						<div class="input-group">
-							<input id="@($"session-{Provider.Id}")" type="number" class="form-control"
+						<FieldLabel For="@($"session-{Provider.Id}")" Class="small fg-1 mb-1">Session</FieldLabel>
+						<InputGroup>
+							<input id="@($"session-{Provider.Id}")" type="number" class="@Css.Control"
 								   min="@SessionLimitPolicy.MinPauseThresholdPercent" max="@SessionLimitPolicy.MaxPauseThresholdPercent"
 								   @bind="_sessionPercent" @bind:after="SaveAsync" />
-							<span class="input-group-text">%</span>
-						</div>
+							<InputAddon>%</InputAddon>
+						</InputGroup>
 					</div>
 				}
 				<div class="col-6">
-					<label for="@($"long-{Provider.Id}")" class="form-label small fg-1 mb-1">@Capitalize(LongWindowName)</label>
-					<div class="input-group">
-						<input id="@($"long-{Provider.Id}")" type="number" class="form-control"
+					<FieldLabel For="@($"long-{Provider.Id}")" Class="small fg-1 mb-1">@Capitalize(LongWindowName)</FieldLabel>
+					<InputGroup>
+						<input id="@($"long-{Provider.Id}")" type="number" class="@Css.Control"
 							   min="@SessionLimitPolicy.MinPauseThresholdPercent" max="@SessionLimitPolicy.MaxPauseThresholdPercent"
 							   @bind="_longWindowPercent" @bind:after="SaveAsync" />
-						<span class="input-group-text">%</span>
-					</div>
+						<InputAddon>%</InputAddon>
+					</InputGroup>
 				</div>
 			</div>
-			<div class="form-text mt-0">
+			<HelpText Class="mt-0">
 				@ThresholdHelp
-			</div>
+			</HelpText>
 		}
 
 		<div class="row g-5">
 			<div class="col-6">
-				<label for="@($"jobs-{Provider.Id}")" class="form-label small fg-1 mb-1">Jobs at once</label>
-				<input id="@($"jobs-{Provider.Id}")" type="number" class="form-control"
+				<FieldLabel For="@($"jobs-{Provider.Id}")" Class="small fg-1 mb-1">Jobs at once</FieldLabel>
+				<input id="@($"jobs-{Provider.Id}")" type="number" class="@Css.Control"
 					   min="@JobConcurrency.MinJobs" max="@JobConcurrency.MaxJobs" disabled="@(!CanEditJobLimit)"
 					   @bind="_maxConcurrentJobs" @bind:after="SaveAsync" />
 			</div>
 		</div>
-		<div class="form-text mt-0">
+		<HelpText Class="mt-0">
 			Each in its own session and a different project. Lower it to 1 if your plan can't take several sessions at once.
 			@(CanEditJobLimit ? null : "Only an admin can change this.")
-		</div>
+		</HelpText>
 
 		<div>
-			<a href="/providers" class="btn-link text-decoration-none px-0">More settings for @Provider.Name</a>
+			<Button Href="/providers" Variant="ButtonVariant.Link">More settings for @Provider.Name</Button>
 		</div>
 	</ChildContent>
 </ListRow>

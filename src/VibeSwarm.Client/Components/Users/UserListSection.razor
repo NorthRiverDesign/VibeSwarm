@@ -6,12 +6,12 @@
 }
 else
 {
-	<div class="d-flex flex-column gap-7">
+	<Stack Gap="Space.Large">
 		@foreach (var (heading, users) in GetGroups())
 		{
-			<section class="d-flex flex-column gap-3" aria-label="@heading">
+			<Stack As="section" Gap="Space.Small" aria-label="@heading">
 				<h2 class="text-eyebrow mb-0 px-1">@heading</h2>
-				<div class="list-group rounded-9">
+				<GroupedList>
 					@foreach (var user in users)
 					{
 						<UserRow @key="user.Id"
@@ -22,10 +22,10 @@ else
 								 OnToggleActive="OnToggleActive"
 								 OnDelete="OnDelete" />
 					}
-				</div>
-			</section>
+				</GroupedList>
+			</Stack>
 		}
-	</div>
+	</Stack>
 }
 
 @code {

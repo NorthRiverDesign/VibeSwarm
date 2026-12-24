@@ -9,13 +9,13 @@
 	@* Self-hosted open-source models have no upstream quota, so show that plainly
 	   instead of an empty meter or a "no usage data" fallback. *@
 	<div class="@Class">
-		<div class="d-flex align-items-center gap-1 small fg-1">
-			<i class="bi bi-infinity"></i>
+		<Inline Gap="Space.ExtraSmall" Class="small fg-1">
+			<Icon Name="infinity" />
 			<span>@(Compact ? "Unmetered" : "Unmetered \u2014 no provider quota")</span>
-		</div>
+		</Inline>
 		@if (!string.IsNullOrWhiteSpace(UsageSummary.LimitMessage))
 		{
-			<div class="small fg-2 mt-1">@UsageSummary.LimitMessage</div>
+			<Note As="div" Tone="Tone.Faint" Class="mt-1">@UsageSummary.LimitMessage</Note>
 		}
 	</div>
 }
@@ -28,41 +28,36 @@ else if (displayWindows.Count > 0)
 			<div class="@(window != displayWindows[0] ? "mt-3 pt-3 border-top border-subtle-secondary" : string.Empty)">
 				@if (window.MaxUsage.HasValue && window.MaxUsage > 0)
 				{
-					<div class="d-flex justify-content-between align-items-center small mb-1">
-						<span class="fg-1">@GetUsageLabel(window)</span>
-						<span class="fw-medium @GetTextColorClass(percentUsed)">
-							@percentUsed%
-						</span>
-					</div>
-					<div class="progress progress-sm" role="progressbar" aria-valuenow="@percentUsed"
-						 aria-valuemin="0" aria-valuemax="100">
-						<div class="progress-bar @GetProgressBarClass(percentUsed)" style="width: @percentUsed%"></div>
-					</div>
+					<Inline Justify="Justify.Between" Class="small mb-1">
+						<Toned Tone="Tone.Muted">@GetUsageLabel(window)</Toned>
+						<Toned Tone="GetTextTone(percentUsed)" Class="fw-medium">@percentUsed%</Toned>
+					</Inline>
+					<Meter Percent="percentUsed" Tone="GetTone(percentUsed)" />
 				}
 				else
 				{
-					<div class="small fg-1">
-						<i class="bi bi-graph-up me-1"></i>@GetFallbackUsageLabel(window)
-					</div>
+					<Note As="div">
+						<Icon Name="graph-up" Class="me-1" />@GetFallbackUsageLabel(window)
+					</Note>
 				}
 
 				@if (ShowResetTime && window.ResetTime.HasValue)
 				{
-					<div class="small fg-2 mt-1">
-						<i class="bi bi-clock me-1"></i>@FormatResetTime(window.ResetTime.Value)
-					</div>
+					<Note As="div" Tone="Tone.Faint" Class="mt-1">
+						<Icon Name="clock" Class="me-1" />@FormatResetTime(window.ResetTime.Value)
+					</Note>
 				}
 
 				@if (window.IsLimitReached)
 				{
-					<div class="small fg-danger mt-1">
-						<i class="bi bi-exclamation-triangle-fill me-1"></i>Limit reached
-					</div>
+					<Note As="div" Tone="Tone.Danger" Class="mt-1">
+						<Icon Name="exclamation-triangle-fill" Class="me-1" />Limit reached
+					</Note>
 				}
 
 				@if (!string.IsNullOrWhiteSpace(window.Message) && ShouldShowMessage(window, displayWindows.Count))
 				{
-					<div class="small fg-2 mt-1">@window.Message</div>
+					<Note As="div" Tone="Tone.Faint" Class="mt-1">@window.Message</Note>
 				}
 			</div>
 		}
@@ -73,25 +68,25 @@ else if (UsageSummary != null && ShowEmptyState)
 	<div class="@Class">
 		@if (GetFallbackUsageLabel() is { } fallbackLabel)
 		{
-			<div class="small fg-1">
-				<i class="bi bi-graph-up me-1"></i>@fallbackLabel
-			</div>
+			<Note As="div">
+				<Icon Name="graph-up" Class="me-1" />@fallbackLabel
+			</Note>
 			@if (!string.IsNullOrWhiteSpace(UsageSummary.LimitMessage))
 			{
-				<div class="small fg-2 mt-1">@UsageSummary.LimitMessage</div>
+				<Note As="div" Tone="Tone.Faint" Class="mt-1">@UsageSummary.LimitMessage</Note>
 			}
 			@if (ShowResetTime && UsageSummary.LimitResetTime.HasValue)
 			{
-				<div class="small fg-2 mt-1">
-					<i class="bi bi-clock me-1"></i>@FormatResetTime(UsageSummary.LimitResetTime.Value)
-				</div>
+				<Note As="div" Tone="Tone.Faint" Class="mt-1">
+					<Icon Name="clock" Class="me-1" />@FormatResetTime(UsageSummary.LimitResetTime.Value)
+				</Note>
 			}
 		}
 		else
 		{
-			<div class="small fg-2">
-				<i class="bi bi-graph-up me-1"></i>No usage data
-			</div>
+			<Note As="div" Tone="Tone.Faint">
+				<Icon Name="graph-up" Class="me-1" />No usage data
+			</Note>
 		}
 	</div>
 }
@@ -256,19 +251,19 @@ else if (UsageSummary != null && ShowEmptyState)
 		return tokens.ToString("N0");
 	}
 
-	internal static string GetProgressBarClass(int percent) => percent switch
+	internal static Tone GetTone(int percent) => percent switch
 	{
-		>= 95 => "bg-data-danger",
-		>= 80 => "bg-data-warning",
-		>= 60 => "bg-data-info",
-		_ => "bg-data-success"
+		>= 95 => Tone.Danger,
+		>= 80 => Tone.Warning,
+		>= 60 => Tone.Info,
+		_ => Tone.Success
 	};
 
-	internal static string GetTextColorClass(int percent) => percent switch
+	internal static Tone GetTextTone(int percent) => percent switch
 	{
-		>= 95 => "fg-danger",
-		>= 80 => "fg-warning",
-		_ => ""
+		>= 95 => Tone.Danger,
+		>= 80 => Tone.Warning,
+		_ => Tone.Default
 	};
 
 	private static string FormatResetTime(DateTime resetTime)

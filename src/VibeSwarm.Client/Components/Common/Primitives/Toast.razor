@@ -1,0 +1,38 @@
+@* One notification that floats above the page. *@
+
+<div class="@Ui.Classes("toast show", Ui.Theme(Tone))" role="alert" aria-live="assertive" aria-atomic="true">
+	<div class="toast-header gap-3">
+		<Icon Name="@Icon" Tone="@IconTone" />
+		<strong class="me-auto">@Title</strong>
+		<small class="fg-1">@Meta</small>
+		<CloseButton OnClick="OnDismiss" />
+	</div>
+	<div class="toast-body">
+		@ChildContent
+	</div>
+</div>
+
+@code {
+	[Parameter, EditorRequired]
+	public string Title { get; set; } = string.Empty;
+
+	[Parameter]
+	public string? Icon { get; set; }
+
+	/// <summary>The colour of the whole toast.</summary>
+	[Parameter]
+	public Tone Tone { get; set; }
+
+	[Parameter]
+	public Tone IconTone { get; set; }
+
+	/// <summary>A few quiet words beside the title, such as its age.</summary>
+	[Parameter]
+	public string? Meta { get; set; }
+
+	[Parameter]
+	public EventCallback OnDismiss { get; set; }
+
+	[Parameter]
+	public RenderFragment? ChildContent { get; set; }
+}

@@ -1,0 +1,47 @@
+@* One hit in the global search: an icon, a title and whatever sits under it. *@
+
+<button type="button" class="@($"w-100 text-start border-0 bg-transparent d-flex align-items-center gap-5 px-5 py-3 hover-bg-tertiary {(Highlighted ? "bg-1" : null)}")"
+		@onclick="OnClick" @onmouseover="OnHover">
+	<Icon Name="@Icon" Tone="IconTone" Class="flex-shrink-0" />
+	<div class="min-w-0 flex-grow-1">
+		<div class="fw-medium text-truncate">@Title</div>
+		@if (!string.IsNullOrEmpty(Subtitle) || Trailing != null)
+		{
+			<Inline Gap="Space.Small">
+				@if (!string.IsNullOrEmpty(Subtitle))
+				{
+					<Note Tone="Tone.Secondary" Truncate="true">@Subtitle</Note>
+				}
+				@Trailing
+			</Inline>
+		}
+	</div>
+</button>
+
+@code {
+	[Parameter, EditorRequired]
+	public string Icon { get; set; } = string.Empty;
+
+	[Parameter]
+	public Tone IconTone { get; set; }
+
+	[Parameter, EditorRequired]
+	public string? Title { get; set; }
+
+	[Parameter]
+	public string? Subtitle { get; set; }
+
+	/// <summary>Follows the subtitle, such as a job's status.</summary>
+	[Parameter]
+	public RenderFragment? Trailing { get; set; }
+
+	/// <summary>The row the arrow keys or pointer are on.</summary>
+	[Parameter]
+	public bool Highlighted { get; set; }
+
+	[Parameter]
+	public EventCallback OnClick { get; set; }
+
+	[Parameter]
+	public EventCallback OnHover { get; set; }
+}

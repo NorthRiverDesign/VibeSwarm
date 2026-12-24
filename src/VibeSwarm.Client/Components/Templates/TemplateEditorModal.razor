@@ -13,12 +13,11 @@
 		<EditForm Model="_draft" OnValidSubmit="SaveAsync">
 			<DataAnnotationsValidator />
 
-			<div class="mb-5">
-				<label for="template-name" class="form-label">Name</label>
-				<InputText id="template-name" @bind-Value="_draft.Name" class="form-control"
+			<Field Label="Name" For="template-name">
+				<TextInput id="template-name" @bind-Value="_draft.Name"
 						   placeholder="Update dependencies" maxlength="@ValidationLimits.JobTemplateNameMaxLength" />
 				<ValidationMessage For="() => _draft.Name" class="fg-danger small" />
-			</div>
+			</Field>
 
 			<div class="mb-5">
 				<PromptEditor Id="template-prompt" Label="Prompt" @bind-Value="_draft.GoalPrompt"
@@ -28,46 +27,43 @@
 			</div>
 
 			<div class="mb-5">
-				<label for="template-description" class="form-label">Note <span class="fg-1 fw-normal">(optional)</span></label>
-				<InputText id="template-description" @bind-Value="_draft.Description" class="form-control"
+				<FieldLabel For="template-description">Note <Toned Tone="Tone.Muted" Class="fw-normal">(optional)</Toned></FieldLabel>
+				<TextInput id="template-description" @bind-Value="_draft.Description"
 						   placeholder="Shown under the name in the list" maxlength="@ValidationLimits.JobTemplateDescriptionMaxLength" />
 			</div>
 
-			<div class="accordion">
+			<Accordion>
 				<AccordionSection Title="Overrides" Icon="sliders" Summary="@OverridesSummary" @bind-IsOpen="_overridesOpen">
 					<ProfilePicker Id="template-profile" Class="mb-5" Label="Run with" Profiles="_profiles" Allowed="ProfileRoles.CanBuild"
 								   SelectedProfileId="_draft.ProfileId" OnSelected="HandleProfileSelected"
 								   EmptyLabel="Each project's Build profile" />
 
-					<div class="mb-5">
-						<label for="template-branch" class="form-label">Branch</label>
-						<InputText id="template-branch" @bind-Value="_draft.Branch" class="form-control" placeholder="Each project's development branch" />
-					</div>
+					<Field Label="Branch" For="template-branch">
+						<TextInput id="template-branch" @bind-Value="_draft.Branch" placeholder="Each project's development branch" />
+					</Field>
 
-					<div class="mb-5">
-						<label for="template-delivery" class="form-label">Changes</label>
-						<select id="template-delivery" class="form-control" @bind="DeliveryValue">
+					<Field Label="Changes" For="template-delivery">
+						<SelectInput id="template-delivery" @bind-Value="DeliveryValue">
 							<option value="">As each project delivers them</option>
 							<option value="@GitChangeDeliveryMode.CommitToBranch">Commit to the branch</option>
 							<option value="@GitChangeDeliveryMode.PullRequest">Open a pull request</option>
-						</select>
-					</div>
+						</SelectInput>
+					</Field>
 
 					@if (_draft.GitChangeDeliveryMode != GitChangeDeliveryMode.CommitToBranch)
 					{
-						<div>
-							<label for="template-target" class="form-label">Pull request into</label>
-							<InputText id="template-target" @bind-Value="_draft.TargetBranch" class="form-control" placeholder="Each project's target branch" />
-						</div>
+						<Field Label="Pull request into" For="template-target" Class="">
+							<TextInput id="template-target" @bind-Value="_draft.TargetBranch" placeholder="Each project's target branch" />
+						</Field>
 					}
 				</AccordionSection>
-			</div>
+			</Accordion>
 
 			@if (!string.IsNullOrWhiteSpace(_errorMessage))
 			{
-				<div class="fg-danger small mt-5">
-					<i class="bi bi-exclamation-circle me-1"></i>@_errorMessage
-				</div>
+				<Note As="div" Tone="Tone.Danger" Class="mt-5">
+					<Icon Name="exclamation-circle" Class="me-1" />@_errorMessage
+				</Note>
 			}
 
 			<div class="mt-7">

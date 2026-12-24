@@ -2,94 +2,90 @@
 
 @using VibeSwarm.Shared.Validation
 
-<li class="list-group-item p-0">
+<ListItem As="li" Layout="ListItemLayout.Block" Class="p-0">
 	@if (IsEditing)
 	{
 		@* Edit Mode *@
-		<div class="d-flex flex-column sm:flex-row align-items-stretch sm:align-items-end gap-5 p-5">
+		<Stack Gap="Space.Medium" Class="sm:flex-row align-items-stretch sm:align-items-end p-5">
 			<div class="flex-grow-1">
-				<textarea class="form-control form-control-sm textarea-autogrow" rows="3" @bind="EditDescription" @bind:event="oninput"
+				<TextAreaInput Small="true" AutoGrow="true" rows="3" @bind-Value="EditDescription" Immediate="true"
 						  maxlength="@ValidationLimits.IdeaDescriptionMaxLength">
-				</textarea>
-				<div class="d-flex justify-content-between mt-3 small fg-1">
+				</TextAreaInput>
+				<Inline Align="Align.Stretch" Justify="Justify.Between" Class="mt-3 small fg-1">
 					<span>@GetEditLengthSummary()</span>
-				</div>
+				</Inline>
 				@if (!string.IsNullOrWhiteSpace(EditValidationMessage))
 				{
-					<div class="fg-danger small mt-3">
-						<i class="bi bi-exclamation-circle me-1"></i>@EditValidationMessage
-					</div>
+					<Note As="div" Tone="Tone.Danger" Class="mt-3">
+						<Icon Name="exclamation-circle" Class="me-1" />@EditValidationMessage
+					</Note>
 				}
 			</div>
-			<div class="d-flex justify-content-end gap-3">
-				<button type="button" class="btn-sm btn-solid theme-success" @onclick="SaveEdit"
-						disabled="@(!CanSaveEdit)">
-					<i class="bi bi-check-lg"></i>
-				</button>
-				<button type="button" class="btn-sm btn-solid theme-secondary" @onclick="CancelEdit">
-					<i class="bi bi-x-lg"></i>
-				</button>
-			</div>
-		</div>
+			<Inline Gap="Space.Small" Align="Align.Stretch" Justify="Justify.End">
+				<Button Icon="check-lg" Tone="Tone.Success" Size="ButtonSize.Small" OnClick="SaveEdit"
+						Disabled="@(!CanSaveEdit)" />
+				<Button Icon="x-lg" Size="ButtonSize.Small" OnClick="CancelEdit" />
+			</Inline>
+		</Stack>
 	}
 	else
 	{
 		@* View Mode — one line until tapped; tapping shows the full text and the actions *@
-		<div class="d-flex align-items-center gap-5 px-5">
+		<Inline Gap="Space.Medium" Class="px-5">
 			<span class="flex-shrink-0" title="@GetStatusTitle()">
 				@if (IsRunningIdea())
 				{
-					<span class="spinner-border spinner-sm fg-primary" role="status" aria-hidden="true"></span>
+					<Spinner Tone="Tone.Primary" aria-hidden="true" />
 				}
 				else
 				{
-					<i class="bi @GetStatusIcon() @GetStatusIconColor()"></i>
+					<Icon Name="@GetStatusIcon()" Tone="@(IsQueuedIdea() ? Tone.Primary : Tone.Faint)" />
 				}
 			</span>
-			<button type="button" class="btn-link fg-reset text-decoration-none text-start justify-content-start border-0 px-0 py-5 flex-grow-1 min-w-0"
-					@onclick="ToggleExpanded" aria-expanded="@_isExpanded.ToString().ToLowerInvariant()" title="@(_isExpanded ? "Show less" : "Show the whole idea and its actions")">
+			<Button Variant="ButtonVariant.Link" Class="fg-reset text-start justify-content-start border-0 py-5 flex-grow-1 min-w-0"
+					OnClick="ToggleExpanded" aria-expanded="@_isExpanded.ToString().ToLowerInvariant()" title="@(_isExpanded ? "Show less" : "Show the whole idea and its actions")">
 				<span class="d-block @(_isExpanded ? "text-break white-space-pre-wrap" : "text-truncate") @(IsRunningIdea() ? "fg-1" : "")">@Idea.Description</span>
-			</button>
+			</Button>
 			@if (Idea.Attachments.Any() && !_isExpanded)
 			{
-				<i class="bi bi-paperclip fg-2 flex-shrink-0" title="@($"{Idea.Attachments.Count} attachment{(Idea.Attachments.Count == 1 ? "" : "s")}")"></i>
+				<Icon Name="paperclip" Tone="Tone.Faint" Class="flex-shrink-0" title="@($"{Idea.Attachments.Count} attachment{(Idea.Attachments.Count == 1 ? "" : "s")}")" />
 			}
 			@if (Idea.JobId.HasValue && (IsRunningIdea() || IsQueuedIdea()))
 			{
-				<NavLink href="@($"/jobs/view/{Idea.JobId}")" class="btn-sm btn-link text-decoration-none px-0 flex-shrink-0">View job</NavLink>
+				<Button Text="View job" Variant="ButtonVariant.Link" Size="ButtonSize.Small" Class="flex-shrink-0" Href="@($"/jobs/view/{Idea.JobId}")" />
 			}
 			else if (IsQueuedIdea())
 			{
-				<span class="small fg-1 flex-shrink-0">Queued</span>
+				<Note Class="flex-shrink-0">Queued</Note>
 			}
 			else if (!IsRunningIdea())
 			{
-				<button type="button" class="btn-link fg-success p-0 icon-button-round flex-shrink-0"
-						@onclick="HandleStart" disabled="@(!HasDefaultProvider || IsStarting || Idea.JobId.HasValue)"
+				<Button Variant="ButtonVariant.Ghost" Tone="Tone.Success" Class="p-0 icon-button-round flex-shrink-0"
+						OnClick="HandleStart" Disabled="@(!HasDefaultProvider || IsStarting || Idea.JobId.HasValue)"
 						title="@(HasActiveJobs ? "Queue this idea after the current job" : "Start this idea")" aria-label="Start this idea">
 					@if (IsStarting)
 					{
-						<span class="spinner-border spinner-sm" role="status" aria-hidden="true"></span>
+						<Spinner aria-hidden="true" />
 					}
 					else
 					{
-						<i class="bi bi-play-circle fs-xl"></i>
+						<Icon Name="play-circle" Class="fs-xl" />
 					}
-				</button>
+				</Button>
 			}
-		</div>
+		</Inline>
 
 		@if (_isExpanded)
 		{
-			<div class="d-flex flex-column gap-3 px-5 pb-5">
+			<Stack Gap="Space.Small" Class="px-5 pb-5">
 				@if (Idea.HasSpecification)
 				{
 					@* What the Lead wrote for an idea it suggested: the goal and how to tell it is done. *@
-					<div class="small fg-1 white-space-pre-wrap text-break">@Idea.Specification</div>
+					<Note As="div" Break="true" Class="white-space-pre-wrap">@Idea.Specification</Note>
 				}
 				@if (Idea.Attachments.Any())
 				{
-					<div class="d-flex flex-wrap gap-3">
+					<Inline Gap="Space.Small" Align="Align.Stretch" Wrap="true">
 						@foreach (var attachment in Idea.Attachments.OrderBy(attachment => attachment.CreatedAt))
 						{
 							<a class="d-inline-flex align-items-center gap-3 text-decoration-none border rounded-4 px-3 py-1 bg-1 min-w-0"
@@ -101,46 +97,38 @@
 								}
 								else
 								{
-									<i class="bi bi-paperclip fg-1 flex-shrink-0"></i>
+									<Icon Name="paperclip" Tone="Tone.Muted" Class="flex-shrink-0" />
 								}
-								<span class="d-flex flex-column min-w-0">
-									<span class="text-truncate small">@attachment.FileName</span>
-									<span class="fg-1 small">@FormatAttachmentSize(attachment.SizeBytes)</span>
-								</span>
+								<Stack As="span" Class="min-w-0">
+									<Note Tone="Tone.Default" Truncate="true">@attachment.FileName</Note>
+									<Note>@FormatAttachmentSize(attachment.SizeBytes)</Note>
+								</Stack>
 							</a>
 						}
-					</div>
+					</Inline>
 				}
-				<div class="d-flex flex-wrap align-items-center gap-3">
-					<button type="button" class="btn-sm btn-solid theme-secondary" @onclick="StartEdit" disabled="@IsRunningIdea()">
-						<i class="bi bi-pencil"></i>Edit
-					</button>
+				<Inline Gap="Space.Small" Wrap="true">
+					<Button Icon="pencil" Text="Edit" Size="ButtonSize.Small" OnClick="StartEdit" Disabled="@IsRunningIdea()" />
 					<RowActionsDropdown Label="More" Placement="bottom-start">
 						@if (IsRunningIdea() && Idea.JobId.HasValue)
 						{
-							<RowActionsItem Icon="stop-fill" Text="Stop Job" Warning="true" OnClick="HandleStopJob" />
-							<hr class="menu-divider">
+							<MenuItem Icon="stop-fill" Text="Stop Job" Tone="Tone.Warning" OnClick="HandleStopJob" StopPropagation="true" />
+							<MenuDivider />
 						}
-						<RowActionsItem Icon="copy" Text="Copy to Project" OnClick="HandleCopy" />
-						<RowActionsItem Icon="box-arrow-right" Text="Move to Project" OnClick="HandleMove"
-										Disabled="@(IsRunningIdea() || IsQueuedIdea() || Idea.JobId.HasValue)" />
-						<hr class="menu-divider">
-						<RowActionsItem Icon="trash" Text="Delete" Danger="true"
-										OnClick="HandleDelete" Disabled="@IsRunningIdea()" />
+						<MenuItem Icon="copy" Text="Copy to Project" OnClick="HandleCopy" StopPropagation="true" />
+						<MenuItem Icon="box-arrow-right" Text="Move to Project" OnClick="HandleMove"
+										Disabled="@(IsRunningIdea() || IsQueuedIdea() || Idea.JobId.HasValue)" StopPropagation="true" />
+						<MenuDivider />
+						<MenuItem Icon="trash" Text="Delete" Tone="Tone.Danger"
+										OnClick="HandleDelete" Disabled="@IsRunningIdea()" StopPropagation="true" />
 					</RowActionsDropdown>
-				</div>
-			</div>
+				</Inline>
+			</Stack>
 		}
 	}
-</li>
+</ListItem>
 
 @functions {
-	private string GetStatusIconColor()
-	{
-		if (IsQueuedIdea()) return "fg-primary";
-		return "fg-2";
-	}
-
 	private string GetStatusTitle()
 	{
 		if (IsRunningIdea()) return "Running";
@@ -150,9 +138,9 @@
 
 	private string GetStatusIcon()
 	{
-		if (IsRunningIdea()) return "bi-hourglass-split";
-		if (IsQueuedIdea()) return "bi-hourglass-split";
-		return "bi-lightbulb";
+		if (IsRunningIdea()) return "hourglass-split";
+		if (IsQueuedIdea()) return "hourglass-split";
+		return "lightbulb";
 	}
 }
 

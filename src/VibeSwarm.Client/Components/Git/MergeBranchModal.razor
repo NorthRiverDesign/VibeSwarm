@@ -7,220 +7,176 @@
 	<ChildContent>
 		@if (IsLoadingBranches)
 		{
-			<div class="d-flex align-items-center gap-3 fg-1">
-				<span class="spinner-border spinner-sm" role="status" aria-hidden="true"></span>
+			<Inline Gap="Space.Small" Class="fg-1">
+				<Spinner aria-hidden="true" />
 				<span>Loading branches...</span>
-			</div>
+			</Inline>
 		}
 		else if (string.IsNullOrWhiteSpace(CurrentBranch))
 		{
-			<div class="alert theme-warning py-3 mb-0 align-items-center">
-				<i class="bi flex-shrink-0 bi-exclamation-triangle-fill"></i>
-				<span>A current branch is required before merging.</span>
-			</div>
+			<Alert Tone="Tone.Warning" Compact="true" Icon="exclamation-triangle-fill" Class="mb-0"><span>A current branch is required before merging.</span>
+			</Alert>
 		}
 		else if (TargetBranches.Count == 0)
 		{
-			<div class="alert theme-warning py-3 mb-0 align-items-center">
-				<i class="bi flex-shrink-0 bi-signpost-split-fill"></i>
-				<span>No other local branches are available to merge into.</span>
-			</div>
+			<Alert Tone="Tone.Warning" Compact="true" Icon="signpost-split-fill" Class="mb-0"><span>No other local branches are available to merge into.</span>
+			</Alert>
 		}
 		else
 		{
 			@if (!string.IsNullOrWhiteSpace(Notice))
 			{
-				<div class="alert theme-warning py-3 mb-5">
-					<i class="bi bi-exclamation-triangle-fill mt-1 flex-shrink-0"></i>
-					<div>@Notice</div>
-				</div>
+				<Alert Tone="Tone.Warning" Compact="true" Icon="exclamation-triangle-fill" Class="mb-5">@Notice
+				</Alert>
 			}
 
 			<p class="mb-5">
-				Merge the current working branch <strong class="fg-primary">@CurrentBranch</strong>
+				Merge the current working branch <Toned As="strong" Tone="Tone.Primary">@CurrentBranch</Toned>
 				into another branch.
 			</p>
 
 			<div class="mb-5">
-				<label for="mergeTargetBranch" class="form-label small fw-medium">Target Branch</label>
-				<select id="mergeTargetBranch" class="form-control" value="@SelectedTargetBranch"
+				<FieldLabel For="mergeTargetBranch" Class="small fw-medium">Target Branch</FieldLabel>
+				<select id="mergeTargetBranch" class="@Css.Control" value="@SelectedTargetBranch"
 					@onchange="HandleTargetBranchChanged" disabled="@(IsCheckingPreview || IsOperationInProgress)">
 					@foreach (var branch in TargetBranches)
 					{
 						<option value="@branch">@branch</option>
 					}
 				</select>
-				<div class="form-text">
+				<HelpText>
 					VibeSwarm refreshes the target branch from origin, then checks for merge conflicts before applying any changes.
-				</div>
+				</HelpText>
 			</div>
 
 			<div class="mb-5">
-				<label class="form-label small fw-medium">Action</label>
-				<div class="d-flex flex-column gap-3">
-					<div class="form-field">
-						<input id="actionMerge" class="radio" type="radio" name="mergeAction"
-							checked="@(!CreatePullRequest)" @onchange="() => HandleCreatePullRequestChanged(false)"
-							disabled="@IsOperationInProgress" />
-						<label for="actionMerge">
-							<i class="bi bi-arrow-left-right me-1"></i>
+				<FieldLabel Class="small fw-medium">Action</FieldLabel>
+				<Stack Gap="Space.Small">
+					<CheckField Id="actionMerge" Group="mergeAction" Value="@(!CreatePullRequest)" ValueChanged="() => HandleCreatePullRequestChanged(false)" Disabled="@IsOperationInProgress">
+						<Icon Name="arrow-left-right" Class="me-1" />
 							Merge locally
-						</label>
-					</div>
-					<div class="form-field">
-						<input id="actionPullRequest" class="radio" type="radio" name="mergeAction"
-							checked="@CreatePullRequest" @onchange="() => HandleCreatePullRequestChanged(true)"
-							disabled="@(IsOperationInProgress || !IsGitHubCliAvailable || ConflictFiles.Count > 0)" />
-						<label class="@(!IsGitHubCliAvailable ? "fg-2" : "")" for="actionPullRequest">
-							<i class="bi bi-github me-1"></i>
+					</CheckField>
+					<CheckField Id="actionPullRequest" Group="mergeAction" Value="@CreatePullRequest" ValueChanged="() => HandleCreatePullRequestChanged(true)" Disabled="@(IsOperationInProgress || !IsGitHubCliAvailable || ConflictFiles.Count > 0)" LabelClass="@(!IsGitHubCliAvailable ? "fg-2" : "")">
+						<Icon Name="github" Class="me-1" />
 							Create pull request
 							@if (!IsGitHubCliAvailable)
 							{
-								<span class="fg-2 small ms-1">(GitHub CLI not available)</span>
+								<Note Tone="Tone.Faint" Class="ms-1">(GitHub CLI not available)</Note>
 							}
 							else if (ConflictFiles.Count > 0)
 							{
-								<span class="fg-2 small ms-1">(Resolve conflicts locally first)</span>
+								<Note Tone="Tone.Faint" Class="ms-1">(Resolve conflicts locally first)</Note>
 							}
-						</label>
-					</div>
-				</div>
+					</CheckField>
+				</Stack>
 			</div>
 
 			@if (CreatePullRequest)
 			{
 				<div class="mb-5">
-					<label for="prTitle" class="form-label small fw-medium">Pull Request Title</label>
-					<input id="prTitle" type="text" class="form-control" value="@PullRequestTitle"
+					<FieldLabel For="prTitle" Class="small fw-medium">Pull Request Title</FieldLabel>
+					<input id="prTitle" type="text" class="@Css.Control" value="@PullRequestTitle"
 						@oninput="HandlePrTitleChanged" disabled="@IsOperationInProgress"
 						placeholder="@($"Merge {CurrentBranch} into {SelectedTargetBranch}")" />
 				</div>
 			}
 			else
 			{
-				<div class="form-field mb-5">
-					<input id="pushAfterMerge" class="check" type="checkbox" checked="@PushAfterMerge"
-						@onchange="HandlePushAfterMergeChanged" disabled="@IsOperationInProgress" />
-					<label for="pushAfterMerge">
-						Push target branch after merging
-					</label>
-				</div>
+				<CheckField Id="pushAfterMerge" Label="Push target branch after merging" Value="@PushAfterMerge" ValueChanged="HandlePushAfterMergeChanged" Disabled="@IsOperationInProgress" Class="mb-5" />
 			}
 
 			@if (IsCheckingPreview)
 			{
-				<div class="alert theme-info py-3 mb-0 align-items-center">
-					<span class="spinner-border spinner-sm flex-shrink-0" role="status"></span>
+				<Alert Tone="Tone.Info" Compact="true" ShowIcon="false" Class="mb-0">
+					<Spinner Class="flex-shrink-0" />
 					<span>Checking whether the merge can be applied cleanly...</span>
-				</div>
+				</Alert>
 			}
 			else if (ConflictFiles.Count > 0)
 			{
-				<div class="alert theme-warning py-3 mb-5">
-					<i class="bi bi-exclamation-triangle-fill mt-1 flex-shrink-0"></i>
-					<div>
+				<Alert Tone="Tone.Warning" Compact="true" Icon="exclamation-triangle-fill" Class="mb-5">
 						<div class="fw-semibold">This merge needs manual conflict resolution.</div>
 						<div>@(PreviewError ?? "Resolve each conflicted file below, remove all conflict markers, then complete the merge.")</div>
 						@if (HasUnresolvedConflictMarkers)
 						{
-							<div class="small mt-3">Remove all <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code>, <code>=======</code>, and <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</code> markers before continuing.</div>
+							<Note As="div" Tone="Tone.Default" Class="mt-3">Remove all <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code>, <code>=======</code>, and <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</code> markers before continuing.</Note>
 						}
-					</div>
-				</div>
+				</Alert>
 
 				<GitDiffViewer DiffFiles="@ConflictDiffFiles" Title="Conflicted Files" Icon="exclamation-triangle"
 					ShowVerificationStatus="false">
 					<FileFooterTemplate Context="diffFile">
-						<div class="d-flex flex-column gap-3">
-							<label class="form-label small fw-medium mb-0" for="@GetConflictEditorId(diffFile.FileName)">Resolved content</label>
-							<textarea id="@GetConflictEditorId(diffFile.FileName)" class="form-control font-monospace"
+						<Stack Gap="Space.Small">
+							<FieldLabel Class="small fw-medium mb-0" For="@GetConflictEditorId(diffFile.FileName)">Resolved content</FieldLabel>
+							<textarea id="@GetConflictEditorId(diffFile.FileName)" class="@Css.Control font-monospace"
 								rows="14"
 								@oninput="args => HandleConflictContentChanged(diffFile.FileName, args)"
 								disabled="@IsOperationInProgress">@GetConflictContent(diffFile.FileName)</textarea>
 							@if (ContainsConflictMarkers(GetConflictContent(diffFile.FileName)))
 							{
-								<div class="small fg-emphasis-warning">
-									<i class="bi bi-exclamation-circle me-1"></i>
+								<Note As="div" Tone="Tone.Attention">
+									<Icon Name="exclamation-circle" Class="me-1" />
 									Conflict markers are still present in this file.
-								</div>
+								</Note>
 							}
-						</div>
+						</Stack>
 					</FileFooterTemplate>
 				</GitDiffViewer>
 			}
 			else if (!string.IsNullOrWhiteSpace(PreviewError))
 			{
-				<div class="alert theme-danger py-3 mb-0">
-					<i class="bi bi-exclamation-triangle-fill mt-1 flex-shrink-0"></i>
-					<div>@PreviewError</div>
-				</div>
+				<Alert Tone="Tone.Danger" Compact="true" Icon="exclamation-triangle-fill" Class="mb-0">@PreviewError
+				</Alert>
 			}
 			else if (IsAlreadyUpToDate && !string.IsNullOrWhiteSpace(PreviewMessage))
 			{
-				<div class="alert theme-warning py-3 mb-0">
-					<i class="bi bi-check2-all mt-1 flex-shrink-0"></i>
-					<div>@PreviewMessage</div>
-				</div>
+				<Alert Tone="Tone.Warning" Compact="true" Icon="check2-all" Class="mb-0">@PreviewMessage
+				</Alert>
 			}
 			else if (!string.IsNullOrWhiteSpace(PreviewMessage))
 			{
-				<div class="alert theme-success py-3 mb-0">
-					<i class="bi bi-check-circle-fill mt-1 flex-shrink-0"></i>
-					<div>@PreviewMessage</div>
-				</div>
+				<Alert Tone="Tone.Success" Compact="true" Icon="check-circle-fill" Class="mb-0">@PreviewMessage
+				</Alert>
 			}
 		}
 	</ChildContent>
 	<FooterContent>
-		<button type="button" class="btn-solid theme-secondary" @onclick="HandleCancel" disabled="@IsOperationInProgress">
-			Cancel
-		</button>
+		<Button Text="Cancel" OnClick="HandleCancel" Disabled="@IsOperationInProgress" />
 		@if (CreatePullRequest)
 		{
-			<button type="button" class="btn-solid theme-primary" @onclick="HandleCreatePullRequest"
-				disabled="@(IsOperationInProgress || IsCheckingPreview || IsAlreadyUpToDate || string.IsNullOrWhiteSpace(CurrentBranch) || TargetBranches.Count == 0 || string.IsNullOrWhiteSpace(SelectedTargetBranch) || !string.IsNullOrWhiteSpace(PreviewError))">
-				@if (IsCreatingPullRequest)
-				{
-					<span class="spinner-border spinner-sm me-1" role="status"></span>
-					<span>Creating PR...</span>
-				}
-				else
-				{
-					<i class="bi bi-github"></i>
-					<span>Create Pull Request</span>
-				}
-			</button>
+			<Button Icon="github" Text="Create Pull Request" IsLoading="IsCreatingPullRequest" LoadingText="Creating PR..." Tone="Tone.Primary" OnClick="HandleCreatePullRequest"
+				Disabled="@(IsOperationInProgress || IsCheckingPreview || IsAlreadyUpToDate || string.IsNullOrWhiteSpace(CurrentBranch) || TargetBranches.Count == 0 || string.IsNullOrWhiteSpace(SelectedTargetBranch) || !string.IsNullOrWhiteSpace(PreviewError))" />
 		}
 		else
 		{
-			<button type="button" class="btn-solid theme-primary" @onclick="HandleMerge"
-				disabled="@(IsOperationInProgress || IsCheckingPreview || IsAlreadyUpToDate || string.IsNullOrWhiteSpace(CurrentBranch) || TargetBranches.Count == 0 || string.IsNullOrWhiteSpace(SelectedTargetBranch) || (!string.IsNullOrWhiteSpace(PreviewError) && ConflictFiles.Count == 0) || (ConflictFiles.Count > 0 && HasUnresolvedConflictMarkers))">
+			<Button Tone="Tone.Primary" OnClick="HandleMerge"
+				Disabled="@(IsOperationInProgress || IsCheckingPreview || IsAlreadyUpToDate || string.IsNullOrWhiteSpace(CurrentBranch) || TargetBranches.Count == 0 || string.IsNullOrWhiteSpace(SelectedTargetBranch) || (!string.IsNullOrWhiteSpace(PreviewError) && ConflictFiles.Count == 0) || (ConflictFiles.Count > 0 && HasUnresolvedConflictMarkers))">
 				@if (IsMerging)
 				{
-					<span class="spinner-border spinner-sm me-1" role="status"></span>
+					<Spinner Class="me-1" />
 					<span>Merging...</span>
 				}
 				else if (ConflictFiles.Count > 0 && PushAfterMerge)
 				{
-					<i class="bi bi-wrench-adjustable-circle"></i>
+					<Icon Name="wrench-adjustable-circle" />
 					<span>Resolve, Merge & Push</span>
 				}
 				else if (ConflictFiles.Count > 0)
 				{
-					<i class="bi bi-wrench-adjustable-circle"></i>
+					<Icon Name="wrench-adjustable-circle" />
 					<span>Resolve & Merge</span>
 				}
 				else if (PushAfterMerge)
 				{
-					<i class="bi bi-cloud-arrow-up"></i>
+					<Icon Name="cloud-arrow-up" />
 					<span>Merge & Push</span>
 				}
 				else
 				{
-					<i class="bi bi-arrow-left-right"></i>
+					<Icon Name="arrow-left-right" />
 					<span>Merge Locally</span>
 				}
-			</button>
+			</Button>
 		}
 	</FooterContent>
 </ModalDialog>
@@ -341,15 +297,8 @@
 		await OnTargetBranchChanged.InvokeAsync(value);
 	}
 
-	private async Task HandlePushAfterMergeChanged(ChangeEventArgs args)
+	private async Task HandlePushAfterMergeChanged(bool pushAfterMerge)
 	{
-		var pushAfterMerge = args.Value switch
-		{
-			bool value => value,
-			string text when bool.TryParse(text, out var parsed) => parsed,
-			_ => PushAfterMerge
-		};
-
 		await OnPushAfterMergeChanged.InvokeAsync(pushAfterMerge);
 	}
 

@@ -7,14 +7,14 @@
 			 Title="@(IsRename ? "Rename folder" : "New folder")" Icon="folder" Size="ModalDialog.ModalSize.Small">
 	<ChildContent>
 		<form id="project-folder-form" class="d-flex flex-column gap-3" @onsubmit="SaveAsync" @onsubmit:preventDefault="true">
-			<label for="project-folder-name" class="form-label mb-0">Name</label>
-			<input id="project-folder-name" type="text" class="form-control" placeholder="e.g. Storefront"
+			<FieldLabel For="project-folder-name" Class="mb-0">Name</FieldLabel>
+			<TextInput id="project-folder-name" placeholder="e.g. Storefront"
 				   maxlength="@ValidationLimits.ProjectFolderNameMaxLength" autocomplete="off"
-				   @bind="_name" @bind:event="oninput" disabled="@_isSaving" />
-			<p class="small fg-1 mb-0">Folders group projects on this list. Projects in the same folder aren't linked; link them in each project's settings.</p>
+				   @bind-Value="_name" Immediate="true" disabled="@_isSaving" />
+			<Note As="p" Class="mb-0">Folders group projects on this list. Projects in the same folder aren't linked; link them in each project's settings.</Note>
 			@if (!string.IsNullOrEmpty(_errorMessage))
 			{
-				<Alert Type="Alert.AlertType.Danger" Message="@_errorMessage" Class="mb-0" />
+				<Alert Tone="Tone.Danger" Message="@_errorMessage" Class="mb-0" />
 			}
 		</form>
 	</ChildContent>

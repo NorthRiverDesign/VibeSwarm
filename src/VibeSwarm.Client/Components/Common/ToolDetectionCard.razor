@@ -1,107 +1,83 @@
 @* Tool Detection Card - Shows status of detected CLI tools with install support *@
 @inject HttpClient Http
 
-<div class="d-flex flex-column gap-3">
-	<div class="d-flex align-items-center gap-5 px-1">
+<Stack Gap="Space.Small">
+	<Inline Gap="Space.Medium" Class="px-1">
 		<h2 class="text-eyebrow mb-0 me-auto">Tools on this host</h2>
-		<button type="button" class="btn-sm btn-link text-decoration-none px-0" @onclick="DetectTools" disabled="@(_isLoading || _isInstalling != null)">
-			<i class="bi bi-arrow-clockwise @(_isLoading ? "spinner-rotate" : "")"></i>Check again
-		</button>
-	</div>
+		<Button Icon="arrow-clockwise" IconSpin="_isLoading" Text="Check again" Variant="ButtonVariant.Link" Size="ButtonSize.Small" OnClick="DetectTools" Disabled="@(_isLoading || _isInstalling != null)" />
+	</Inline>
 	<div class="border rounded-9 p-5">
 		@if (_isLoading)
 		{
-			<div class="d-flex align-items-center gap-3 fg-1">
-				<span class="spinner-border spinner-sm" role="status"></span>
+			<Inline Gap="Space.Small" Class="fg-1">
+				<Spinner />
 				<span>Detecting tools...</span>
-			</div>
+			</Inline>
 		}
 		else
 		{
 			<ul class="list-unstyled mb-0">
 				@* Git *@
-				<li class="d-flex align-items-center gap-3 mb-3">
-					<i class="bi bi-git fg-danger"></i>
+				<Inline As="li" Gap="Space.Small" Class="mb-3">
+					<Icon Name="git" Tone="Tone.Danger" />
 					<span class="flex-grow-1">Git</span>
 					@if (_gitAvailable)
 					{
-						<span class="badge badge-subtle theme-success">
-							<i class="bi bi-check-circle"></i>Available
-						</span>
+						<Badge Tone="Tone.Success" Subtle="true">
+							<Icon Name="check-circle" />Available
+						</Badge>
 					}
 					else
 					{
-						<span class="badge badge-subtle theme-danger me-1">
-							<i class="bi bi-x-circle"></i>Not Found
-						</span>
-						<button type="button" class="btn-sm btn-solid theme-primary"
+						<Badge Tone="Tone.Danger" Subtle="true" Class="me-1">
+							<Icon Name="x-circle" />Not Found
+						</Badge>
+						<Button Icon="download" Text="Install" IsLoading="@(_isInstalling == "git")" LoadingText="Installing..." Tone="Tone.Primary" Size="ButtonSize.Small"
 								@onclick='() => InstallTool("git")'
-								disabled="@(_isInstalling != null)">
-							@if (_isInstalling == "git")
-							{
-								<span class="spinner-border spinner-sm me-1" role="status"></span>
-								<span>Installing...</span>
-							}
-							else
-							{
-								<i class="bi bi-download"></i>
-								<span>Install</span>
-							}
-						</button>
+								Disabled="@(_isInstalling != null)" />
 					}
-				</li>
+				</Inline>
 
 				@* GitHub CLI *@
-				<li class="d-flex align-items-center gap-3 mb-3">
-					<i class="bi bi-github"></i>
+				<Inline As="li" Gap="Space.Small" Class="mb-3">
+					<Icon Name="github" />
 					<span class="flex-grow-1">GitHub CLI</span>
 					@if (_ghAvailable)
 					{
-						<span class="badge badge-subtle theme-success">
-							<i class="bi bi-check-circle"></i>Available
-						</span>
+						<Badge Tone="Tone.Success" Subtle="true">
+							<Icon Name="check-circle" />Available
+						</Badge>
 					}
 					else
 					{
-						<span class="badge badge-subtle theme-danger me-1">
-							<i class="bi bi-x-circle"></i>Not Found
-						</span>
-						<button type="button" class="btn-sm btn-solid theme-primary"
+						<Badge Tone="Tone.Danger" Subtle="true" Class="me-1">
+							<Icon Name="x-circle" />Not Found
+						</Badge>
+						<Button Icon="download" Text="Install" IsLoading="@(_isInstalling == "gh")" LoadingText="Installing..." Tone="Tone.Primary" Size="ButtonSize.Small"
 								@onclick='() => InstallTool("gh")'
-								disabled="@(_isInstalling != null)">
-							@if (_isInstalling == "gh")
-							{
-								<span class="spinner-border spinner-sm me-1" role="status"></span>
-								<span>Installing...</span>
-							}
-							else
-							{
-								<i class="bi bi-download"></i>
-								<span>Install</span>
-							}
-						</button>
+								Disabled="@(_isInstalling != null)" />
 					}
-				</li>
+				</Inline>
 
 				@* GitHub CLI Auth Status (sub-status) *@
 				@if (_ghAvailable)
 				{
-					<li class="d-flex align-items-center gap-3 ps-7">
-						<i class="bi bi-shield-lock opacity-50"></i>
-						<span class="flex-grow-1 fg-1 small">Authentication</span>
+					<Inline As="li" Gap="Space.Small" Class="ps-7">
+						<Icon Name="shield-lock" Class="opacity-50" />
+						<Note Class="flex-grow-1">Authentication</Note>
 						@if (_ghAuthenticated)
 						{
-							<span class="badge badge-subtle theme-success">
-								<i class="bi bi-check-circle"></i>Authenticated
-							</span>
+							<Badge Tone="Tone.Success" Subtle="true">
+								<Icon Name="check-circle" />Authenticated
+							</Badge>
 						}
 						else
 						{
-							<span class="badge badge-subtle theme-warning">
-								<i class="bi bi-exclamation-triangle"></i>Not Authenticated
-							</span>
+							<Badge Tone="Tone.Warning" Subtle="true">
+								<Icon Name="exclamation-triangle" />Not Authenticated
+							</Badge>
 						}
-					</li>
+					</Inline>
 				}
 
 				@* Separator *@
@@ -109,106 +85,84 @@
 
 				@* Section header for optional browser tools *@
 				<li class="mb-3">
-					<span class="small fw-semibold fg-1 text-uppercase">Browser Tools</span>
-					<span class="small fg-1 ms-1">(optional)</span>
+					<Note Class="fw-semibold text-uppercase">Browser Tools</Note>
+					<Note Class="ms-1">(optional)</Note>
 				</li>
 
 				@* Node.js *@
-				<li class="d-flex align-items-center gap-3 mb-3">
-					<i class="bi bi-node-plus fg-success"></i>
+				<Inline As="li" Gap="Space.Small" Class="mb-3">
+					<Icon Name="node-plus" Tone="Tone.Success" />
 					<span class="flex-grow-1">Node.js</span>
 					@if (_nodeAvailable)
 					{
-						<span class="badge badge-subtle theme-success">
-							<i class="bi bi-check-circle"></i>@(_nodeVersion ?? "Available")
-						</span>
+						<Badge Tone="Tone.Success" Subtle="true">
+							<Icon Name="check-circle" />@(_nodeVersion ?? "Available")
+						</Badge>
 					}
 					else
 					{
-						<span class="badge badge-subtle theme-secondary me-1">
-							<i class="bi bi-dash-circle"></i>Not Found
-						</span>
-						<button type="button" class="btn-sm btn-solid theme-secondary"
+						<Badge Tone="Tone.Secondary" Subtle="true" Class="me-1">
+							<Icon Name="dash-circle" />Not Found
+						</Badge>
+						<Button Icon="download" Text="Install" IsLoading="@(_isInstalling == "nodejs")" LoadingText="Installing..." Size="ButtonSize.Small"
 								@onclick='() => InstallTool("nodejs")'
-								disabled="@(_isInstalling != null)">
-							@if (_isInstalling == "nodejs")
-							{
-								<span class="spinner-border spinner-sm me-1" role="status"></span>
-								<span>Installing...</span>
-							}
-							else
-							{
-								<i class="bi bi-download"></i>
-								<span>Install</span>
-							}
-						</button>
+								Disabled="@(_isInstalling != null)" />
 					}
-				</li>
+				</Inline>
 
 				@* Playwright Chromium *@
-				<li class="d-flex align-items-center gap-3 mb-3">
-					<i class="bi bi-browser-chrome fg-primary"></i>
+				<Inline As="li" Gap="Space.Small" Class="mb-3">
+					<Icon Name="browser-chrome" Tone="Tone.Primary" />
 					<span class="flex-grow-1">Playwright Chromium</span>
 					@if (_playwrightInstalled)
 					{
-						<span class="badge badge-subtle theme-success">
-							<i class="bi bi-check-circle"></i>Installed
-						</span>
+						<Badge Tone="Tone.Success" Subtle="true">
+							<Icon Name="check-circle" />Installed
+						</Badge>
 					}
 					else if (!_nodeAvailable)
 					{
-						<span class="badge badge-subtle theme-secondary">
-							<i class="bi bi-dash-circle"></i>Requires Node.js
-						</span>
+						<Badge Tone="Tone.Secondary" Subtle="true">
+							<Icon Name="dash-circle" />Requires Node.js
+						</Badge>
 					}
 					else
 					{
-						<span class="badge badge-subtle theme-secondary me-1">
-							<i class="bi bi-dash-circle"></i>Not Installed
-						</span>
-						<button type="button" class="btn-sm btn-solid theme-secondary"
+						<Badge Tone="Tone.Secondary" Subtle="true" Class="me-1">
+							<Icon Name="dash-circle" />Not Installed
+						</Badge>
+						<Button Icon="download" Text="Install" IsLoading="@(_isInstalling == "playwright")" LoadingText="Installing..." Size="ButtonSize.Small"
 								@onclick='() => InstallTool("playwright")'
-								disabled="@(_isInstalling != null)">
-							@if (_isInstalling == "playwright")
-							{
-								<span class="spinner-border spinner-sm me-1" role="status"></span>
-								<span>Installing...</span>
-							}
-							else
-							{
-								<i class="bi bi-download"></i>
-								<span>Install</span>
-							}
-						</button>
+								Disabled="@(_isInstalling != null)" />
 					}
-				</li>
+				</Inline>
 
 				@* Playwright status detail *@
 				@if (_playwrightStatus != null && !_playwrightInstalled)
 				{
-					<li class="d-flex align-items-center gap-3 ps-7">
-						<i class="bi bi-info-circle opacity-50"></i>
-						<span class="small fg-1">@_playwrightStatus</span>
-					</li>
+					<Inline As="li" Gap="Space.Small" Class="ps-7">
+						<Icon Name="info-circle" Class="opacity-50" />
+						<Note>@_playwrightStatus</Note>
+					</Inline>
 				}
 			</ul>
 
 			@if (_installResult != null)
 			{
 				<div class="mt-5 border rounded p-3 @(_installResult.Success ? "border-subtle-success bg-subtle-success" : "border-subtle-danger bg-subtle-danger")">
-					<div class="d-flex align-items-center gap-3 mb-1">
+					<Inline Gap="Space.Small" Class="mb-1">
 						@if (_installResult.Success)
 						{
-							<i class="bi bi-check-circle fg-success"></i>
-							<span class="small fw-semibold fg-emphasis-success">Installation complete</span>
+							<Icon Name="check-circle" Tone="Tone.Success" />
+							<Note Tone="Tone.Default" Class="fw-semibold fg-emphasis-success">Installation complete</Note>
 						}
 						else
 						{
-							<i class="bi bi-x-circle fg-danger"></i>
-							<span class="small fw-semibold fg-emphasis-danger">Installation failed</span>
+							<Icon Name="x-circle" Tone="Tone.Danger" />
+							<Note Tone="Tone.Default" Class="fw-semibold fg-emphasis-danger">Installation failed</Note>
 						}
-						<button type="button" class="btn-close ms-auto" @onclick="() => _installResult = null"></button>
-					</div>
+						<CloseButton Class="ms-auto" OnClick="() => _installResult = null" />
+					</Inline>
 					@if (!string.IsNullOrWhiteSpace(_installResult.Output))
 					{
 						<pre class="mb-0 fg-body white-space-pre-wrap text-xs @(_installResult.Success ? "fg-emphasis-success" : "fg-emphasis-danger")" style="max-height: 200px; overflow-y: auto;">@_installResult.Output</pre>
@@ -222,13 +176,13 @@
 
 			@if (_error != null)
 			{
-				<div class="fg-danger small mt-3">
-					<i class="bi bi-exclamation-triangle me-1"></i>@_error
-				</div>
+				<Note As="div" Tone="Tone.Danger" Class="mt-3">
+					<Icon Name="exclamation-triangle" Class="me-1" />@_error
+				</Note>
 			}
 		}
 	</div>
-</div>
+</Stack>
 
 @code {
 	private bool _isLoading = true;

@@ -6,50 +6,49 @@
 	<div class="@(Framed ? "card-body d-flex flex-column p-5" : "d-flex flex-column")">
 		@if (Framed)
 		{
-			<div class="d-flex justify-content-between align-items-start gap-5 mb-3 sm:mb-5">
+			<Inline Gap="Space.Medium" Align="Align.Start" Justify="Justify.Between" Class="mb-3 sm:mb-5">
 				<div>
-					<h3 class="card-title mb-1">@Title</h3>
-					<p class="small fg-1 mb-0">@Subtitle</p>
+					<h3 class="mb-1">@Title</h3>
+					<Note As="p" Class="mb-0">@Subtitle</Note>
 				</div>
 				@if (!string.IsNullOrWhiteSpace(Summary))
 				{
-					<span class="small fg-1 text-end">@Summary</span>
+					<Note Class="text-end">@Summary</Note>
 				}
-			</div>
+			</Inline>
 		}
 
 		@if (!HasData)
 		{
 			@* A plain line rather than an EmptyState box, which would nest a second box in the card. *@
-			<div class="flex-grow-1 d-flex flex-column align-items-center justify-content-center text-center gap-1 py-7">
-				<i class="bi bi-@EmptyIcon fg-2"></i>
+			<Stack Gap="Space.ExtraSmall" Align="Align.Center" Justify="Justify.Center" Class="flex-grow-1 text-center py-7">
+				<Icon Name="@EmptyIcon" Tone="Tone.Faint" />
 				<span class="fw-medium">@EmptyTitle</span>
-				<span class="small fg-1">@EmptyMessage</span>
-			</div>
+				<Note>@EmptyMessage</Note>
+			</Stack>
 		}
 		else
 		{
 			<div class="w-100">
 				@if (HighlightedPoint is not null)
 				{
-					<div
-						class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3 sm:mb-5 px-3 py-3 rounded bg-2 small">
-						<div class="d-flex flex-wrap align-items-center gap-3 min-w-0">
-							<span class="badge bg-body fg-body">@HighlightedPoint.Label</span>
+					<Inline Gap="Space.Small" Justify="Justify.Between" Wrap="true" Class="mb-3 sm:mb-5 px-3 py-3 rounded bg-2 small">
+						<Inline Gap="Space.Small" Wrap="true" Class="min-w-0">
+							<Badge Class="bg-body fg-body">@HighlightedPoint.Label</Badge>
 							<span class="fw-semibold text-break">@GetPointValueLabel(HighlightedPoint)</span>
-						</div>
+						</Inline>
 						@if (SelectedPoint is not null)
 						{
-							<span class="fg-1">Selected</span>
+							<Toned Tone="Tone.Muted">Selected</Toned>
 						}
 						else
 						{
-							<span class="fg-1">Latest</span>
+							<Toned Tone="Tone.Muted">Latest</Toned>
 						}
-					</div>
+					</Inline>
 				}
 
-				<div class="d-flex align-items-start gap-1 sm:gap-3">
+				<Inline Gap="Space.ExtraSmall" Align="Align.Start" Class="sm:gap-3">
 					<div class="position-relative flex-shrink-0 pe-1"
 						 style="width:@FormatPixels(YAxisLabelWidth); min-width:@FormatPixels(YAxisLabelWidth); height:@FormatPixels(ChartHeight);">
 						@foreach (var axisTick in YAxisTicks)
@@ -63,7 +62,7 @@
 
 					<div @ref="_scrollContainer"
 						 class="flex-grow-1 overflow-auto overscroll-contain pb-1 touch-manipulation">
-						<div class="d-flex flex-column" style="width:@ScrollContentWidth;">
+						<Stack style="@($"width:{ScrollContentWidth};")">
 							<div class="position-relative w-100" style="height:@FormatPixels(ChartHeight);">
 								<svg class="d-block w-100" height="@ChartHeight" viewBox="0 0 @ChartWidth @ChartHeight"
 									 preserveAspectRatio="none" role="img" aria-label="@Title">
@@ -130,9 +129,9 @@
 									</div>
 								}
 							</div>
-						</div>
+						</Stack>
 					</div>
-				</div>
+				</Inline>
 			</div>
 		}
 	</div>

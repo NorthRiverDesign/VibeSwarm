@@ -22,7 +22,7 @@ public sealed class MobileTabBarTests
 	{
 		var layoutMarkup = ReadMainLayout();
 		var moreMarkup = File.ReadAllText(GetRepositoryPath("src", "VibeSwarm.Client", "Pages", "More.razor"));
-		var sidebarHrefs = Regex.Matches(layoutMarkup, @"<NavLink class=""nav-link"" href=""([^""]+)""")
+		var sidebarHrefs = Regex.Matches(layoutMarkup, @"<SideNavLink Href=""([^""]+)""")
 			.Select(match => match.Groups[1].Value)
 			.ToList();
 
@@ -51,7 +51,7 @@ public sealed class MobileTabBarTests
 		var tabBar = Regex.Match(layoutMarkup, @"<nav class=""app-tab-bar.*?</nav>", RegexOptions.Singleline);
 		Assert.True(tabBar.Success);
 
-		return Regex.Matches(tabBar.Value, @"href=""([^""]+)""")
+		return Regex.Matches(tabBar.Value, @"<TabBarLink Href=""([^""]+)""")
 			.Select(match => match.Groups[1].Value)
 			.ToList();
 	}

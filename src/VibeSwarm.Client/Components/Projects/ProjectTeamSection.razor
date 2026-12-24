@@ -5,34 +5,28 @@
 @implements IDisposable
 @inject IServiceProvider Services
 
-<div class="d-flex flex-column gap-3 my-7">
+<Stack Gap="Space.Small" Class="my-7">
 	<SectionHeader Title="Team" Subtitle="Who works on this project's jobs." />
-	<div class="list-group rounded-9">
-		<div class="list-group-item d-flex flex-column gap-1 py-5">
-			<div class="form-field mb-0">
-				<div class="switch">
-					<input role="switch" switch type="checkbox" id="modal-teamEnabled"
-						   checked="@Project.TeamEnabled" @onchange="args => SetTeam(args.Value is true)" />
-				</div>
-				<label for="modal-teamEnabled">Work as a team</label>
-			</div>
+	<GroupedList>
+		<ListItem Layout="ListItemLayout.Stack" Gap="Space.ExtraSmall" Class="py-5">
+			<CheckField Id="modal-teamEnabled" Label="Work as a team" Switch="true" Value="@Project.TeamEnabled" ValueChanged="isOn => SetTeam(isOn)" Class="mb-0" />
 			@if (Project.TeamEnabled && TeamIsEmpty && Project.TeamOverrides == TeamRoles.None)
 			{
 				<a href="/settings" class="small fg-warning text-decoration-none">The team has nobody on it yet. Set it up in Settings.</a>
 			}
 			else
 			{
-				<span class="small fg-1">@(Project.TeamEnabled
+				<Note>@(Project.TeamEnabled
 					? "A Lead plans each job, the builder builds it and a reviewer checks it."
-					: "Off: the builder works each job alone.")</span>
+					: "Off: the builder works each job alone.")</Note>
 			}
-		</div>
+		</ListItem>
 
 		@if (Project.TeamEnabled)
 		{
 			<ListRow Icon="compass" Title="Lead" Subtitle="@(RoleSummary(TeamRoles.Lead, LeadProfileId, "Nobody leads yet"))">
 				<ChildContent>
-					<p class="small fg-1 mb-0">Reads the code and plans each job before the builder starts, and suggests what to build next. A job never waits on the Lead: if it can't run, the builder works from your prompt. Needs Claude Code or Copilot.</p>
+					<Note As="p" Class="mb-0">Reads the code and plans each job before the builder starts, and suggests what to build next. A job never waits on the Lead: if it can't run, the builder works from your prompt. Needs Claude Code or Copilot.</Note>
 					<ProfilePicker Id="team-lead" Label="Lead with" Profiles="Known" Allowed="CanReadCode"
 								   SelectedProfileId="@(Overrides(TeamRoles.Lead) ? Project.LeadProfileId : null)"
 								   EmptyLabel="@TeamLabel(TeamLeadProfileId)" OnSelected="SetLead"
@@ -40,13 +34,13 @@
 					@if (LeadProfileId.HasValue)
 					{
 						<div>
-							<label for="modal-leadDirection" class="form-label">
-								Direction <span class="fg-1 fw-normal">(optional)</span>
-							</label>
-							<InputTextArea id="modal-leadDirection" @bind-Value="Project.LeadDirection" class="form-control" rows="5"
+							<FieldLabel For="modal-leadDirection">
+								Direction <Toned Tone="Tone.Muted" Class="fw-normal">(optional)</Toned>
+							</FieldLabel>
+							<TextAreaInput id="modal-leadDirection" @bind-Value="Project.LeadDirection" rows="5"
 										   maxlength="@LeadReviewLimits.DirectionMaxLength"
 										   placeholder="Where should this project go next? What matters most, and what should the Lead leave alone?" />
-							<div class="form-text">The Lead steers its suggestions by this. Nothing it suggests runs until you approve it.</div>
+							<HelpText>The Lead steers its suggestions by this. Nothing it suggests runs until you approve it.</HelpText>
 						</div>
 					}
 				</ChildContent>
@@ -55,30 +49,30 @@
 
 		<ListRow Icon="hammer" Title="Build" Subtitle="@BuildSummary">
 			<ChildContent>
-				<p class="small fg-1 mb-0">Runs each job. When this profile can't run, the job moves down the list below.</p>
+				<Note As="p" Class="mb-0">Runs each job. When this profile can't run, the job moves down the list below.</Note>
 				<ProfilePicker Id="workflow-build" Label="Build with" Profiles="Known" Allowed="ProfileRoles.CanBuild"
 							   SelectedProfileId="BuildProfileId" OnSelected="SetBuild" />
 				@if (Fallbacks.Count > 0)
 				{
-					<div class="d-flex flex-column gap-3">
-						<div class="form-label mb-0">Then try</div>
+					<Stack Gap="Space.Small">
+						<FieldLabel As="div" Class="mb-0">Then try</FieldLabel>
 						@foreach (var entry in Fallbacks)
 						{
 							var profile = Find(entry.ProfileId);
 							var name = profile?.Name ?? entry.Provider?.Name ?? "Unknown profile";
-							<div class="d-flex align-items-center gap-3">
+							<Inline Gap="Space.Small">
 								<span class="min-w-0 flex-grow-1">
 									<span class="d-block text-truncate">@name</span>
 									@if (profile != null && !string.Equals(ProfileRow.Describe(profile), name, StringComparison.OrdinalIgnoreCase))
 									{
-										<span class="d-block small fg-1 text-truncate">@ProfileRow.Describe(profile)</span>
+										<Note Truncate="true" Class="d-block">@ProfileRow.Describe(profile)</Note>
 									}
 								</span>
-								<button type="button" class="btn-sm btn-link fg-danger text-decoration-none px-0 flex-shrink-0"
-										aria-label="@($"Remove {name}")" @onclick="() => RemoveFallback(entry)">Remove</button>
-							</div>
+								<Button Text="Remove" Variant="ButtonVariant.Link" Tone="Tone.Danger" Size="ButtonSize.Small" Class="flex-shrink-0"
+										aria-label="@($"Remove {name}")" OnClick="() => RemoveFallback(entry)" />
+							</Inline>
 						}
-					</div>
+					</Stack>
 				}
 				<ProfilePicker Id="workflow-fallback" Label="@(Fallbacks.Count == 0 ? "If that can't run" : "And after that")"
 							   Profiles="Known" Allowed="CanBeFallback" EmptyLabel="Add a fallback…" ResetAfterPick="true"
@@ -90,20 +84,20 @@
 		{
 			<ListRow Icon="eye" Title="Review" Subtitle="@(RoleSummary(TeamRoles.Review, ReviewProfileId, "Nobody reviews yet"))">
 				<ChildContent>
-					<p class="small fg-1 mb-0">When the builder finishes, the build and tests run, then this profile reads the change against the goal. Problems go back to the builder for up to @JobReview.MaxRounds fixes. Work is always delivered: if the reviewer can't run, the job says so.</p>
+					<Note As="p" Class="mb-0">When the builder finishes, the build and tests run, then this profile reads the change against the goal. Problems go back to the builder for up to @JobReview.MaxRounds fixes. Work is always delivered: if the reviewer can't run, the job says so.</Note>
 					<ProfilePicker Id="team-review" Label="Review with" Profiles="Known" Allowed="CanAnswer"
 								   SelectedProfileId="@(Overrides(TeamRoles.Review) ? Project.ReviewProfileId : null)"
 								   EmptyLabel="@TeamLabel(TeamReviewProfileId)" OnSelected="SetReview"
 								   EmptyHint="A different model from the builder gives the most independent check." />
 					@if (DescribeAccess(ReviewProfileId, "Reads the code as well as the change.", "Reads the change only.") is { } reviewAccess)
 					{
-						<p class="small fg-1 mb-0">@reviewAccess</p>
+						<Note As="p" Class="mb-0">@reviewAccess</Note>
 					}
 				</ChildContent>
 			</ListRow>
 		}
-	</div>
-</div>
+	</GroupedList>
+</Stack>
 
 @code {
 	[Parameter, EditorRequired]

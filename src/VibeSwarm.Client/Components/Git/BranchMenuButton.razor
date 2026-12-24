@@ -5,32 +5,29 @@
    there's room, so it stays clear of a dialog's sticky action bar. *@
 @if (_localNames.Count > 0 || _remoteNames.Count > 0)
 {
-	<button type="button" class="btn-solid theme-secondary" data-bs-toggle="menu" data-bs-placement="top-end" data-bs-strategy="fixed"
-			aria-expanded="false" title="Pick a branch" aria-label="@Label">
-		<i class="bi bi-git"></i>
-	</button>
-	<div class="menu menu-scrollable">
+	<MenuButton Icon="git" Placement="top-end" Fixed="true" title="Pick a branch" aria-label="@Label" />
+	<Menu Scrollable="true">
 		@if (_localNames.Count > 0)
 		{
-			<h6 class="menu-header">Local branches</h6>
+			<MenuHeader>Local branches</MenuHeader>
 			@foreach (var name in _localNames)
 			{
-				@RenderItem(name, "bi-git")
+				@RenderItem(name, "git")
 			}
 		}
 		@if (_remoteNames.Count > 0)
 		{
 			@if (_localNames.Count > 0)
 			{
-				<hr class="menu-divider">
+				<MenuDivider />
 			}
-			<h6 class="menu-header">Only on the remote</h6>
+			<MenuHeader>Only on the remote</MenuHeader>
 			@foreach (var name in _remoteNames)
 			{
-				@RenderItem(name, "bi-cloud")
+				@RenderItem(name, "cloud")
 			}
 		}
-	</div>
+	</Menu>
 }
 
 @code {
@@ -77,10 +74,10 @@
 	private RenderFragment RenderItem(string name, string icon) => __builder =>
 	{
 		var isSelected = string.Equals(name, SelectedBranch?.Trim(), StringComparison.Ordinal);
-		<button type="button" class="menu-item @(isSelected ? "active" : null)" title="@name"
-				@onclick="() => OnSelected.InvokeAsync(name)">
-			<i class="bi @(isSelected ? "bi-check-lg" : $"{icon} opacity-50")"></i>
+		<MenuItem Active="isSelected" title="@name"
+				OnClick="() => OnSelected.InvokeAsync(name)">
+			<Icon Name="@(isSelected ? "check-lg" : icon)" Class="@(isSelected ? null : "opacity-50")" />
 			<span class="text-truncate min-w-0">@name</span>
-		</button>
+		</MenuItem>
 	};
 }

@@ -1,8 +1,10 @@
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using VibeSwarm.Client.Components.Common;
+using VibeSwarm.Client.Components.Common.Primitives;
 using VibeSwarm.Shared.Data;
 
 namespace VibeSwarm.Tests;
@@ -30,7 +32,9 @@ public sealed class ThemeSelectorTests
 
 		Assert.Contains("Theme", html);
 		Assert.Contains("bi-moon-stars-fill", html);
-		Assert.Contains("btn-solid theme-primary", html);
-		Assert.Contains(">Dark</span>", html, StringComparison.Ordinal);
+		// Only the chosen theme takes the accent colour, and screen readers hear which one it is.
+		var chosen = Assert.Single(Regex.Matches(html, @"<button[^>]*btn-solid theme-primary[^>]*>.*?</button>", RegexOptions.Singleline));
+		Assert.Contains("Dark", chosen.Value, StringComparison.Ordinal);
+		Assert.Contains("aria-pressed=\"true\"", chosen.Value, StringComparison.Ordinal);
 	}
 }

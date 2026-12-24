@@ -1,0 +1,81 @@
+@* One action, link or choice in a <Menu>. *@
+
+@if (Href != null)
+{
+	<a href="@Href" class="@CssClass" @onclick="OnClick" @onclick:stopPropagation="StopPropagation" @attributes="Attributes">@Body</a>
+}
+else if (For != null)
+{
+	<label for="@For" class="@Ui.Classes(CssClass, "mb-0")" @attributes="Attributes">@Body</label>
+}
+else
+{
+	<button type="button" class="@CssClass" disabled="@Disabled" @onclick="OnClick"
+			@onclick:stopPropagation="StopPropagation" @attributes="Attributes">@Body</button>
+}
+
+@code {
+	/// <summary>An <see cref="Primitives.Icon"/> name.</summary>
+	[Parameter]
+	public string? Icon { get; set; }
+
+	/// <summary>Turns the icon while the action runs.</summary>
+	[Parameter]
+	public bool IconSpin { get; set; }
+
+	[Parameter]
+	public string? Text { get; set; }
+
+	[Parameter]
+	public Tone Tone { get; set; }
+
+	/// <summary>Marks the current choice.</summary>
+	[Parameter]
+	public bool Active { get; set; }
+
+	/// <summary>Shows a spinner in place of the icon.</summary>
+	[Parameter]
+	public bool IsLoading { get; set; }
+
+	[Parameter]
+	public bool Disabled { get; set; }
+
+	[Parameter]
+	public string? Href { get; set; }
+
+	/// <summary>Makes it a label that presses the control with this id, for a hidden file input.</summary>
+	[Parameter]
+	public string? For { get; set; }
+
+	[Parameter]
+	public EventCallback<MouseEventArgs> OnClick { get; set; }
+
+	/// <summary>Keeps the press from also reaching the row the menu sits in.</summary>
+	[Parameter]
+	public bool StopPropagation { get; set; }
+
+	[Parameter]
+	public string? Class { get; set; }
+
+	[Parameter]
+	public RenderFragment? ChildContent { get; set; }
+
+	[Parameter(CaptureUnmatchedValues = true)]
+	public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+	private string? CssClass => Ui.Classes("menu-item", Ui.Theme(Tone), Active ? "active" : null, Class);
+
+	private RenderFragment Body => __builder =>
+	{
+		@if (IsLoading)
+		{
+			<Spinner aria-hidden="true" />
+		}
+		else if (!string.IsNullOrEmpty(Icon))
+		{
+			<Icon Name="@Icon" Spin="IconSpin" />
+		}
+		@Text
+		@ChildContent
+	};
+}

@@ -1,0 +1,30 @@
+@* One of a few choices laid side by side as buttons, each a radio under the hood. *@
+
+<div class="flex-fill">
+	<label class="btn-check btn-outline theme-secondary w-100 d-flex gap-3 py-3">
+		<input type="radio" name="@Name" id="@Id" checked="@Selected" @onchange="OnSelected" />
+		<Icon Name="@Icon" />
+		<span>@Text</span>
+	</label>
+</div>
+
+@code {
+	/// <summary>Shared by every card of one choice.</summary>
+	[Parameter, EditorRequired]
+	public string? Name { get; set; }
+
+	[Parameter]
+	public string? Id { get; set; }
+
+	[Parameter]
+	public string? Icon { get; set; }
+
+	[Parameter]
+	public string? Text { get; set; }
+
+	[Parameter]
+	public bool Selected { get; set; }
+
+	[Parameter]
+	public EventCallback OnSelected { get; set; }
+}

@@ -1,0 +1,28 @@
+@* One view in a <Tabs> strip. *@
+
+<li class="nav-item" role="@(Underline ? "presentation" : null)">
+	<Button Variant="ButtonVariant.Tab" Shape="@(Underline ? ButtonShape.Default : ButtonShape.Pill)" Selected="Active" OnClick="OnClick"
+			Class="@Class" @attributes="Attributes">
+		@ChildContent
+	</Button>
+</li>
+
+@code {
+	[CascadingParameter]
+	private bool Underline { get; set; }
+
+	[Parameter]
+	public bool Active { get; set; }
+
+	[Parameter]
+	public EventCallback<MouseEventArgs> OnClick { get; set; }
+
+	[Parameter]
+	public string? Class { get; set; }
+
+	[Parameter]
+	public RenderFragment? ChildContent { get; set; }
+
+	[Parameter(CaptureUnmatchedValues = true)]
+	public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+}

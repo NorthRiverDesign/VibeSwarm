@@ -11,29 +11,27 @@
 		<EditForm Model="@_form" OnValidSubmit="HandleValidSubmit">
 			<DataAnnotationsValidator />
 
-			<div class="d-flex flex-column gap-5">
-				<div>
-					<label for="profile-name" class="form-label">Name</label>
-					<InputText id="profile-name" @bind-Value="_form.Name" class="form-control" placeholder="Deep thinker" />
+			<Stack Gap="Space.Medium">
+				<Field Label="Name" For="profile-name" Class="">
+					<TextInput id="profile-name" @bind-Value="_form.Name" placeholder="Deep thinker" />
 					<ValidationMessage For="@(() => _form.Name)" class="fg-danger small" />
-				</div>
+				</Field>
 
 				<div>
-					<label for="profile-description" class="form-label">Description <span class="fg-1 fw-normal">(optional)</span></label>
-					<InputText id="profile-description" @bind-Value="_form.Description" class="form-control"
+					<FieldLabel For="profile-description">Description <Toned Tone="Tone.Muted" Class="fw-normal">(optional)</Toned></FieldLabel>
+					<TextInput id="profile-description" @bind-Value="_form.Description"
 							   placeholder="Careful work on hard problems" />
 					<ValidationMessage For="@(() => _form.Description)" class="fg-danger small" />
 				</div>
 
-				<div>
-					<label for="profile-provider" class="form-label">Provider</label>
+				<Field Label="Provider" For="profile-provider" Class="">
 					@if (_providers.Count == 0 && _inferenceProviders.Count == 0)
 					{
-						<div class="small fg-1">No enabled providers yet. Add one under Providers or Inference first.</div>
+						<Note As="div">No enabled providers yet. Add one under Providers or Inference first.</Note>
 					}
 					else
 					{
-						<select id="profile-provider" class="form-control" value="@(_form.ProviderKey ?? string.Empty)"
+						<select id="profile-provider" class="@Css.Control" value="@(_form.ProviderKey ?? string.Empty)"
 								@onchange="HandleProviderChanged" disabled="@_form.IsProviderDefault">
 							<option value="">Choose a provider</option>
 							@if (OffersCoding && _providers.Count > 0)
@@ -55,7 +53,7 @@
 								</optgroup>
 							}
 						</select>
-						<div class="form-text">
+						<HelpText>
 							@if (_form.IsProviderDefault)
 							{
 								<span>Every provider has a default profile, so this one stays on its provider.</span>
@@ -64,23 +62,22 @@
 							{
 								<span>An inference profile answers a job's questions and can review diffs, but can't run a job.</span>
 							}
-						</div>
+						</HelpText>
 					}
 					<ValidationMessage For="@(() => _form.ProviderKey)" class="fg-danger small" />
-				</div>
+				</Field>
 
 				<div class="row g-5">
-					<div class="col-12 sm:col-6">
-						<label for="profile-model" class="form-label">Model</label>
-						<div class="input-group">
-							<InputSelect id="profile-model" @bind-Value="_form.ModelId" class="form-control"
+					<Field Label="Model" For="profile-model" Class="col-12 sm:col-6">
+						<InputGroup>
+							<SelectInput id="profile-model" @bind-Value="_form.ModelId"
 										 disabled="@(_form.ProviderKey == null || _models.Count == 0)">
 								<option value="">Provider default</option>
 								@foreach (var model in _models)
 								{
 									<option value="@model.Id">@model.Label@(model.IsDefault ? " (Default)" : string.Empty)</option>
 								}
-							</InputSelect>
+							</SelectInput>
 							@if (_form.InferenceProviderId is Guid inferenceId)
 							{
 								<ModelRefreshButton ProviderId="@inferenceId" IsInference="true" OnInferenceRefreshed="_ => ReloadModelsAsync()" />
@@ -89,54 +86,47 @@
 							{
 								<ModelRefreshButton ProviderId="@_form.ProviderId" OnRefreshed="_ => ReloadModelsAsync()" />
 							}
-						</div>
+						</InputGroup>
 						@if (_form.ProviderKey != null && _models.Count == 0)
 						{
-							<div class="form-text">No cached models yet — the provider default is used.</div>
+							<HelpText>No cached models yet — the provider default is used.</HelpText>
 						}
-					</div>
+					</Field>
 
 					@if (!_form.InferenceProviderId.HasValue)
 					{
-						<div class="col-12 sm:col-6">
-							<label for="profile-reasoning" class="form-label">Reasoning</label>
-							<InputSelect id="profile-reasoning" @bind-Value="_form.ReasoningEffort" class="form-control"
+						<Field Label="Reasoning" For="profile-reasoning" Class="col-12 sm:col-6">
+							<SelectInput id="profile-reasoning" @bind-Value="_form.ReasoningEffort"
 										 disabled="@(ReasoningOptions.Count == 0)">
 								<option value="">Provider default</option>
 								@foreach (var reasoning in ReasoningOptions)
 								{
 									<option value="@reasoning">@reasoning</option>
 								}
-							</InputSelect>
+							</SelectInput>
 							@if (_form.ProviderId.HasValue && ReasoningOptions.Count == 0)
 							{
-								<div class="form-text">This provider has no configurable reasoning levels.</div>
+								<HelpText>This provider has no configurable reasoning levels.</HelpText>
 							}
-						</div>
+						</Field>
 					}
 				</div>
 
 				@if (IsEdit)
 				{
-					<div class="form-text mt-0">Projects and agents using this profile pick up the change when you save. Jobs already queued keep what they had.</div>
+					<HelpText Class="mt-0">Projects and agents using this profile pick up the change when you save. Jobs already queued keep what they had.</HelpText>
 				}
 
 				@if (!string.IsNullOrEmpty(_error))
 				{
-					<div class="fg-danger small" role="alert">@_error</div>
+					<Note As="div" Tone="Tone.Danger" role="alert">@_error</Note>
 				}
 
-				<div class="d-flex gap-3 justify-content-end">
-					<button type="button" class="btn-solid theme-secondary" @onclick="HandleClose">Cancel</button>
-					<button type="submit" class="btn-solid theme-primary" disabled="@_isSaving">
-						@if (_isSaving)
-						{
-							<span class="spinner-border spinner-sm" role="status"></span>
-						}
-						@(IsEdit ? "Save" : "Add profile")
-					</button>
-				</div>
-			</div>
+				<Inline Gap="Space.Small" Align="Align.Stretch" Justify="Justify.End">
+					<Button Text="Cancel" OnClick="HandleClose" />
+					<Button Text="@(IsEdit ? "Save" : "Add profile")" IsLoading="_isSaving" Type="submit" Tone="Tone.Primary" />
+				</Inline>
+			</Stack>
 		</EditForm>
 	</ChildContent>
 </ModalDialog>

@@ -1,0 +1,17 @@
+@* The × that dismisses a dialog, notice or toast. *@
+
+<button type="button" class="@Ui.Classes("btn-close", Class)" aria-label="@Label" @onclick="OnClick" @attributes="Attributes"></button>
+
+@code {
+	[Parameter]
+	public string Label { get; set; } = "Close";
+
+	[Parameter]
+	public EventCallback<MouseEventArgs> OnClick { get; set; }
+
+	[Parameter]
+	public string? Class { get; set; }
+
+	[Parameter(CaptureUnmatchedValues = true)]
+	public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+}

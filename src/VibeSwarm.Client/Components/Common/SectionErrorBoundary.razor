@@ -5,24 +5,22 @@
 		</div>
 	</ChildContent>
 	<ErrorContent Context="exception">
-		<Alert Type="Alert.AlertType.Danger">
-			<div class="d-flex flex-column gap-5">
-				<div class="d-flex flex-column sm:flex-row sm:align-items-start justify-content-between gap-5">
+		<Alert Tone="Tone.Danger">
+			<Stack Gap="Space.Medium">
+				<Stack Gap="Space.Medium" Justify="Justify.Between" Class="sm:flex-row sm:align-items-start">
 					<div class="min-w-0">
 						<div class="fw-semibold">Couldn't load @SectionTitle.</div>
-						<div class="small fg-1">
+						<Note As="div">
 							An unexpected error interrupted this section. Try rendering it again.
-						</div>
+						</Note>
 					</div>
-					<button type="button" class="btn-sm btn-solid theme-secondary flex-shrink-0" @onclick="RecoverAsync">
-						<i class="bi bi-arrow-clockwise"></i>Try Again
-					</button>
-				</div>
+					<Button Icon="arrow-clockwise" Text="Try Again" Size="ButtonSize.Small" Class="flex-shrink-0" OnClick="RecoverAsync" />
+				</Stack>
 				<details class="small">
 					<summary class="cursor-pointer">Show error details</summary>
 					<pre class="mb-0 mt-3 p-3 bg-2 rounded small font-monospace white-space-pre-wrap">@FormatException(exception)</pre>
 				</details>
-			</div>
+			</Stack>
 		</Alert>
 	</ErrorContent>
 </ErrorBoundary>

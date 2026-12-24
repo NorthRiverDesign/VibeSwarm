@@ -6,20 +6,20 @@
 
 <PageHeader Title="More" />
 
-<div class="d-flex flex-column gap-7">
-	<section class="d-flex flex-column gap-3" aria-label="Automate">
+<Stack Gap="Space.Large">
+	<Stack As="section" Gap="Space.Small" aria-label="Automate">
 		<SectionHeader Title="Automate" />
-		<div class="list-group rounded-9">
+		<GroupedList>
 			<ListRow Icon="hexagon" Title="Swarm" Href="/swarm" />
 			<ListRow Icon="calendar3" Title="Scheduler" Href="/scheduler" />
 			<ListRow Icon="stars" Title="Skills" Href="/skills" />
 			<ListRow Icon="file-earmark-text" Title="Templates" Href="/templates" />
-		</div>
-	</section>
+		</GroupedList>
+	</Stack>
 
-	<section class="d-flex flex-column gap-3" aria-label="Configure">
+	<Stack As="section" Gap="Space.Small" aria-label="Configure">
 		<SectionHeader Title="Configure" />
-		<div class="list-group rounded-9">
+		<GroupedList>
 			<ListRow Icon="plug" Title="Providers" Href="/providers" />
 			<ListRow Icon="cpu" Title="Inference" Href="/inference" />
 			<ListRow Icon="person-badge" Title="Profiles" Href="/profiles" />
@@ -30,6 +30,6 @@
 				</Authorized>
 			</AuthorizeView>
 			<ListRow Icon="gear" Title="Settings" Href="/settings" />
-		</div>
-	</section>
-</div>
+		</GroupedList>
+	</Stack>
+</Stack>

@@ -5,7 +5,7 @@
 	var detail = GetDetail(Job);
 	// A team's jobs share one title; the agent tells them apart.
 }
-<a href="@(Href ?? $"/jobs/view/{Job.Id}")" class="list-group-item list-group-item-action d-flex align-items-start gap-5 starting:opacity-0">
+<ListItem Href="@(Href ?? $"/jobs/view/{Job.Id}")" Align="Align.Start" Class="starting:opacity-0">
 	<span class="flex-shrink-0">
 		<JobStatusIcon Status="@Job.Status" />
 	</span>
@@ -13,24 +13,24 @@
 		<span class="d-block text-truncate" title="@Job.DisplayTitle">@Job.DisplayTitle</span>
 		@if (ShowProjectName || detail != null)
 		{
-			<span class="d-block small text-truncate">
+			<Note Tone="Tone.Default" Truncate="true" Class="d-block">
 				@if (ShowProjectName)
 				{
-					<span class="fg-1">@(Job.ProjectName ?? "Unknown project")</span>
+					<Toned Tone="Tone.Muted">@(Job.ProjectName ?? "Unknown project")</Toned>
 				}
 				@if (ShowProjectName && detail != null)
 				{
-					<span class="fg-2"> · </span>
+					<Toned Tone="Tone.Faint"> · </Toned>
 				}
 				@if (detail != null)
 				{
-					<span class="@detail.Value.CssClass" title="@detail.Value.Text">@detail.Value.Text</span>
+					<Toned Tone="detail.Value.Tone" title="@detail.Value.Text">@detail.Value.Text</Toned>
 				}
-			</span>
+			</Note>
 		}
 	</span>
-	<span class="small fg-1 flex-shrink-0" title="@Job.CreatedAt.FormatDateTimeShort()">@(TrailingText ?? GetTimeLabel(Job))</span>
-</a>
+	<Note Class="flex-shrink-0" title="@Job.CreatedAt.FormatDateTimeShort()">@(TrailingText ?? GetTimeLabel(Job))</Note>
+</ListItem>
 
 @code {
 	[Parameter, EditorRequired]
@@ -52,7 +52,7 @@
 	/// The second line of a row. Only states worth a glance get one: running, waiting, failed, or
 	/// finished with changes that never landed. Everything else lives on the job page.
 	/// </summary>
-	public static (string Text, string CssClass)? GetDetail(JobSummary job)
+	public static (string Text, Tone Tone)? GetDetail(JobSummary job)
 	{
 		var hasDetectedChanges = JobOutcomeDisplayHelper.HasDetectedChanges(job.ChangedFilesCount, job.PullRequestUrl, job.GitCommitHash, job.MergedAt);
 		var hasDeliveredChanges = JobOutcomeDisplayHelper.HasDeliveredChanges(job.PullRequestUrl, job.GitCommitHash, job.MergedAt);
@@ -60,16 +60,16 @@
 		return job.Status switch
 		{
 			JobStatus.Started or JobStatus.Planning or JobStatus.Processing when !string.IsNullOrWhiteSpace(job.CurrentActivity)
-				=> (job.CurrentActivity, "fg-info"),
-			JobStatus.Paused => ("Waiting for your reply", "fg-warning"),
+				=> (job.CurrentActivity, Tone.Info),
+			JobStatus.Paused => ("Waiting for your reply", Tone.Warning),
 			JobStatus.Failed or JobStatus.Stalled when !string.IsNullOrWhiteSpace(job.ErrorMessage)
-				=> (job.ErrorMessage, "fg-danger"),
-			JobStatus.Failed => ("Failed", "fg-danger"),
-			JobStatus.Stalled => ("Stalled", "fg-warning"),
-			JobStatus.Completed when job.BuildVerified == false => ("Checks failed", "fg-danger"),
-			JobStatus.Completed when job.ReviewStatus == JobReviewStatus.Unresolved => ("Review findings not re-checked", "fg-warning"),
-			JobStatus.Completed when hasDetectedChanges && !hasDeliveredChanges => ("Changes not committed yet", "fg-warning"),
-			JobStatus.Completed when job.ChangedFilesCount == 0 => ("No changes", "fg-1"),
+				=> (job.ErrorMessage, Tone.Danger),
+			JobStatus.Failed => ("Failed", Tone.Danger),
+			JobStatus.Stalled => ("Stalled", Tone.Warning),
+			JobStatus.Completed when job.BuildVerified == false => ("Checks failed", Tone.Danger),
+			JobStatus.Completed when job.ReviewStatus == JobReviewStatus.Unresolved => ("Review findings not re-checked", Tone.Warning),
+			JobStatus.Completed when hasDetectedChanges && !hasDeliveredChanges => ("Changes not committed yet", Tone.Warning),
+			JobStatus.Completed when job.ChangedFilesCount == 0 => ("No changes", Tone.Muted),
 			_ => null
 		};
 	}

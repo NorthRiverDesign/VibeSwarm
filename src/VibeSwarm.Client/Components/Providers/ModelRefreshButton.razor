@@ -1,20 +1,9 @@
 @* Refresh button that sits beside a model select and re-syncs that provider's model list *@
 @inject IServiceProvider Services
 
-<button type="button" class="btn-solid theme-secondary @(Small ? "btn-sm" : string.Empty)"
-		@onclick="RefreshAsync"
-		disabled="@(_isRefreshing || Disabled || !HasProvider)"
-		title="@(HasProvider ? "Refresh models from provider" : "Select a provider first")"
-		aria-label="Refresh models">
-	@if (_isRefreshing)
-	{
-		<span class="spinner-border spinner-sm" role="status"></span>
-	}
-	else
-	{
-		<i class="bi bi-arrow-clockwise"></i>
-	}
-</button>
+<Button Icon="arrow-clockwise" IsLoading="_isRefreshing" Size="@(Small ? ButtonSize.Small : ButtonSize.Default)" OnClick="RefreshAsync"
+		Disabled="@(Disabled || !HasProvider)" title="@(HasProvider ? "Refresh models from provider" : "Select a provider first")"
+		aria-label="Refresh models" />
 
 @code {
 	[Parameter]

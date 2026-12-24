@@ -18,7 +18,7 @@ else if (Job == null)
 {
     <Breadcrumb
     Items="@(new List<Breadcrumb.BreadcrumbItem> { new("Projects", "/projects", "folder"), new("Job Not Found") })" />
-    <Alert Type="Alert.AlertType.Warning" Message="Job not found." />
+    <Alert Tone="Tone.Warning" Message="Job not found." />
 }
 else
 {
@@ -74,22 +74,17 @@ else
             @* Git Diff Loading State *@
             @if (_isGitRepository && _isLoadingGitDiff)
             {
-                <div class="card mb-5 lg:mb-7">
-                    <div class="card-header">
-                        <div class="d-flex align-items-center">
-                            <i class="bi bi-git me-3 opacity-75"></i>
+                <Card Class="mb-5 lg:mb-7">
+                    <CardHeader>
+                        <Inline>
+                            <Icon Name="git" Class="me-3 opacity-75" />
                             <strong>Git Changes</strong>
-                        </div>
-                    </div>
-                    <div class="card-body text-center py-7">
-                        <div class="spinner-border fs-2xl fg-primary mb-5" role="status">
-                            <span class="visually-hidden">Loading...</span>
-                        </div>
-                        <p class="fg-1 mb-0">
-                            <i class="bi bi-hourglass-split me-1"></i>Analyzing git changes...
-                        </p>
-                    </div>
-                </div>
+                        </Inline>
+                    </CardHeader>
+                    <CardBody Class="text-center py-7">
+                        <LoadingSpinner Message="Analyzing git changes..." />
+                    </CardBody>
+                </Card>
             }
             @* Git Diff Viewer - shown after job completes if changes were detected *@
             else if (_isGitRepository && !IsJobActive && !string.IsNullOrEmpty(Job.GitDiff))
@@ -123,31 +118,20 @@ else
             string.IsNullOrEmpty(Job.GitDiff))
             {
                 @* No changes detected placeholder *@
-                <div class="card mb-5 lg:mb-7">
-                    <div class="card-header">
-                        <div class="d-flex align-items-center">
-                            <i class="bi bi-git me-3 opacity-75"></i>
+                <Card Class="mb-5 lg:mb-7">
+                    <CardHeader>
+                        <Inline>
+                            <Icon Name="git" Class="me-3 opacity-75" />
                             <strong>Git Changes</strong>
-                        </div>
-                    </div>
-                    <div class="card-body text-center">
-                        <p class="fg-1 mb-5">
-                            <i class="bi bi-info-circle me-3 opacity-75"></i>No file changes detected.
-                        </p>
-                        <button class="btn-solid theme-secondary btn-sm" @onclick="CheckGitDiffAsync" disabled="@_isCheckingGitDiff">
-                            @if (_isCheckingGitDiff)
-                            {
-                                <span class="spinner-border spinner-sm me-1" role="status"></span>
-                                <span>Checking...</span>
-                            }
-                            else
-                            {
-                                <i class="bi bi-arrow-repeat"></i>
-                                <span>Check again</span>
-                            }
-                        </button>
-                    </div>
-                </div>
+                        </Inline>
+                    </CardHeader>
+                    <CardBody Class="text-center">
+                        <Toned As="p" Tone="Tone.Muted" Class="mb-5">
+                            <Icon Name="info-circle" Class="me-3 opacity-75" />No file changes detected.
+                        </Toned>
+                        <Button Icon="arrow-repeat" Text="Check again" IsLoading="_isCheckingGitDiff" LoadingText="Checking..." Size="ButtonSize.Small" OnClick="CheckGitDiffAsync" />
+                    </CardBody>
+                </Card>
             }
 
             @* Working Directory Changes - shown for failed/cancelled jobs *@
@@ -169,7 +153,7 @@ else
         </div>
 
         @* Right Column - Session Panel (Live Output, Console, Command, Conversation) *@
-        <div id="job-messages-section" class="col-12 @(ShowSidebarContent ? "xl:col-7 order-1 xl:order-2" : string.Empty) d-flex flex-column">
+        <Stack id="job-messages-section" Class="@($"col-12 {(ShowSidebarContent ? "xl:col-7 order-1 xl:order-2" : string.Empty)}")">
             <JobSessionPanel Messages="@(Job!.Messages.ToList())" Status="@Job.Status" IsJobActive="@IsJobActive"
                               RunStartedAt="@Job.StartedAt"
                               TotalMessageCount="@Job.TotalMessageCount"
@@ -189,7 +173,7 @@ else
                              SendMessageToAgent="SendMessageToAgent"
                              DraftFollowUp="@(_followUpDraftModel != null ? DraftFollowUpAsync : null)"
                              DraftFollowUpModel="@_followUpDraftModel" />
-        </div>
+        </Stack>
     </div>
 
 	@* Earlier runs of a followed-up job come after the current one *@

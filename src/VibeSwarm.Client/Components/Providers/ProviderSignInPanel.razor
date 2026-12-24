@@ -4,101 +4,93 @@
 @implements IDisposable
 @inject IServiceProvider Services
 
-<div class="d-flex flex-column gap-3" aria-live="polite">
+<Stack Gap="Space.Small" aria-live="polite">
 	@if (_session is null || _session.State == ProviderSignInState.Starting)
 	{
-		<div class="d-flex align-items-center gap-3 small fg-1">
-			<span class="spinner-border spinner-sm" role="status"></span>
+		<Inline Gap="Space.Small" Class="small fg-1">
+			<Spinner />
 			Starting sign-in…
-		</div>
+		</Inline>
 		<div>
-			<button type="button" class="btn-sm btn-link text-decoration-none px-0" @onclick="CancelAsync" disabled="@_isBusy">Cancel</button>
+			<Button Text="Cancel" Variant="ButtonVariant.Link" Size="ButtonSize.Small" OnClick="CancelAsync" Disabled="@_isBusy" />
 		</div>
 	}
 	else if (_session.IsActive)
 	{
 		@if (!string.IsNullOrWhiteSpace(_session.UserCode))
 		{
-			<p class="small mb-0">Open GitHub, enter this code and approve the sign-in. This updates by itself when you're done.</p>
-			<div class="d-flex align-items-center gap-3">
+			<Note As="p" Tone="Tone.Default" Class="mb-0">Open GitHub, enter this code and approve the sign-in. This updates by itself when you're done.</Note>
+			<Inline Gap="Space.Small">
 				<span class="text-title font-monospace fw-semibold user-select-all text-break">@_session.UserCode</span>
-				<button type="button" class="btn-solid theme-secondary btn-sm" @onclick="CopyCodeAsync">
-					<i class="bi bi-copy"></i>Copy
-				</button>
-			</div>
+				<Button Icon="copy" Text="Copy" Size="ButtonSize.Small" OnClick="CopyCodeAsync" />
+			</Inline>
 		}
 		else if (_session.NeedsCode)
 		{
-			<ol class="small mb-0 ps-7 d-flex flex-column gap-1">
+			<Stack As="ol" Gap="Space.ExtraSmall" Class="small mb-0 ps-7">
 				<li>Open the sign-in page and sign in to @DisplayName.</li>
 				<li>Copy the code it shows and paste it here.</li>
-			</ol>
+			</Stack>
 		}
 		else
 		{
-			<p class="small mb-0">Open the sign-in page and finish signing in there. This updates by itself when you're done.</p>
+			<Note As="p" Tone="Tone.Default" Class="mb-0">Open the sign-in page and finish signing in there. This updates by itself when you're done.</Note>
 		}
 
 		@if (!string.IsNullOrWhiteSpace(_session.SignInUrl))
 		{
 			<div>
-				<a class="btn-solid theme-primary btn-sm" href="@_session.SignInUrl" target="_blank" rel="noopener noreferrer">
-					@(string.IsNullOrWhiteSpace(_session.UserCode) ? "Open sign-in page" : "Open GitHub")<i class="bi bi-box-arrow-up-right"></i>
-				</a>
+				<Button Tone="Tone.Primary" Size="ButtonSize.Small" Href="@_session.SignInUrl" target="_blank" rel="noopener noreferrer">
+					@(string.IsNullOrWhiteSpace(_session.UserCode) ? "Open sign-in page" : "Open GitHub")<Icon Name="box-arrow-up-right" />
+				</Button>
 			</div>
 		}
 
 		@if (_session.NeedsCode)
 		{
 			<form class="d-flex flex-column gap-3" @onsubmit="SubmitCodeAsync" @onsubmit:preventDefault>
-				<label class="form-label small fg-1 mb-0" for="@CodeInputId">Code from the sign-in page</label>
-				<div class="input-group">
-					<input id="@CodeInputId" class="form-control font-monospace" type="text" autocomplete="off" autocapitalize="off"
+				<FieldLabel Class="small fg-1 mb-0" For="@CodeInputId">Code from the sign-in page</FieldLabel>
+				<InputGroup>
+					<input id="@CodeInputId" class="@Css.Control font-monospace" type="text" autocomplete="off" autocapitalize="off"
 						   spellcheck="false" placeholder="Paste the code" value="@_code" @oninput="OnCodeInput"
 						   disabled="@(_session.State == ProviderSignInState.Verifying)" />
-					<button type="submit" class="btn-solid theme-primary"
-							disabled="@(_isBusy || _session.State == ProviderSignInState.Verifying || string.IsNullOrWhiteSpace(_code))">
-						@if (_session.State == ProviderSignInState.Verifying)
-						{
-							<span class="spinner-border spinner-sm" role="status"></span>
-						}
-						Finish
-					</button>
-				</div>
+					<Button Text="Finish" IsLoading="@(_session.State == ProviderSignInState.Verifying)" Type="submit" Tone="Tone.Primary"
+							Disabled="@(_isBusy || _session.State == ProviderSignInState.Verifying || string.IsNullOrWhiteSpace(_code))" />
+				</InputGroup>
 			</form>
 		}
 		else
 		{
-			<div class="d-flex align-items-center gap-3 small fg-1">
-				<span class="spinner-border spinner-sm" role="status"></span>
+			<Inline Gap="Space.Small" Class="small fg-1">
+				<Spinner />
 				Waiting for you to finish signing in…
-			</div>
+			</Inline>
 		}
 
 		@if (!string.IsNullOrWhiteSpace(_session.ErrorMessage))
 		{
-			<div class="fg-danger small"><i class="bi bi-exclamation-circle me-1"></i>@_session.ErrorMessage</div>
+			<Note As="div" Tone="Tone.Danger"><Icon Name="exclamation-circle" Class="me-1" />@_session.ErrorMessage</Note>
 		}
 
 		<div>
-			<button type="button" class="btn-sm btn-link text-decoration-none px-0" @onclick="CancelAsync" disabled="@_isBusy">Cancel</button>
+			<Button Text="Cancel" Variant="ButtonVariant.Link" Size="ButtonSize.Small" OnClick="CancelAsync" Disabled="@_isBusy" />
 		</div>
 	}
 	else if (_session.State == ProviderSignInState.Failed)
 	{
-		<div class="fg-danger small">
-			<i class="bi bi-exclamation-circle me-1"></i>@(_session.ErrorMessage ?? "Sign-in didn't finish.")
-		</div>
-		<div class="d-flex flex-wrap gap-3">
-			<button type="button" class="btn-solid theme-secondary btn-sm" @onclick="CloseAsync" disabled="@_isBusy">Close</button>
-			<button type="button" class="btn-solid theme-primary btn-sm" @onclick="StartAsync" disabled="@_isBusy">Try again</button>
-		</div>
+		<Note As="div" Tone="Tone.Danger">
+			<Icon Name="exclamation-circle" Class="me-1" />@(_session.ErrorMessage ?? "Sign-in didn't finish.")
+		</Note>
+		<Inline Gap="Space.Small" Align="Align.Stretch" Wrap="true">
+			<Button Text="Close" Size="ButtonSize.Small" OnClick="CloseAsync" Disabled="@_isBusy" />
+			<Button Text="Try again" Tone="Tone.Primary" Size="ButtonSize.Small" OnClick="StartAsync" Disabled="@_isBusy" />
+		</Inline>
 	}
 	else if (_session.State == ProviderSignInState.Succeeded)
 	{
-		<div class="fg-success small"><i class="bi bi-check-circle me-1"></i>@(_session.Message ?? "Signed in.")</div>
+		<Note As="div" Tone="Tone.Success"><Icon Name="check-circle" Class="me-1" />@(_session.Message ?? "Signed in.")</Note>
 	}
-</div>
+</Stack>
 
 @code {
 	[Parameter, EditorRequired]

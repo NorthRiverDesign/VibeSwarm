@@ -5,61 +5,57 @@
 @implements IDisposable
 
 <div class="@(Compact ? "mobile-header-dropdown" : "position-relative")">
-    <button class="btn-link fg-secondary p-0 fs-lg d-flex position-relative touch-manipulation @(Compact ? "mobile-header-icon" : string.Empty)"
-            type="button" data-bs-toggle="menu" data-bs-placement="@(OpenUpward ? "top-start" : "bottom-end")"
-            data-bs-display="@(Compact ? "static" : null)" aria-expanded="false"
-            @onclick="NotificationService.MarkAllRead" title="Notifications" aria-label="Notifications">
-        <i class="bi bi-bell@(_unreadCount > 0 ? "-fill" : "")"></i>
+    <MenuButton Icon="@($"bell{(_unreadCount > 0 ? "-fill" : "")}")" Variant="ButtonVariant.Ghost" Tone="Tone.Secondary" Class="@($"p-0 fs-lg d-flex position-relative touch-manipulation {(Compact ? "mobile-header-icon" : string.Empty)}")" Placement="@(OpenUpward ? "top-start" : "bottom-end")"
+            Static="Compact"
+            OnClick="NotificationService.MarkAllRead" title="Notifications" aria-label="Notifications">
         @if (_unreadCount > 0)
         {
-            <span class="notification-bell-badge position-absolute badge rounded-pill theme-danger"
-                  aria-label="@_unreadCount unread notifications">
+            <Badge Tone="Tone.Danger" Pill="true" Class="notification-bell-badge position-absolute"
+                  aria-label="@($"{_unreadCount} unread notifications")">
                 @(_unreadCount > 9 ? "9+" : _unreadCount.ToString())
-            </span>
+            </Badge>
         }
-    </button>
-    <div class="menu menu-panel @(OpenUpward ? "menu-panel-up" : null) shadow-xl shadow-opacity-100 p-0 overflow-hidden" style="width: min(22rem, 92vw); --bs-menu-max-height: min(60vh, 32rem);">
+    </MenuButton>
+    <Menu Panel="true" Upward="OpenUpward" Class="p-0 overflow-hidden" style="width: min(22rem, 92vw); --bs-menu-max-height: min(60vh, 32rem);">
         @* The same header as the Queue panel beside it. *@
-        <div class="d-flex align-items-center gap-3 p-5 border-bottom flex-shrink-0">
+        <Inline Gap="Space.Small" Class="p-5 border-bottom flex-shrink-0">
             <h2 class="mb-0 me-auto">Notifications</h2>
             @if (_history.Count > 0)
             {
-                <button class="btn-link btn-sm fg-secondary p-0 text-decoration-none" @onclick="NotificationService.ClearHistory">
-                    Clear all
-                </button>
+                <Button Text="Clear all" Variant="ButtonVariant.Ghost" Tone="Tone.Secondary" Size="ButtonSize.Small" Class="p-0" OnClick="NotificationService.ClearHistory" />
             }
-        </div>
+        </Inline>
         @if (_history.Count == 0)
         {
-            <div class="d-flex flex-column align-items-center p-7 fg-secondary">
-                <i class="bi bi-bell-slash mb-3 fs-3xl opacity-50"></i>
-                <span class="small">No notifications yet</span>
-            </div>
+            <Stack Align="Align.Center" Class="p-7 fg-secondary">
+                <Icon Name="bell-slash" Class="mb-3 fs-3xl opacity-50" />
+                <Note Tone="Tone.Default">No notifications yet</Note>
+            </Stack>
         }
         else
         {
             <div class="overflow-y-auto overscroll-contain min-h-0 divide-y">
                 @foreach (var notification in _history)
                 {
-                    <button type="button" class="menu-item notification-history-item align-items-start text-wrap rounded-0 px-5 py-3"
-                            @onclick="() => OpenNotification(notification)">
-                        <i class="@notification.IconClass mt-1 small"></i>
+                    <MenuItem Class="notification-history-item align-items-start text-wrap rounded-0 px-5 py-3"
+                            OnClick="() => OpenNotification(notification)">
+                        <Icon Name="@notification.Icon" Tone="notification.Tone" Class="mt-1 small" />
                         <span class="flex-grow-1 min-w-0">
-                            <span class="d-flex align-items-baseline justify-content-between gap-3">
-                                <span class="fw-medium small text-truncate">@notification.Title</span>
+                            <Inline As="span" Gap="Space.Small" Align="Align.Baseline" Justify="Justify.Between">
+                                <Note Tone="Tone.Default" Truncate="true" Class="fw-medium">@notification.Title</Note>
                                 <span class="fg-secondary flex-shrink-0 text-xs">@notification.CreatedAt.FormatRelativeToNow()</span>
-                            </span>
-                            <span class="d-block small fg-secondary text-break">@notification.Message</span>
+                            </Inline>
+                            <Note Tone="Tone.Secondary" Break="true" Class="d-block">@notification.Message</Note>
                             @if (notification.HasAction)
                             {
-                                <span class="d-block small mt-1 fg-primary fw-medium">@notification.ActionLabel</span>
+                                <Note Tone="Tone.Primary" Class="d-block mt-1 fw-medium">@notification.ActionLabel</Note>
                             }
                         </span>
-                    </button>
+                    </MenuItem>
                 }
             </div>
         }
-    </div>
+    </Menu>
 </div>
 
 @code {

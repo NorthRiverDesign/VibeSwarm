@@ -5,30 +5,25 @@
 	<Trailing>
 		@if (Profile.IsProviderDefault)
 		{
-			<span class="small fg-2 flex-shrink-0">Default</span>
+			<Note Tone="Tone.Faint" Class="flex-shrink-0">Default</Note>
 		}
 	</Trailing>
 	<ChildContent>
-		<dl class="d-flex flex-column gap-3 small mb-0">
+		<FactList>
 			@foreach (var (label, value) in Facts)
 			{
-				<div class="d-flex justify-content-between gap-5">
-					<dt class="fw-normal fg-1 flex-shrink-0">@label</dt>
-					<dd class="mb-0 text-end text-break">@value</dd>
-				</div>
+				<Fact Label="@label">@value</Fact>
 			}
-		</dl>
+		</FactList>
 
-		<div class="d-flex align-items-center gap-3">
-			<button type="button" class="btn-sm btn-solid theme-secondary" @onclick="() => OnEdit.InvokeAsync(Profile)">Edit</button>
+		<Inline Gap="Space.Small">
+			<Button Text="Edit" Size="ButtonSize.Small" OnClick="() => OnEdit.InvokeAsync(Profile)" />
 			@if (!Profile.IsProviderDefault)
 			{
-				<button type="button" class="btn-sm btn-solid theme-secondary" @onclick="() => OnMakeDefault.InvokeAsync(Profile)">Make default</button>
-				<button type="button" class="btn-sm btn-link fg-danger text-decoration-none px-0 ms-auto" @onclick="() => OnDelete.InvokeAsync(Profile)">
-					<i class="bi bi-trash"></i>Delete
-				</button>
+				<Button Text="Make default" Size="ButtonSize.Small" OnClick="() => OnMakeDefault.InvokeAsync(Profile)" />
+				<Button Icon="trash" Text="Delete" Variant="ButtonVariant.Link" Tone="Tone.Danger" Size="ButtonSize.Small" Class="ms-auto" OnClick="() => OnDelete.InvokeAsync(Profile)" />
 			}
-		</div>
+		</Inline>
 	</ChildContent>
 </ListRow>
 

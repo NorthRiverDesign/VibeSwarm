@@ -1,32 +1,14 @@
 
 <div class="px-5 py-3">
-	<div class="small text-uppercase fg-secondary fw-semibold mb-3">Theme</div>
-	<div class="btn-group btn-group-sm d-flex" role="group" aria-label="Theme selector">
-		<button type="button"
-				class="@GetButtonClass(ThemePreference.Light)"
-				aria-pressed="@(SelectedTheme == ThemePreference.Light)"
-				disabled="@IsLoading"
-				@onclick="() => SelectThemeAsync(ThemePreference.Light)">
-			<i class="bi bi-sun-fill"></i>
-			<span>Light</span>
-		</button>
-		<button type="button"
-				class="@GetButtonClass(ThemePreference.Dark)"
-				aria-pressed="@(SelectedTheme == ThemePreference.Dark)"
-				disabled="@IsLoading"
-				@onclick="() => SelectThemeAsync(ThemePreference.Dark)">
-			<i class="bi bi-moon-stars-fill"></i>
-			<span>Dark</span>
-		</button>
-		<button type="button"
-				class="@GetButtonClass(ThemePreference.System)"
-				aria-pressed="@(SelectedTheme == ThemePreference.System)"
-				disabled="@IsLoading"
-				@onclick="() => SelectThemeAsync(ThemePreference.System)">
-			<i class="bi bi-circle-half"></i>
-			<span>System</span>
-		</button>
-	</div>
+	<Note As="div" Tone="Tone.Secondary" Class="text-uppercase fw-semibold mb-3">Theme</Note>
+	<ButtonGroup Class="d-flex" aria-label="Theme selector">
+		<Button Icon="sun-fill" Text="Light" Selected="@(SelectedTheme == ThemePreference.Light)" Class="flex-fill" Disabled="@IsLoading"
+				OnClick="() => SelectThemeAsync(ThemePreference.Light)" />
+		<Button Icon="moon-stars-fill" Text="Dark" Selected="@(SelectedTheme == ThemePreference.Dark)" Class="flex-fill" Disabled="@IsLoading"
+				OnClick="() => SelectThemeAsync(ThemePreference.Dark)" />
+		<Button Icon="circle-half" Text="System" Selected="@(SelectedTheme == ThemePreference.System)" Class="flex-fill" Disabled="@IsLoading"
+				OnClick="() => SelectThemeAsync(ThemePreference.System)" />
+	</ButtonGroup>
 </div>
 
 @code {
@@ -38,12 +20,6 @@
 
 	[Parameter]
 	public EventCallback<ThemePreference> OnThemeSelected { get; set; }
-
-	private string GetButtonClass(ThemePreference theme)
-	{
-		var isSelected = SelectedTheme == theme;
-		return $"btn-solid {(isSelected ? "theme-primary" : "theme-secondary")} flex-fill";
-	}
 
 	private Task SelectThemeAsync(ThemePreference theme) => OnThemeSelected.InvokeAsync(theme);
 }

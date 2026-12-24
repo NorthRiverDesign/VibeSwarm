@@ -6,57 +6,58 @@
 @* A folder's Manager tab: inference reads every project in the folder and writes a report on where
    things stand. Reports are kept, and a run can build on an earlier one. *@
 
-<div class="d-flex flex-column gap-7">
-	<div class="d-flex flex-column gap-5">
-		<p class="small fg-1 mb-0">
+<Stack Gap="Space.Large">
+	<Stack Gap="Space.Medium">
+		<Note As="p" Class="mb-0">
 			The manager reads each project's queued ideas, running and recent jobs, and recent commits, then
 			writes a report on where things stand and what to do next.
-		</p>
+		</Note>
 
 		@if (!_isLoadingModel && _model == null)
 		{
-			<div class="alert theme-warning mb-0" role="alert">
+			<Alert Tone="Tone.Warning" ShowIcon="false" Class="mb-0">
 				<span>No inference model is set up. Add a provider on the <a href="/inference">Inference</a> page to run the manager.</span>
-			</div>
+			</Alert>
 		}
 
-		<div class="form-field">
-			<label for="folder-manager-notes" class="form-label">Anything to look at? <span class="fg-2">(optional)</span></label>
-			<textarea id="folder-manager-notes" class="form-control textarea-autogrow" rows="3"
-					  maxlength="@ValidationLimits.FolderManagerNotesMaxLength" placeholder="e.g. Are we ready to release?"
-					  @bind="_notes" @bind:event="oninput" disabled="@_isRunning"></textarea>
-		</div>
+		<Field For="folder-manager-notes" Grid="true" Class="">
+			<LabelContent>Anything to look at? <Toned Tone="Tone.Faint">(optional)</Toned></LabelContent>
+			<ChildContent>
+				<TextAreaInput id="folder-manager-notes" AutoGrow="true" rows="3"
+							   maxlength="@ValidationLimits.FolderManagerNotesMaxLength" placeholder="e.g. Are we ready to release?"
+							   @bind-Value="_notes" Immediate="true" disabled="@_isRunning" />
+			</ChildContent>
+		</Field>
 
 		@if (_reports.Count > 0)
 		{
-			<div class="form-field">
-				<label for="folder-manager-continue" class="form-label">Build on</label>
-				<select id="folder-manager-continue" class="form-control" @bind="ContinueFromValue" disabled="@_isRunning">
+			<Field Label="Build on" For="folder-manager-continue" Grid="true" Class="">
+				<SelectInput id="folder-manager-continue" @bind-Value="ContinueFromValue" disabled="@_isRunning">
 					<option value="">Nothing, start fresh</option>
 					@foreach (var report in _reports)
 					{
 						<option value="@report.Id">Report from @report.CreatedAt.FormatDateTimeShort()</option>
 					}
-				</select>
-			</div>
+				</SelectInput>
+			</Field>
 		}
 
 		@if (!string.IsNullOrEmpty(_error))
 		{
-			<Alert Type="Alert.AlertType.Danger" Message="@_error" Class="mb-0" />
+			<Alert Tone="Tone.Danger" Message="@_error" Class="mb-0" />
 		}
 
-		<div class="d-flex flex-wrap align-items-center gap-3">
-			<ActionButton Icon="clipboard-data" Text="@(_isRunning ? "Writing report…" : "Run manager")" Style="ActionButton.ButtonStyle.Primary"
+		<Inline Gap="Space.Small" Wrap="true">
+			<Button Icon="clipboard-data" Text="@(_isRunning ? "Writing report…" : "Run manager")" Tone="Tone.Primary"
 						  IsLoading="@_isRunning" Disabled="@(ProjectCount == 0 || _model == null)" OnClick="RunAsync" />
 			@if (_model != null)
 			{
-				<span id="folder-manager-model" class="small fg-2 min-w-0 text-truncate">Uses @_model</span>
+				<Note id="folder-manager-model" Tone="Tone.Faint" Truncate="true" Class="min-w-0">Uses @_model</Note>
 			}
-		</div>
-	</div>
+		</Inline>
+	</Stack>
 
-	<section class="d-flex flex-column gap-3">
+	<Stack As="section" Gap="Space.Small">
 		<SectionHeader Title="Reports" />
 		@if (_isLoadingReports)
 		{
@@ -64,7 +65,7 @@
 		}
 		else
 		{
-			<div class="list-group rounded-9">
+			<GroupedList>
 				@foreach (var (report, index) in _reports.Select((report, index) => (report, index)))
 				{
 					<ListRow @key="report.Id" Icon="clipboard-data" Title="@report.CreatedAt.FormatDateTimeShort()"
@@ -73,74 +74,53 @@
 						<dl class="small mb-0 d-flex flex-column gap-1">
 							@if (!string.IsNullOrWhiteSpace(report.Notes))
 							{
-								<div class="d-flex justify-content-between gap-5">
-									<dt class="fw-normal fg-1 flex-shrink-0">Asked</dt>
-									<dd class="mb-0 text-end text-break">@report.Notes</dd>
-								</div>
+								<Fact Label="Asked">@report.Notes</Fact>
 							}
 							@if (report.PreviousReportId.HasValue)
 							{
-								<div class="d-flex justify-content-between gap-5">
-									<dt class="fw-normal fg-1 flex-shrink-0">Built on</dt>
-									<dd class="mb-0 text-end">@PreviousReportLabel(report.PreviousReportId.Value)</dd>
-								</div>
+								<Fact Label="Built on">@PreviousReportLabel(report.PreviousReportId.Value)</Fact>
 							}
 							@if (!string.IsNullOrWhiteSpace(report.ProjectNames))
 							{
-								<div class="d-flex justify-content-between gap-5">
-									<dt class="fw-normal fg-1 flex-shrink-0">Projects</dt>
-									<dd class="mb-0 text-end text-break">@report.ProjectNames</dd>
-								</div>
+								<Fact Label="Projects">@report.ProjectNames</Fact>
 							}
 							@if (!string.IsNullOrWhiteSpace(report.ModelId))
 							{
-								<div class="d-flex justify-content-between gap-5">
-									<dt class="fw-normal fg-1 flex-shrink-0">Model</dt>
-									<dd class="mb-0 text-end text-break">@report.ModelId on @report.ProviderName</dd>
-								</div>
+								<Fact Label="Model">@report.ModelId on @report.ProviderName</Fact>
 							}
 							@if (ReportTokens(report) is { } tokens)
 							{
-								<div class="d-flex justify-content-between gap-5">
-									<dt class="fw-normal fg-1 flex-shrink-0">Tokens</dt>
-									<dd class="mb-0 text-end">@tokens</dd>
-								</div>
+								<Fact Label="Tokens">@tokens</Fact>
 							}
 							@if (report.DurationMs is { } durationMs)
 							{
-								<div class="d-flex justify-content-between gap-5">
-									<dt class="fw-normal fg-1 flex-shrink-0">Time</dt>
-									<dd class="mb-0 text-end">@TokenHelper.FormatDuration(TimeSpan.FromMilliseconds(durationMs))</dd>
-								</div>
+								<Fact Label="Time">@TokenHelper.FormatDuration(TimeSpan.FromMilliseconds(durationMs))</Fact>
 							}
 							@if (ReportCost(report) is { } cost)
 							{
-								<div class="d-flex justify-content-between gap-5">
-									<dt class="fw-normal fg-1 flex-shrink-0">Cost</dt>
-									<dd class="mb-0 text-end">@cost</dd>
-								</div>
+								<Fact Label="Cost">@cost</Fact>
 							}
 						</dl>
-						<div class="d-flex flex-wrap align-items-center gap-5">
-							<button type="button" class="btn-outline theme-secondary btn-sm" disabled="@_isRunning"
-									@onclick="() => BuildOn(report)">Build on this report</button>
-							<button type="button" class="btn-sm btn-link fg-danger text-decoration-none px-0 ms-auto"
-									@onclick="() => ConfirmDelete(report)">Delete</button>
-						</div>
+						<Inline Gap="Space.Medium" Wrap="true">
+							<Button Text="Build on this report" Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Disabled="@_isRunning"
+									OnClick="() => BuildOn(report)" />
+							<Button Text="Delete" Variant="ButtonVariant.Link" Tone="Tone.Danger" Size="ButtonSize.Small" Class="ms-auto"
+									OnClick="() => ConfirmDelete(report)" />
+						</Inline>
 					</ListRow>
 				}
 				@if (_reports.Count == 0)
 				{
-					<div class="list-group-item small fg-1 py-5">
+					<ListItem Layout="ListItemLayout.Block" Class="small fg-1 py-5">
 						@(ProjectCount == 0
 							? "No reports yet. Add projects to this folder, then run the manager."
 							: "No reports yet. Run the manager to write the first one.")
-					</div>
+					</ListItem>
 				}
-			</div>
+			</GroupedList>
 		}
-	</section>
-</div>
+	</Stack>
+</Stack>
 
 <ConfirmationModal @bind-IsVisible="_showDeleteModal" Title="Delete report"
 				   Message="@($"Delete the report from {_reportBeingDeleted?.CreatedAt.FormatDateTimeShort()}?")"

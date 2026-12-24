@@ -11,134 +11,114 @@
 @using VibeSwarm.Shared.Validation
 @implements IAsyncDisposable
 
-<div class="d-flex flex-column gap-7">
+<Stack Gap="Space.Large">
 	@if (_suggestResult != null)
 	{
-		<div class="d-flex align-items-start gap-3 rounded-5 border px-5 py-3 @GetSuggestResultContainerClass()">
-			<i class="bi @(_suggestResult.Success ? "bi-stars" : "bi-exclamation-triangle") mt-1"></i>
+		<Inline Gap="Space.Small" Align="Align.Start" Class="@($"rounded-5 border px-5 py-3 {GetSuggestResultContainerClass()}")">
+			<Icon Name="@(_suggestResult.Success ? "stars" : "exclamation-triangle")" Class="mt-1" />
 			<div class="flex-grow-1 min-w-0">
-				<div class="small fw-medium">@_suggestResult.Message</div>
+				<Note As="div" Tone="Tone.Default" Class="fw-medium">@_suggestResult.Message</Note>
 				@if (!string.IsNullOrEmpty(_suggestResult.ErrorDetail) && !_suggestResult.Success)
 				{
-					<div class="small fg-1 font-monospace mt-1">
+					<Note As="div" Mono="true" Class="mt-1">
 						@_suggestResult.ErrorDetail[..Math.Min(200, _suggestResult.ErrorDetail.Length)]
-					</div>
+					</Note>
 				}
 			</div>
-			<button type="button" class="btn-close" @onclick="() => _suggestResult = null"
-					aria-label="Dismiss suggestion status"></button>
-		</div>
+			<CloseButton OnClick="() => _suggestResult = null"
+					Label="Dismiss suggestion status" />
+		</Inline>
 	}
 
-	<div class="d-flex flex-column gap-3">
-		<div class="card composer-card rounded-9">
-			<div class="d-flex align-items-end gap-3 p-3">
+	<Stack Gap="Space.Small">
+		<Card Class="composer-card rounded-9">
+			<Inline Gap="Space.Small" Align="Align.End" Class="p-3">
 				<div class="flex-shrink-0">
-					<button type="button" class="btn-link fg-1 rounded-circle p-0 icon-button-round"
-							data-bs-toggle="menu" data-bs-placement="bottom-start" aria-expanded="false" title="Attach, suggest or create a job" aria-label="More ways to add work">
+					<MenuButton Variant="ButtonVariant.Ghost" Tone="Tone.Muted" Shape="ButtonShape.Round" Placement="bottom-start" title="Attach, suggest or create a job" aria-label="More ways to add work">
 						@if (IsSuggestingIdeas)
 						{
-							<span class="spinner-border spinner-sm" role="status" aria-hidden="true"></span>
+							<Spinner aria-hidden="true" />
 						}
 						else
 						{
-							<i class="bi bi-plus-circle fs-lg"></i>
+							<Icon Name="plus-circle" Class="fs-lg" />
 						}
-					</button>
-					<div class="menu">
-						<label class="menu-item m-0" for="@_fileInputId" title="Attach files from the host filesystem">
-							<i class="bi bi-paperclip"></i>Attach files
-						</label>
+					</MenuButton>
+					<Menu>
+						<MenuItem Icon="paperclip" Text="Attach files" For="@_fileInputId" title="Attach files from the host filesystem" />
 						@if (CanSuggestIdeas)
 						{
-							<button type="button" class="menu-item" @onclick="OpenSuggestIdeasModal"
-									disabled="@(IsSuggestingIdeas || IsProcessingActive)" title="Suggest ideas from the codebase">
-								<i class="bi bi-stars"></i>Suggest ideas
-							</button>
+							<MenuItem Icon="stars" Text="Suggest ideas" OnClick="OpenSuggestIdeasModal"
+									Disabled="@(IsSuggestingIdeas || IsProcessingActive)" title="Suggest ideas from the codebase" />
 						}
 						@if (OnRunTemplate.HasDelegate || OnCreateJob.HasDelegate)
 						{
-							<hr class="menu-divider">
+							<MenuDivider />
 						}
 						@if (OnRunTemplate.HasDelegate)
 						{
-							<button type="button" class="menu-item" @onclick="OnRunTemplate" title="Queue one of your saved templates on this project">
-								<i class="bi bi-file-earmark-play"></i>Run a template…
-							</button>
+							<MenuItem Icon="file-earmark-play" Text="Run a template…" OnClick="OnRunTemplate" title="Queue one of your saved templates on this project" />
 						}
 						@if (OnCreateJob.HasDelegate)
 						{
-							<button type="button" class="menu-item" @onclick="OnCreateJob"
-									title="@(HasActiveJobs ? "Create a job with its own provider, model and branch. It will be queued behind the current run." : "Create a job with its own provider, model and branch")">
-								<i class="bi bi-sliders"></i>New job with options…
-							</button>
+							<MenuItem Icon="sliders" Text="New job with options…" OnClick="OnCreateJob"
+									title="@(HasActiveJobs ? "Create a job with its own provider, model and branch. It will be queued behind the current run." : "Create a job with its own provider, model and branch")" />
 						}
-					</div>
+					</Menu>
 				</div>
 				<InputFile id="@_fileInputId" class="d-none" multiple OnChange="HandleFileSelection" />
-				<textarea class="form-control textarea-autogrow border-0 shadow-none bg-transparent px-1" id="@_textareaId" rows="3"
+				<textarea class="@Css.Control textarea-autogrow border-0 shadow-none bg-transparent px-1" id="@_textareaId" rows="3"
 						  placeholder="Add an idea…" aria-label="New idea"
 						  @bind="NewIdeaDescription" @bind:event="oninput" @bind:after="ScheduleDraftSync" @onblur="FlushDraftSyncAsync" @onkeypress="HandleKeyPress"
 						  @ref="_newIdeaTextarea"
 						  maxlength="@ValidationLimits.IdeaDescriptionMaxLength"></textarea>
-				<button type="button" class="btn-solid theme-primary rounded-circle p-0 icon-button-round flex-shrink-0"
-						@onclick="AddIdea" disabled="@(!CanAddIdea)" title="Add idea" aria-label="Add idea">
-					@if (IsAddingIdea)
-					{
-						<span class="spinner-border spinner-sm" role="status" aria-hidden="true"></span>
-					}
-					else
-					{
-						<i class="bi bi-arrow-up"></i>
-					}
-				</button>
-			</div>
+				<Button Icon="arrow-up" IsLoading="IsAddingIdea" Tone="Tone.Primary" Shape="ButtonShape.Round" Class="flex-shrink-0"
+						OnClick="AddIdea" Disabled="@(!CanAddIdea)" title="Add idea" aria-label="Add idea" />
+			</Inline>
 
 		@if (_pendingAttachments.Any())
 		{
-			<div class="d-flex flex-wrap gap-3 px-5 pb-5">
+			<Inline Gap="Space.Small" Align="Align.Stretch" Wrap="true" Class="px-5 pb-5">
 				@foreach (var attachment in _pendingAttachments.Select((item, index) => (item, index)))
 				{
 					var attachmentIndex = attachment.index;
-					<span class="badge theme-secondary gap-3 p-1">
+					<Badge Tone="Tone.Secondary" Class="gap-3 p-1">
 						@if (TryGetAttachmentPreviewDataUrl(attachment.item, out var previewDataUrl))
 						{
 							<img src="@previewDataUrl" alt="@attachment.item.FileName" class="rounded object-fit-cover attachment-thumb-sm" />
 						}
 						else
 						{
-							<i class="bi bi-paperclip"></i>
+							<Icon Name="paperclip" />
 						}
 						<span class="text-truncate max-w-100">@attachment.item.FileName</span>
-						<button type="button" class="btn-close " @onclick="() => RemovePendingAttachment(attachmentIndex)" aria-label="Remove"></button>
-					</span>
+						<CloseButton OnClick="() => RemovePendingAttachment(attachmentIndex)" Label="Remove" />
+					</Badge>
 				}
-			</div>
+			</Inline>
 		}
 
-		</div>
+		</Card>
 
 		@if (IsNearLengthLimit || !string.IsNullOrWhiteSpace(AddIdeaValidationMessage))
 		{
-			<div class="d-flex flex-wrap align-items-center gap-3 px-3 small">
+			<Inline Gap="Space.Small" Wrap="true" Class="px-3 small">
 				@if (!string.IsNullOrWhiteSpace(AddIdeaValidationMessage))
 				{
-					<span class="fg-danger"><i class="bi bi-exclamation-circle me-1"></i>@AddIdeaValidationMessage</span>
+					<Toned Tone="Tone.Danger"><Icon Name="exclamation-circle" Class="me-1" />@AddIdeaValidationMessage</Toned>
 				}
 				@if (IsNearLengthLimit)
 				{
 					<span class="ms-auto font-monospace @(IsOverLength ? "fg-warning" : "fg-1")">@GetIdeaLengthSummary(NewIdeaDescription)</span>
 				}
-			</div>
+			</Inline>
 		}
 
 		@if (!HasDefaultProvider)
 		{
-			<a class="btn-sm btn-solid theme-warning" href="/providers">
-				<i class="bi bi-plug"></i>Set default provider
-			</a>
+			<Button Icon="plug" Text="Set default provider" Tone="Tone.Warning" Size="ButtonSize.Small" Href="/providers" />
 		}
-	</div>
+	</Stack>
 
 	@RunningContent
 
@@ -151,48 +131,28 @@
 	}
 	else
 	{
-		<section class="d-flex flex-column gap-3" aria-label="Up next">
-			<div class="d-flex align-items-center gap-5 px-1">
+		<Stack As="section" Gap="Space.Small" aria-label="Up next">
+			<Inline Gap="Space.Medium" Class="px-1">
 				<h2 class="text-eyebrow mb-0 me-auto">@UpNextTitle</h2>
 				@if (IsPageLoading)
 				{
-					<span class="spinner-border spinner-sm fg-1" role="status" aria-label="Refreshing ideas"></span>
+					<Spinner Tone="Tone.Muted" Label="Refreshing ideas" />
 				}
 				@if (IsProcessingActive)
 				{
-					<span class="small fg-1" title="@ActiveProcessingMessage">Running automatically</span>
-					<button type="button" class="btn-sm btn-link fg-danger text-decoration-none fw-medium px-0"
-							@onclick="OnStopProcessing" disabled="@IsTogglingProcessing" title="Stop running ideas automatically">
-						@if (IsTogglingProcessing)
-						{
-							<span class="spinner-border spinner-sm me-1" role="status" aria-hidden="true"></span>
-						}
-						else
-						{
-							<i class="bi bi-stop-fill"></i>
-						}
-						Stop
-					</button>
+					<Note title="@ActiveProcessingMessage">Running automatically</Note>
+					<Button Icon="stop-fill" Text="Stop" IsLoading="IsTogglingProcessing" Variant="ButtonVariant.Link" Tone="Tone.Danger" Size="ButtonSize.Small" Class="fw-medium"
+							OnClick="OnStopProcessing" title="Stop running ideas automatically" />
 				}
 				else
 				{
-					<button type="button" class="btn-sm btn-link fg-success text-decoration-none fw-medium px-0"
-							@onclick="OpenStartAllModal"
-							disabled="@(IsTogglingProcessing || !HasDefaultProvider || UnprocessedIdeasCount == 0)"
-							title="@GetStartAllTooltip()">
-						@if (IsTogglingProcessing)
-						{
-							<span class="spinner-border spinner-sm me-1" role="status" aria-hidden="true"></span>
-						}
-						else
-						{
-							<i class="bi bi-play-fill"></i>
-						}
-						Run all
-					</button>
+					<Button Icon="play-fill" Text="Run all" IsLoading="IsTogglingProcessing" Variant="ButtonVariant.Link" Tone="Tone.Success" Size="ButtonSize.Small" Class="fw-medium"
+							OnClick="OpenStartAllModal"
+							Disabled="@(IsTogglingProcessing || !HasDefaultProvider || UnprocessedIdeasCount == 0)"
+							title="@GetStartAllTooltip()" />
 				}
-			</div>
-			<ul class="list-group rounded-9">
+			</Inline>
+			<GroupedList As="ul">
 				@foreach (var idea in VisibleIdeas)
 				{
 					<IdeaListItem @key="idea.Id" Idea="idea" IsProcessing="@IsIdeaProcessing(idea.Id)"
@@ -204,12 +164,12 @@
 							  OnDelete="@(() => OnDeleteIdea.InvokeAsync(idea.Id))" OnSaveEdit="HandleIdeaEdit"
 							  OnStopJob="@(() => HandleStopJob(idea))" />
 				}
-			</ul>
+			</GroupedList>
 			<PaginationControls PageNumber="@CurrentPage" PageSize="@PageSize" TotalCount="@TotalIdeasCount"
 								IsLoading="@IsPageLoading" OnPreviousPage="OnPreviousPage" OnNextPage="OnNextPage" />
-		</section>
+		</Stack>
 	}
-</div>
+</Stack>
 	@* Copy Idea Modal *@
 	<ProjectTransferModal @bind-IsVisible="ShowCopyModal" IdeaDescription="@(SelectedIdea?.Description ?? "")"
 						  ExcludeProjectId="@CurrentProjectId" AvailableProjects="@AvailableProjects" IsMove="false"
@@ -232,13 +192,13 @@
 				@if (IsGitRepository)
 				{
 					<div class="mb-3">
-						<label for="startAllAutoCommit" class="form-label fw-medium">Auto-Commit Mode</label>
-						<select id="startAllAutoCommit" class="form-control" @bind="_startAllAutoCommitMode">
+						<FieldLabel For="startAllAutoCommit" Class="fw-medium">Auto-Commit Mode</FieldLabel>
+						<SelectInput id="startAllAutoCommit" @bind-Value="_startAllAutoCommitMode">
 							<option value="@AutoCommitMode.Off">Off - Manual commit required</option>
 							<option value="@AutoCommitMode.CommitOnly">Commit Only - Auto-commit after job completion</option>
 							<option value="@AutoCommitMode.CommitAndPush">Commit & Push - Auto-commit and push</option>
-						</select>
-						<div class="form-text">Controls what happens after each job completes.</div>
+						</SelectInput>
+						<HelpText>Controls what happens after each job completes.</HelpText>
 					</div>
 				}
 
@@ -247,14 +207,14 @@
 							   OnSelected="profile => _startAllProfileId = profile?.Id" />
 			</ChildContent>
 			<FooterContent>
-				<button type="button" class="btn-solid theme-secondary" @onclick="CloseStartAllModal">Cancel</button>
-				<button type="button" class="btn-solid theme-success" @onclick="ConfirmStartAll" disabled="@IsTogglingProcessing">
+				<Button Text="Cancel" OnClick="CloseStartAllModal" />
+				<Button Tone="Tone.Success" OnClick="ConfirmStartAll" Disabled="@IsTogglingProcessing">
 					@if (IsTogglingProcessing)
 					{
-						<span class="spinner-border spinner-sm me-1" role="status"></span>
+						<Spinner Class="me-1" />
 					}
-					<i class="bi bi-play-fill"></i>Start All
-				</button>
+					<Icon Name="play-fill" />Start All
+				</Button>
 			</FooterContent>
 		</ModalDialog>
 

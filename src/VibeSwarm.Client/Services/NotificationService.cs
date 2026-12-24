@@ -1,3 +1,5 @@
+using VibeSwarm.Client.Components.Common.Primitives;
+
 namespace VibeSwarm.Client.Services;
 
 public class NotificationService
@@ -168,13 +170,22 @@ public class ToastNotification
 	public string? ActionUrl { get; set; }
 	public bool HasAction => !string.IsNullOrWhiteSpace(ActionLabel) && !string.IsNullOrWhiteSpace(ActionUrl);
 
-	public string IconClass => Type switch
+	public string Icon => Type switch
 	{
-		NotificationType.Success => "bi bi-check-circle-fill fg-success",
-		NotificationType.Error => "bi bi-x-circle-fill fg-danger",
-		NotificationType.Warning => "bi bi-exclamation-triangle-fill fg-warning",
-		NotificationType.Info => "bi bi-info-circle-fill fg-info",
-		_ => "bi bi-bell-fill"
+		NotificationType.Success => "check-circle-fill",
+		NotificationType.Error => "x-circle-fill",
+		NotificationType.Warning => "exclamation-triangle-fill",
+		NotificationType.Info => "info-circle-fill",
+		_ => "bell-fill"
+	};
+
+	public Tone Tone => Type switch
+	{
+		NotificationType.Success => Tone.Success,
+		NotificationType.Error => Tone.Danger,
+		NotificationType.Warning => Tone.Warning,
+		NotificationType.Info => Tone.Info,
+		_ => Tone.Default
 	};
 }
 

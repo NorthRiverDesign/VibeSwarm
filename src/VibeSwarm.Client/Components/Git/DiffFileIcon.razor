@@ -1,0 +1,19 @@
+@* What happened to a file in a diff: added, deleted or changed. *@
+
+@if (File.IsNew)
+{
+	<Icon Name="file-earmark-plus" Tone="Tone.Success" Class="flex-shrink-0" title="New file" />
+}
+else if (File.IsDeleted)
+{
+	<Icon Name="file-earmark-minus" Tone="Tone.Danger" Class="flex-shrink-0" title="Deleted file" />
+}
+else
+{
+	<Icon Name="file-earmark-diff" Tone="Tone.Warning" Class="flex-shrink-0" title="Modified file" />
+}
+
+@code {
+	[Parameter, EditorRequired]
+	public DiffFile File { get; set; } = null!;
+}

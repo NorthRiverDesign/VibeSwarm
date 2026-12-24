@@ -20,7 +20,7 @@
 	}
 	else if (_loadError != null)
 	{
-		<Alert Type="Alert.AlertType.Danger">@_loadError</Alert>
+		<Alert Tone="Tone.Danger">@_loadError</Alert>
 	}
 	else
 	{
@@ -29,21 +29,21 @@
 }
 else
 {
-	<div class="d-flex flex-column gap-7">
-		<section class="list-group rounded-9" aria-label="Summary" data-testid="swarm-run-summary">
-			<div class="list-group-item d-flex flex-column gap-3 py-5">
-				<div class="d-flex align-items-center gap-3 min-w-0">
+	<Stack Gap="Space.Large">
+		<GroupedList As="section" aria-label="Summary" data-testid="swarm-run-summary">
+			<ListItem Layout="ListItemLayout.Stack" Gap="Space.Small" Class="py-5">
+				<Inline Gap="Space.Small" Class="min-w-0">
 					@if (Run.Status == SwarmRunStatus.Running)
 					{
 						<span class="live-dot flex-shrink-0"></span>
 					}
 					else
 					{
-						<i class="bi @StatusIcon flex-shrink-0 @StatusClass"></i>
+						<Icon Name="@StatusIcon" Tone="StatusTone" Class="flex-shrink-0" />
 					}
-					<span class="fw-semibold me-auto @StatusClass">@StatusText</span>
-					<span class="small fg-1 tabular-nums flex-shrink-0">@TimingLabel</span>
-				</div>
+					<Toned Tone="StatusTone" Strong="true" Class="me-auto">@StatusText</Toned>
+					<Note Class="tabular-nums flex-shrink-0">@TimingLabel</Note>
+				</Inline>
 				@if (!string.IsNullOrWhiteSpace(Run.Goal))
 				{
 					<p class="mb-0 text-break white-space-pre-wrap">@Run.Goal</p>
@@ -51,148 +51,138 @@ else
 				<SwarmRunProgress Run="Run" />
 				@if (!string.IsNullOrWhiteSpace(Run.StatusMessage))
 				{
-					<p class="small fg-emphasis-warning mb-0"><i class="bi bi-hourglass-split me-1"></i>@Run.StatusMessage</p>
+					<Note As="p" Tone="Tone.Attention" Class="mb-0"><Icon Name="hourglass-split" Class="me-1" />@Run.StatusMessage</Note>
 				}
 				@if (!string.IsNullOrWhiteSpace(Run.StopReason) && Run.Status != SwarmRunStatus.Running)
 				{
-					<p class="small fg-1 mb-0">@Run.StopReason@(Run.Status == SwarmRunStatus.Stopping ? " Finishing the agents still working." : "")</p>
+					<Note As="p" Class="mb-0">@Run.StopReason@(Run.Status == SwarmRunStatus.Stopping ? " Finishing the agents still working." : "")</Note>
 				}
-				<p class="small fg-1 mb-0">@SetupLabel</p>
-			</div>
-			<div class="list-group-item d-flex flex-wrap align-items-center gap-3 py-5">
+				<Note As="p" Class="mb-0">@SetupLabel</Note>
+			</ListItem>
+			<ListItem Gap="Space.Small" Class="flex-wrap py-5">
 				@if (Run.Status == SwarmRunStatus.Running)
 				{
-					<button type="button" class="btn-outline theme-secondary" disabled="@_busy" @onclick="PauseAsync">
-						<i class="bi bi-pause-fill"></i>Pause
-					</button>
+					<Button Icon="pause-fill" Text="Pause" Variant="ButtonVariant.Outline" Disabled="@_busy" OnClick="PauseAsync" />
 				}
 				else if (Run.Status == SwarmRunStatus.Paused)
 				{
-					<button type="button" class="btn-outline theme-secondary" disabled="@_busy" @onclick="ResumeAsync">
-						<i class="bi bi-play-fill"></i>Resume
-					</button>
+					<Button Icon="play-fill" Text="Resume" Variant="ButtonVariant.Outline" Disabled="@_busy" OnClick="ResumeAsync" />
 				}
 
 				@if (Run.Status == SwarmRunStatus.Stopping)
 				{
-					<button type="button" class="btn-solid theme-danger ms-auto" disabled="@(_busy || Run.AgentsWorking == 0)" @onclick="() => StopAsync(true)">
-						<i class="bi bi-x-octagon-fill"></i>Cancel working agents
-					</button>
+					<Button Icon="x-octagon-fill" Text="Cancel working agents" Tone="Tone.Danger" Class="ms-auto" Disabled="@(_busy || Run.AgentsWorking == 0)" OnClick="() => StopAsync(true)" />
 				}
 				else if (Run.IsActive)
 				{
-					<button type="button" class="btn-solid theme-danger ms-auto" disabled="@_busy" @onclick="() => StopAsync(false)">
-						<i class="bi bi-stop-fill"></i>Stop
-					</button>
+					<Button Icon="stop-fill" Text="Stop" Tone="Tone.Danger" Class="ms-auto" Disabled="@_busy" OnClick="() => StopAsync(false)" />
 				}
 				else
 				{
-					<a class="btn-outline theme-secondary" href="@($"/swarm?again={Run.Id}")">
-						<i class="bi bi-arrow-repeat"></i>Run again
-					</a>
+					<Button Icon="arrow-repeat" Text="Run again" Variant="ButtonVariant.Outline" Href="@($"/swarm?again={Run.Id}")" />
 				}
-			</div>
-		</section>
+			</ListItem>
+		</GroupedList>
 
 		@if (Run.IsActive)
 		{
-			<section class="d-flex flex-column gap-3" aria-label="Now" data-testid="swarm-run-now">
+			<Stack As="section" Gap="Space.Small" aria-label="Now" data-testid="swarm-run-now">
 				<SectionHeader Title="Now" Subtitle="@NowSubtitle" />
-				<div class="list-group rounded-9">
+				<GroupedList>
 					@foreach (var project in ProjectsWithNotes)
 					{
-						<ListRow @key="project.Id" Icon="@ProjectNoteIcon(project.Note!)" IconClass="fg-emphasis-warning"
+						<ListRow @key="project.Id" Icon="@ProjectNoteIcon(project.Note!)" IconTone="Tone.Attention"
 								 Title="@(project.ProjectName ?? "Project")" Subtitle="@project.Note" Href="@($"/projects/{project.ProjectId}")" />
 					}
 					@foreach (var agent in Working)
 					{
-						<ListRow @key="agent.Id" Icon="@SwarmText.AgentIcon(agent)" IconClass="@SwarmText.AgentIconClass(agent)" Title="@agent.Title"
+						<ListRow @key="agent.Id" Icon="@SwarmText.AgentIcon(agent)" IconTone="@SwarmText.AgentTone(agent)" Title="@agent.Title"
 								 Subtitle="@DescribeWorking(agent)"
 								 Href="@(SwarmText.LinkedJobId(agent) is Guid jobId ? $"/jobs/view/{jobId}" : null)" />
 					}
 					@if (!ProjectsWithNotes.Any() && !Working.Any())
 					{
-						<ListRow Icon="hourglass" IconClass="fg-2" Title="No agent working right now" Subtitle="The swarm starts the next one on its next check, every few seconds." />
+						<ListRow Icon="hourglass" IconTone="Tone.Faint" Title="No agent working right now" Subtitle="The swarm starts the next one on its next check, every few seconds." />
 					}
-				</div>
-			</section>
+				</GroupedList>
+			</Stack>
 		}
 
 		@if (_detail.UpNext.Count > 0)
 		{
-			<section class="d-flex flex-column gap-3" aria-label="@(Run.IsActive ? "Up next" : "Left in the backlog")" data-testid="swarm-run-next">
+			<Stack As="section" Gap="Space.Small" aria-label="@(Run.IsActive ? "Up next" : "Left in the backlog")" data-testid="swarm-run-next">
 				<SectionHeader Title="@(Run.IsActive ? $"Up next ({_detail.UpNext.Count})" : $"Left in the backlog ({_detail.UpNext.Count})")" Subtitle="@UpNextSubtitle" />
-				<div class="list-group rounded-9">
+				<GroupedList>
 					@foreach (var idea in _detail.UpNext)
 					{
-						<ListRow @key="idea.IdeaId" Icon="lightbulb" IconClass="fg-2" Title="@idea.Title"
+						<ListRow @key="idea.IdeaId" Icon="lightbulb" IconTone="Tone.Faint" Title="@idea.Title"
 								 Subtitle="@(MultiProject ? idea.ProjectName : null)" Href="@($"/projects/{idea.ProjectId}")" />
 					}
-				</div>
-			</section>
+				</GroupedList>
+			</Stack>
 		}
 
-		<section class="d-flex flex-column gap-3" aria-label="Landed" data-testid="swarm-run-landed">
+		<Stack As="section" Gap="Space.Small" aria-label="Landed" data-testid="swarm-run-landed">
 			<SectionHeader Title="@($"Landed ({Landed.Count})")" />
-			<div class="list-group rounded-9">
+			<GroupedList>
 				@if (Landed.Count == 0)
 				{
-					<ListRow Icon="check-circle" IconClass="fg-2" Title="Nothing landed yet"
+					<ListRow Icon="check-circle" IconTone="Tone.Faint" Title="Nothing landed yet"
 							 Subtitle="@(Run.IsActive ? "Each agent's work shows here once it is on the branch." : "No agent's work reached the branch.")" />
 				}
 				@foreach (var agent in Landed)
 				{
-					<ListRow @key="agent.Id" Icon="@SwarmText.AgentIcon(agent)" IconClass="fg-success"
+					<ListRow @key="agent.Id" Icon="@SwarmText.AgentIcon(agent)" IconTone="Tone.Success"
 							 Title="@(agent.Summary ?? agent.Title)" Subtitle="@WithProject(agent, SwarmText.DescribeLanded(agent))"
 							 Href="@(agent.JobId is Guid jobId ? $"/jobs/view/{jobId}" : null)" />
 				}
-			</div>
-		</section>
+			</GroupedList>
+		</Stack>
 
 		@if (Missed.Count > 0)
 		{
-			<section class="d-flex flex-column gap-3" aria-label="Didn't land" data-testid="swarm-run-missed">
+			<Stack As="section" Gap="Space.Small" aria-label="Didn't land" data-testid="swarm-run-missed">
 				<SectionHeader Title="@($"Didn't land ({Missed.Count})")" />
-				<div class="list-group rounded-9">
+				<GroupedList>
 					@foreach (var agent in Missed)
 					{
 						var miss = WithProject(agent, SwarmText.DescribeMiss(agent));
-						<ListRow @key="agent.Id" Icon="@SwarmText.AgentIcon(agent)" IconClass="@SwarmText.AgentIconClass(agent)" Title="@agent.Title"
+						<ListRow @key="agent.Id" Icon="@SwarmText.AgentIcon(agent)" IconTone="@SwarmText.AgentTone(agent)" Title="@agent.Title"
 								 Subtitle="@(agent.Outcome == SwarmAgentOutcome.Failed ? null : miss)"
 								 AttentionLine="@(agent.Outcome == SwarmAgentOutcome.Failed ? miss : null)"
 								 Href="@((agent.Outcome == SwarmAgentOutcome.Failed ? agent.MergeJobId ?? agent.JobId : agent.JobId) is Guid jobId ? $"/jobs/view/{jobId}" : null)" />
 					}
-				</div>
-			</section>
+				</GroupedList>
+			</Stack>
 		}
 
-		<section class="d-flex flex-column gap-3" aria-label="Log" data-testid="swarm-run-log">
+		<Stack As="section" Gap="Space.Small" aria-label="Log" data-testid="swarm-run-log">
 			<SectionHeader Title="Log" Subtitle="@LogSubtitle" />
-			<ol class="list-group rounded-9 list-unstyled mb-0">
+			<GroupedList As="ol" Class="list-unstyled mb-0">
 				@foreach (var entry in _detail.Events)
 				{
-					<li @key="entry.Id" class="list-group-item d-flex align-items-start gap-5 py-3">
-						<i class="bi bi-@SwarmText.EventIcon(entry.Kind) flex-shrink-0 @SwarmText.EventIconClass(entry.Kind)"></i>
-						<div class="d-flex flex-column gap-1 flex-grow-1 min-w-0">
-							<div class="d-flex align-items-baseline gap-3 min-w-0">
+					<ListItem @key="entry.Id" As="li" Align="Align.Start" Class="py-3">
+						<Icon Name="@SwarmText.EventIcon(entry.Kind)" Tone="SwarmText.EventTone(entry.Kind)" Class="flex-shrink-0" />
+						<Stack Gap="Space.ExtraSmall" Class="flex-grow-1 min-w-0">
+							<Inline Gap="Space.Small" Align="Align.Baseline" Class="min-w-0">
 								<span class="fw-medium me-auto text-truncate">@SwarmText.EventLabel(entry.Kind)@(MultiProject && entry.ProjectName != null ? $" · {entry.ProjectName}" : "")</span>
-								<span class="small fg-2 tabular-nums flex-shrink-0">@SwarmText.Clock(entry.CreatedAt)</span>
-							</div>
-							<span class="small text-break">@entry.Message</span>
+								<Note Tone="Tone.Faint" Class="tabular-nums flex-shrink-0">@SwarmText.Clock(entry.CreatedAt)</Note>
+							</Inline>
+							<Note Tone="Tone.Default" Break="true">@entry.Message</Note>
 							@if (!string.IsNullOrWhiteSpace(entry.Detail))
 							{
-								<span class="small fg-1 text-break white-space-pre-wrap">@entry.Detail</span>
+								<Note Break="true" Class="white-space-pre-wrap">@entry.Detail</Note>
 							}
 							@if (entry.JobId is Guid jobId)
 							{
 								<a class="small" href="@($"/jobs/view/{jobId}")">Open job</a>
 							}
-						</div>
-					</li>
+						</Stack>
+					</ListItem>
 				}
-			</ol>
-		</section>
-	</div>
+			</GroupedList>
+		</Stack>
+	</Stack>
 }
 
 @code {
@@ -243,17 +233,17 @@ else
 
 	private string StatusIcon => Run.Status switch
 	{
-		SwarmRunStatus.Paused => "bi-pause-circle",
-		SwarmRunStatus.Completed => "bi-check-circle",
-		_ => "bi-stop-circle"
+		SwarmRunStatus.Paused => "pause-circle",
+		SwarmRunStatus.Completed => "check-circle",
+		_ => "stop-circle"
 	};
 
-	private string StatusClass => Run.Status switch
+	private Tone StatusTone => Run.Status switch
 	{
-		SwarmRunStatus.Running when !string.IsNullOrWhiteSpace(Run.StatusMessage) => "fg-emphasis-warning",
-		SwarmRunStatus.Running or SwarmRunStatus.Completed => "fg-success",
-		SwarmRunStatus.Stopping => "fg-danger",
-		_ => "fg-1"
+		SwarmRunStatus.Running when !string.IsNullOrWhiteSpace(Run.StatusMessage) => Tone.Attention,
+		SwarmRunStatus.Running or SwarmRunStatus.Completed => Tone.Success,
+		SwarmRunStatus.Stopping => Tone.Danger,
+		_ => Tone.Muted
 	};
 
 	private string TimingLabel

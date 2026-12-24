@@ -13,49 +13,43 @@
 			<DataAnnotationsValidator />
 			<ValidationSummary class="fg-danger mb-5" />
 
-			<div class="mb-5">
-				<label for="schedule-project" class="form-label">Project</label>
-				<select id="schedule-project" class="form-control" value="@GetProjectValue()" @onchange="OnProjectChanged">
+			<Field Label="Project" For="schedule-project">
+				<select id="schedule-project" class="@Css.Control" value="@GetProjectValue()" @onchange="OnProjectChanged">
 					<option value="">Select project...</option>
 					@foreach (var project in _projects)
 					{
 						<option value="@project.Id">@project.Name</option>
 					}
 				</select>
-			</div>
+			</Field>
 
 			<div class="row g-5 mb-5">
-				<div class="col-12 lg:col-4">
-					<label for="schedule-type" class="form-label">Schedule Type</label>
-					<InputSelect id="schedule-type" @bind-Value="Schedule.ScheduleType" @bind-Value:after="OnScheduleTypeChanged" class="form-control">
+				<Field Label="Schedule Type" For="schedule-type" Class="col-12 lg:col-4">
+					<SelectInput id="schedule-type" @bind-Value="Schedule.ScheduleType" @bind-Value:after="OnScheduleTypeChanged">
 						<option value="@JobScheduleType.RunJob">Run Job</option>
 						<option value="@JobScheduleType.GenerateIdeas">Generate Ideas</option>
-					</InputSelect>
-				</div>
+					</SelectInput>
+				</Field>
 			</div>
 
 			@if (Schedule.ScheduleType == JobScheduleType.RunJob)
 			{
-				<div class="mb-5">
-					<label for="schedule-prompt" class="form-label">Prompt</label>
-					<InputTextArea id="schedule-prompt" @bind-Value="Schedule.Prompt" class="form-control" rows="5"
+				<Field Label="Prompt" For="schedule-prompt" Help="Each time this schedule runs, VibeSwarm will create a new job with this prompt.">
+					<TextAreaInput id="schedule-prompt" @bind-Value="Schedule.Prompt" rows="5"
 								   placeholder="update dependencies, check for security issues" />
 					<ValidationMessage For="@(() => Schedule.Prompt)" class="fg-danger small" />
-					<div class="form-text">Each time this schedule runs, VibeSwarm will create a new job with this prompt.</div>
-				</div>
+				</Field>
 			}
 			else
 			{
-				<div class="mb-5">
-					<label for="schedule-idea-count" class="form-label">Ideas to Generate</label>
-					<InputSelect id="schedule-idea-count" @bind-Value="Schedule.IdeaCount" class="form-control">
+				<Field Label="Ideas to Generate" For="schedule-idea-count" Help="Each run will analyze the project and add fresh ideas while avoiding existing backlog duplicates.">
+					<SelectInput id="schedule-idea-count" @bind-Value="Schedule.IdeaCount">
 						@for (var count = ValidationLimits.JobScheduleIdeaCountMin; count <= ValidationLimits.JobScheduleIdeaCountMax; count++)
 						{
 							<option value="@count">@count</option>
 						}
-					</InputSelect>
-					<div class="form-text">Each run will analyze the project and add fresh ideas while avoiding existing backlog duplicates.</div>
-				</div>
+					</SelectInput>
+				</Field>
 			}
 
 			<div class="row g-5">
@@ -74,77 +68,64 @@
 			</div>
 
 			<div class="row g-5 mt-1">
-				<div class="col-12 lg:col-4">
-					<label for="schedule-frequency" class="form-label">Schedule</label>
-					<InputSelect id="schedule-frequency" @bind-Value="Schedule.Frequency" class="form-control">
+				<Field Label="Schedule" For="schedule-frequency" Class="col-12 lg:col-4">
+					<SelectInput id="schedule-frequency" @bind-Value="Schedule.Frequency">
 						@foreach (var frequency in Enum.GetValues<JobScheduleFrequency>())
 						{
 							<option value="@frequency">@GetFrequencyLabel(frequency)</option>
 						}
-					</InputSelect>
-				</div>
+					</SelectInput>
+				</Field>
 
 				@if (Schedule.Frequency == JobScheduleFrequency.Minutes)
 				{
-					<div class="col-12 lg:col-4">
-						<label for="schedule-interval-minutes" class="form-label">Run every</label>
-						<div class="input-group">
-							<InputNumber id="schedule-interval-minutes" @bind-Value="Schedule.IntervalMinutes" class="form-control" min="5" max="60" />
-							<span class="input-group-text">minutes</span>
-						</div>
-						<div class="form-text">Between 5 and 60 minutes.</div>
-					</div>
+					<Field Label="Run every" For="schedule-interval-minutes" Help="Between 5 and 60 minutes." Class="col-12 lg:col-4">
+						<InputGroup>
+							<NumberInput id="schedule-interval-minutes" @bind-Value="Schedule.IntervalMinutes" min="5" max="60" />
+							<InputAddon>minutes</InputAddon>
+						</InputGroup>
+					</Field>
 				}
 				else if (Schedule.Frequency == JobScheduleFrequency.Hourly)
 				{
-					<div class="col-12 lg:col-4">
-						<label for="schedule-minute" class="form-label">Minute past the hour</label>
-						<InputNumber id="schedule-minute" @bind-Value="Schedule.MinuteUtc" class="form-control" min="0" max="59" />
-					</div>
+					<Field Label="Minute past the hour" For="schedule-minute" Class="col-12 lg:col-4">
+						<NumberInput id="schedule-minute" @bind-Value="Schedule.MinuteUtc" min="0" max="59" />
+					</Field>
 				}
 				else
 				{
-					<div class="col-12 lg:col-4">
-						<label for="schedule-time" class="form-label">Run time</label>
-						<input id="schedule-time" type="time" class="form-control" value="@_timeValue" @onchange="OnTimeChanged" />
-					</div>
+					<Field Label="Run time" For="schedule-time" Class="col-12 lg:col-4">
+						<input id="schedule-time" type="time" class="@Css.Control" value="@_timeValue" @onchange="OnTimeChanged" />
+					</Field>
 				}
 
 				@if (Schedule.Frequency == JobScheduleFrequency.Weekly)
 				{
-					<div class="col-12 lg:col-4">
-						<label for="schedule-weekday" class="form-label">Day of week</label>
-						<InputSelect id="schedule-weekday" @bind-Value="Schedule.WeeklyDay" class="form-control">
+					<Field Label="Day of week" For="schedule-weekday" Class="col-12 lg:col-4">
+						<SelectInput id="schedule-weekday" @bind-Value="Schedule.WeeklyDay">
 							@foreach (var day in Enum.GetValues<DayOfWeek>())
 							{
 								<option value="@day">@day</option>
 							}
-						</InputSelect>
-					</div>
+						</SelectInput>
+					</Field>
 				}
 				else if (Schedule.Frequency == JobScheduleFrequency.Monthly)
 				{
-					<div class="col-12 lg:col-4">
-						<label for="schedule-day-of-month" class="form-label">Day of month</label>
-						<InputNumber id="schedule-day-of-month" @bind-Value="Schedule.DayOfMonth" class="form-control" min="1" max="31" />
-						<div class="form-text">Shorter months run on their final day.</div>
-					</div>
+					<Field Label="Day of month" For="schedule-day-of-month" Help="Shorter months run on their final day." Class="col-12 lg:col-4">
+						<NumberInput id="schedule-day-of-month" @bind-Value="Schedule.DayOfMonth" min="1" max="31" />
+					</Field>
 				}
 			</div>
 
-			<div class="form-field mt-5">
-				<div class="switch">
-					<InputCheckbox role="switch" switch id="schedule-enabled" @bind-Value="Schedule.IsEnabled" />
-				</div>
-				<label for="schedule-enabled">Active</label>
-			</div>
-			<div class="form-text">Times use the configured timezone and are converted to UTC when the scheduler runs.</div>
+			<CheckField Id="schedule-enabled" Label="Active" Switch="true" @bind-Value="Schedule.IsEnabled" Class="mt-5" />
+			<HelpText>Times use the configured timezone and are converted to UTC when the scheduler runs.</HelpText>
 
 			@if (!string.IsNullOrEmpty(ErrorMessage))
 			{
-				<div class="fg-danger small mt-5">
-					<i class="bi bi-exclamation-circle me-1"></i>@ErrorMessage
-				</div>
+				<Note As="div" Tone="Tone.Danger" Class="mt-5">
+					<Icon Name="exclamation-circle" Class="me-1" />@ErrorMessage
+				</Note>
 			}
 
 			<div class="mt-7">

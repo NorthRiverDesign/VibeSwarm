@@ -4,26 +4,22 @@
    so they don't appear. *@
 @using System.Globalization
 
-<div class="d-flex flex-column gap-5">
-	<section class="d-flex flex-column gap-3" aria-label="Calendar">
+<Stack Gap="Space.Medium">
+	<Stack As="section" Gap="Space.Small" aria-label="Calendar">
 		<SectionHeader Title="@_month.ToString("MMMM yyyy", Culture)">
 			<Actions>
 				@if (_month != CurrentMonth)
 				{
-					<button type="button" class="btn-sm btn-link text-decoration-none px-0" @onclick="ShowToday">Today</button>
+					<Button Text="Today" Variant="ButtonVariant.Link" Size="ButtonSize.Small" OnClick="ShowToday" />
 				}
-				<button type="button" class="btn-sm btn-link text-decoration-none" title="Previous month" aria-label="Previous month"
-						disabled="@(_month <= CurrentMonth)" @onclick="() => MoveMonth(-1)">
-					<i class="bi bi-chevron-left"></i>
-				</button>
-				<button type="button" class="btn-sm btn-link text-decoration-none" title="Next month" aria-label="Next month"
-						disabled="@(_month >= CurrentMonth.AddMonths(MonthsAhead))" @onclick="() => MoveMonth(1)">
-					<i class="bi bi-chevron-right"></i>
-				</button>
+				<Button Icon="chevron-left" Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" title="Previous month" aria-label="Previous month"
+						Disabled="@(_month <= CurrentMonth)" OnClick="() => MoveMonth(-1)" />
+				<Button Icon="chevron-right" Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" title="Next month" aria-label="Next month"
+						Disabled="@(_month >= CurrentMonth.AddMonths(MonthsAhead))" OnClick="() => MoveMonth(1)" />
 			</Actions>
 		</SectionHeader>
-		<div class="list-group rounded-9">
-			<div class="list-group-item py-5">
+		<GroupedList>
+			<ListItem Layout="ListItemLayout.Block" Class="py-5">
 				<div class="d-grid grid-cols-7 gap-1 text-center">
 					@foreach (var weekday in WeekdayLetters)
 					{
@@ -42,37 +38,37 @@
 								aria-pressed="@(day == _selectedDay ? "true" : "false")" aria-label="@DescribeDay(day, runs)"
 								@onclick="() => SelectDay(day)">
 							<span class="tabular-nums @(day == Today ? "fg-primary fw-semibold" : null)">@day.Day</span>
-							<span class="schedule-calendar-dots d-flex justify-content-center gap-1">
+							<Inline As="span" Gap="Space.ExtraSmall" Align="Align.Stretch" Justify="Justify.Center" Class="schedule-calendar-dots">
 								@foreach (var run in runs.Take(MaxDots))
 								{
 									<span class="schedule-calendar-dot @(IsIdeas(run.Schedule) ? "bg-data-violet" : "bg-data-primary")"></span>
 								}
-							</span>
+							</Inline>
 						</button>
 					}
 				</div>
-			</div>
-		</div>
-	</section>
+			</ListItem>
+		</GroupedList>
+	</Stack>
 
 	<section class="d-flex flex-column gap-3" aria-label="@_selectedDay.ToString("dddd, MMMM d", Culture)" aria-live="polite">
 		<SectionHeader Title="@DescribeSelectedDay()" />
 		@if (SelectedRuns.Count == 0)
 		{
-			<p class="small fg-1 mb-0 px-1">Nothing scheduled.</p>
+			<Note As="p" Class="mb-0 px-1">Nothing scheduled.</Note>
 		}
 		else
 		{
-			<div class="list-group rounded-9">
+			<GroupedList>
 				@foreach (var run in SelectedRuns)
 				{
 					<ListRow @key="run.Schedule.Id" Icon="@(IsIdeas(run.Schedule) ? "stars" : "calendar-event")"
 							 Title="@ScheduleRow.GetTitle(run.Schedule)" Subtitle="@DescribeRuns(run)" />
 				}
-			</div>
+			</GroupedList>
 		}
 	</section>
-</div>
+</Stack>
 
 @code {
 	/// <summary>How far ahead the calendar pages, in months.</summary>

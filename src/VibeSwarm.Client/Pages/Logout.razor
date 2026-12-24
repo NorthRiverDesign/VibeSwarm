@@ -11,21 +11,21 @@
 		{
 			<div class="py-5">
 				<LoadingSpinner />
-				<p class="mb-0 fg-1">Logging out...</p>
+				<Toned As="p" Tone="Tone.Muted" Class="mb-0">Logging out...</Toned>
 			</div>
 		}
 		else
 		{
-			<p class="mb-5 fg-1">Are you sure you want to log out?</p>
+			<Toned As="p" Tone="Tone.Muted" Class="mb-5">Are you sure you want to log out?</Toned>
 		}
 	</ChildContent>
 	<FooterContent>
 		@if (!_isLoggingOut)
 		{
-			<div class="d-flex justify-content-center gap-3 w-100">
-				<ActionButton Icon="x-lg" Text="Cancel" OnClick="Cancel" />
-				<ActionButton Icon="box-arrow-right" Text="Log Out" Style="ActionButton.ButtonStyle.Danger" OnClick="ConfirmLogout" />
-			</div>
+			<Inline Gap="Space.Small" Align="Align.Stretch" Justify="Justify.Center" Class="w-100">
+				<Button Icon="x-lg" Text="Cancel" OnClick="Cancel" />
+				<Button Icon="box-arrow-right" Text="Log Out" Tone="Tone.Danger" OnClick="ConfirmLogout" />
+			</Inline>
 		}
 	</FooterContent>
 </ModalDialog>

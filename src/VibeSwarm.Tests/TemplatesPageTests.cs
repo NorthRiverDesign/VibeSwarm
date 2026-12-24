@@ -1,6 +1,7 @@
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using VibeSwarm.Client.Components.Common;
+using VibeSwarm.Client.Components.Common.Primitives;
 using VibeSwarm.Client.Components.Templates;
 using VibeSwarm.Client.Pages;
 using VibeSwarm.Client.Services;

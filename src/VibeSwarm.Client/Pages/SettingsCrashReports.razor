@@ -13,48 +13,39 @@
 	</Actions>
 </PageHeader>
 
-<div class="d-flex flex-column gap-7">
-	<section class="d-flex flex-column gap-3" aria-label="Recorded">
+<Stack Gap="Space.Large">
+	<Stack As="section" Gap="Space.Small" aria-label="Recorded">
 		<SectionHeader Title="Recorded" />
-		<div class="list-group rounded-9">
+		<GroupedList>
 			@if (_logs == null)
 			{
-				<div class="list-group-item"><LoadingSpinner /></div>
+				<ListItem Layout="ListItemLayout.Block"><LoadingSpinner /></ListItem>
 			}
 			else if (_logs.Count == 0)
 			{
-				<div class="list-group-item fg-1">No crashes recorded.</div>
+				<ListItem Layout="ListItemLayout.Block" Class="fg-1">No crashes recorded.</ListItem>
 			}
 			else
 			{
 				@foreach (var entry in _logs)
 				{
-					<ListRow Icon="exclamation-octagon" IconClass="fg-danger" Title="@entry.Message"
+					<ListRow Icon="exclamation-octagon" IconTone="Tone.Danger" Title="@entry.Message"
 							 Subtitle="@($"{entry.CreatedAt.FormatDateTimeShort()} · {entry.Source} · {entry.Category}")">
 						<div class="fw-medium text-break">@entry.Message</div>
-						<dl class="d-flex flex-column gap-3 small mb-0">
+						<FactList>
 							@if (entry.TriggeredRefresh)
 							{
-								<div class="d-flex justify-content-between gap-5">
-									<dt class="fw-normal fg-1 flex-shrink-0">Recovery</dt>
-									<dd class="mb-0 text-end">@(string.IsNullOrWhiteSpace(entry.RefreshAction) ? "Page refreshed" : entry.RefreshAction)</dd>
-								</div>
+								<Fact Label="Recovery">@(string.IsNullOrWhiteSpace(entry.RefreshAction) ? "Page refreshed" : entry.RefreshAction)</Fact>
 							}
 							@if (!string.IsNullOrWhiteSpace(entry.Url))
 							{
-								<div class="d-flex justify-content-between gap-5">
-									<dt class="fw-normal fg-1 flex-shrink-0">Page</dt>
-									<dd class="mb-0 text-end min-w-0 text-break">@entry.Url</dd>
-								</div>
+								<Fact Label="Page">@entry.Url</Fact>
 							}
 							@if (!string.IsNullOrWhiteSpace(entry.TraceId))
 							{
-								<div class="d-flex justify-content-between gap-5">
-									<dt class="fw-normal fg-1 flex-shrink-0">Trace</dt>
-									<dd class="mb-0 text-end min-w-0 font-monospace text-break">@entry.TraceId</dd>
-								</div>
+								<Fact Label="Trace" Mono="true">@entry.TraceId</Fact>
 							}
-						</dl>
+						</FactList>
 						@if (!string.IsNullOrWhiteSpace(entry.Details))
 						{
 							<pre class="mb-0 p-3 bg-2 rounded small font-monospace white-space-pre-wrap text-break overflow-y-auto max-height-50dvh">@entry.Details</pre>
@@ -62,42 +53,40 @@
 					</ListRow>
 				}
 			}
-		</div>
-	</section>
+		</GroupedList>
+	</Stack>
 
 	@if (_settings != null)
 	{
-		<section class="d-flex flex-column gap-3" aria-label="Keep">
+		<Stack As="section" Gap="Space.Small" aria-label="Keep">
 			<SectionHeader Title="Keep" />
-			<div class="list-group rounded-9">
-				<div class="list-group-item d-flex flex-column gap-5 py-5">
+			<GroupedList>
+				<ListItem Layout="ListItemLayout.Stack" Class="py-5">
 					<div class="row g-5">
 						<div class="col-6">
-							<label for="criticalErrorLogRetentionDays" class="form-label small fg-1 mb-1">Days</label>
-							<input id="criticalErrorLogRetentionDays" type="number" class="form-control"
+							<FieldLabel For="criticalErrorLogRetentionDays" Class="small fg-1 mb-1">Days</FieldLabel>
+							<input id="criticalErrorLogRetentionDays" type="number" class="@Css.Control"
 								   min="@AppSettings.MinCriticalErrorLogRetentionDays" max="@AppSettings.MaxCriticalErrorLogRetentionDays"
 								   @bind="_settings.CriticalErrorLogRetentionDays" @bind:after="SaveRetentionAsync" />
 						</div>
 						<div class="col-6">
-							<label for="criticalErrorLogMaxEntries" class="form-label small fg-1 mb-1">At most</label>
-							<input id="criticalErrorLogMaxEntries" type="number" class="form-control"
+							<FieldLabel For="criticalErrorLogMaxEntries" Class="small fg-1 mb-1">At most</FieldLabel>
+							<input id="criticalErrorLogMaxEntries" type="number" class="@Css.Control"
 								   min="@AppSettings.MinCriticalErrorLogMaxEntries" max="@AppSettings.MaxCriticalErrorLogMaxEntries"
 								   @bind="_settings.CriticalErrorLogMaxEntries" @bind:after="SaveRetentionAsync" />
 						</div>
 					</div>
-					<div class="form-text mt-0">
+					<HelpText Class="mt-0">
 						Older reports, and the oldest beyond the limit, are removed automatically.
-					</div>
+					</HelpText>
 					<div>
-						<button type="button" class="btn-link text-decoration-none px-0" @onclick="PruneAsync" disabled="@_isPruning">
-							<i class="bi bi-trash3"></i>Remove old reports now
-						</button>
+						<Button Icon="trash3" Text="Remove old reports now" Variant="ButtonVariant.Link" OnClick="PruneAsync" Disabled="@_isPruning" />
 					</div>
-				</div>
-			</div>
-		</section>
+				</ListItem>
+			</GroupedList>
+		</Stack>
 	}
-</div>
+</Stack>
 
 @code {
 	private AppSettings? _settings;

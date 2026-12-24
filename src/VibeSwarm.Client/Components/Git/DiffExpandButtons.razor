@@ -1,0 +1,23 @@
+@* Opens or closes every file of a <DiffFileList>. *@
+
+<ButtonGroup Class="@Class" aria-label="Expand/Collapse all files">
+	<Button Icon="arrows-expand" title="Expand all files" Disabled="@(Expanded.Count >= Count)"
+			OnClick="() => ExpandedChanged.InvokeAsync(Enumerable.Range(0, Count).ToHashSet())" />
+	<Button Icon="arrows-collapse" title="Collapse all files" Disabled="@(Expanded.Count == 0)"
+			OnClick="() => ExpandedChanged.InvokeAsync(new HashSet<int>())" />
+</ButtonGroup>
+
+@code {
+	/// <summary>How many files the list holds.</summary>
+	[Parameter, EditorRequired]
+	public int Count { get; set; }
+
+	[Parameter, EditorRequired]
+	public HashSet<int> Expanded { get; set; } = [];
+
+	[Parameter]
+	public EventCallback<HashSet<int>> ExpandedChanged { get; set; }
+
+	[Parameter]
+	public string? Class { get; set; }
+}

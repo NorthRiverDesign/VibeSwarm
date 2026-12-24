@@ -1,0 +1,37 @@
+@* One destination in the desktop sidebar, or an action that sits among them. *@
+
+@if (Href != null)
+{
+	<NavLink class="nav-link" href="@Href" Match="Match">@Body</NavLink>
+}
+else
+{
+	<button type="button" class="nav-link text-start" title="@Title" @onclick="OnClick">@Body</button>
+}
+
+@code {
+	/// <summary>Leave it out for an action, and pass OnClick instead.</summary>
+	[Parameter]
+	public string? Href { get; set; }
+
+	[Parameter, EditorRequired]
+	public string Icon { get; set; } = string.Empty;
+
+	[Parameter, EditorRequired]
+	public string Text { get; set; } = string.Empty;
+
+	[Parameter]
+	public NavLinkMatch Match { get; set; } = NavLinkMatch.Prefix;
+
+	[Parameter]
+	public string? Title { get; set; }
+
+	[Parameter]
+	public EventCallback OnClick { get; set; }
+
+	/// <summary>Follows the text, such as a keyboard shortcut.</summary>
+	[Parameter]
+	public RenderFragment? ChildContent { get; set; }
+
+	private RenderFragment Body => @<text><Icon Name="@Icon" /><span class="@(ChildContent != null ? "flex-grow-1" : null)">@Text</span>@ChildContent</text>;
+}

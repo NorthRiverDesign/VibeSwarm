@@ -2,6 +2,7 @@ using AngleSharp.Dom;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using VibeSwarm.Client.Components.Common;
+using VibeSwarm.Client.Components.Common.Primitives;
 using VibeSwarm.Client.Components.Jobs;
 using VibeSwarm.Client.Services;
 using VibeSwarm.Shared.Data;

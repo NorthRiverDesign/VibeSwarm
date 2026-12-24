@@ -1,205 +1,117 @@
 @* Uncommitted changes card for failed/cancelled jobs that may have made partial changes *@
 
-<div class="card mb-5 lg:mb-7 @(HasChanges ? "border-warning" : "")">
-	<div class="card-header @(HasChanges ? "bg-warning bg-30" : "bg-1")">
-		<div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
-			<div class="d-flex align-items-center gap-3">
-				<i class="bi bi-folder-symlink me-1 opacity-75"></i>
+<Card Class="@($"mb-5 lg:mb-7 {(HasChanges ? "border-warning" : "")}")">
+	<CardHeader Class="@(HasChanges ? "bg-warning bg-30" : "bg-1")">
+		<Inline Gap="Space.Small" Justify="Justify.Between" Wrap="true">
+			<Inline Gap="Space.Small">
+				<Icon Name="folder-symlink" Class="me-1 opacity-75" />
 				<strong>Working Directory Changes</strong>
 				@if (HasChanges && DiffFiles.Count > 0)
 				{
-					<span class="badge theme-warning">@DiffFiles.Count file(s)</span>
+					<Badge Tone="Tone.Warning">@DiffFiles.Count file(s)</Badge>
 				}
-			</div>
+			</Inline>
 			@if (!IsChecking)
 			{
-				<button class="btn-sm btn-solid theme-secondary" @onclick="OnRefresh"
+				<Button Icon="arrow-repeat" Size="ButtonSize.Small" OnClick="OnRefresh"
 					title="Check for changes in working directory">
-					<i class="bi bi-arrow-repeat"></i>
 					<span class="d-none sm:d-inline">Refresh</span>
-				</button>
+				</Button>
 			}
-		</div>
-	</div>
-	<div class="card-body">
+		</Inline>
+	</CardHeader>
+	<CardBody>
 		@if (IsChecking)
 		{
-			<div class="d-flex align-items-center justify-content-center gap-3 py-7 fg-1">
-				<span class="spinner-border spinner-sm" role="status"></span>
+			<Inline Gap="Space.Small" Justify="Justify.Center" Class="py-7 fg-1">
+				<Spinner />
 				<span>Checking for uncommitted changes...</span>
-			</div>
+			</Inline>
 		}
 		else if (!string.IsNullOrEmpty(ErrorMessage))
 		{
-			<Alert Type="Alert.AlertType.Danger" Class="mb-0">@ErrorMessage</Alert>
+			<Alert Tone="Tone.Danger" Class="mb-0">@ErrorMessage</Alert>
 		}
 		else if (!HasChecked)
 		{
 			<div class="text-center py-5">
-				<p class="fg-1 mb-5">
-					<i class="bi bi-exclamation-circle me-3"></i>
+				<Toned As="p" Tone="Tone.Muted" Class="mb-5">
+					<Icon Name="exclamation-circle" Class="me-3" />
 					This job @(JobFailed ? "failed" : "was cancelled") but the CLI agent may have made changes to the
 					working directory.
-				</p>
-				<button class="btn-solid theme-primary" @onclick="OnCheck">
-					<i class="bi bi-search"></i>Check for Changes
-				</button>
+				</Toned>
+				<Button Icon="search" Text="Check for Changes" Tone="Tone.Primary" OnClick="OnCheck" />
 			</div>
 		}
 		else if (!HasChanges)
 		{
 			<div class="text-center py-5 fg-1">
-				<i class="bi bi-check-circle me-3 fg-success"></i>
+				<Icon Name="check-circle" Tone="Tone.Success" Class="me-3" />
 				No uncommitted changes found in the working directory.
 			</div>
 		}
 		else
 		{
 			@* Show uncommitted changes with options to commit or discard *@
-			<div class="alert theme-warning mb-5">
-				<i class="bi flex-shrink-0 bi-exclamation-triangle"></i>
-				<div class="flex-grow-1 min-w-0">
+			<Alert Tone="Tone.Warning" Class="mb-5">
 					<strong>Uncommitted changes detected!</strong>
 					<span class="d-block sm:d-inline mt-1 sm:mt-0 sm:ms-1">
 						The CLI agent made changes before the job @(JobFailed ? "failed" : "was cancelled").
 					</span>
-				</div>
-			</div>
+			</Alert>
 
 			@* Diff viewer for uncommitted changes *@
 			<div class="mb-5">
-				<div class="d-flex align-items-center justify-content-between mb-3">
-					<span class="fg-1 small">
-						<span class="fg-success">+@GitDiffParser.TotalAdditions(DiffFiles)</span>
-						<span class="fg-danger ms-1">-@GitDiffParser.TotalDeletions(DiffFiles)</span>
-					</span>
-					<div class="btn-group btn-group-sm">
-						<button type="button" class="btn-solid theme-secondary" @onclick="ExpandAll" title="Expand all"
-							disabled="@(_expandedFiles.Count == DiffFiles.Count)">
-							<i class="bi bi-arrows-expand"></i>
-						</button>
-						<button type="button" class="btn-solid theme-secondary" @onclick="CollapseAll" title="Collapse all"
-							disabled="@(_expandedFiles.Count == 0)">
-							<i class="bi bi-arrows-collapse"></i>
-						</button>
-					</div>
-				</div>
+				<Inline Justify="Justify.Between" Class="mb-3">
+					<LineChanges Added="GitDiffParser.TotalAdditions(DiffFiles)" Deleted="GitDiffParser.TotalDeletions(DiffFiles)" ShowZero="true" />
+					<DiffExpandButtons Count="DiffFiles.Count" @bind-Expanded="_expandedFiles" />
+				</Inline>
 
-				<div class="accordion border rounded overflow-y-auto" style="max-height: 350px;">
-					@foreach (var (file, index) in DiffFiles.Select((f, i) => (f, i)))
-					{
-						var isExpanded = _expandedFiles.Contains(index);
-						<details class="accordion-item" open="@isExpanded">
-							<summary class="accordion-header py-3 px-5" @onclick="() => ToggleFile(index)" @onclick:preventDefault="true">
-								<span class="d-flex align-items-center gap-3 w-100">
-									@if (file.IsNew)
-									{
-										<i class="bi bi-file-earmark-plus fg-success" title="New file"></i>
-									}
-									else if (file.IsDeleted)
-									{
-										<i class="bi bi-file-earmark-minus fg-danger" title="Deleted file"></i>
-									}
-									else
-									{
-										<i class="bi bi-file-earmark-diff fg-warning" title="Modified file"></i>
-									}
-									<span class="font-monospace small text-truncate flex-grow-1">@file.FileName</span>
-									<span class="small">
-										@if (file.Additions > 0)
-										{
-											<span class="fg-success fw-medium">+@file.Additions</span>
-										}
-										@if (file.Deletions > 0)
-										{
-											<span class="fg-danger fw-medium ms-1">-@file.Deletions</span>
-										}
-									</span>
-								</span>
-								<AccordionIcon />
-							</summary>
-							<div class="accordion-body p-0">
-								@if (!file.IsDeleted)
-								{
-									<div class="terminal-output overscroll-contain white-space-pre-wrap overflow-auto p-3 small" style="max-height: 250px;">
-										@((MarkupString)GitDiffParser.FormatDiffHtml(file.DiffContent))
-									</div>
-								}
-								else
-								{
-									<div class="p-5 fg-1 small">
-										<i class="bi bi-trash me-1"></i>File deleted
-									</div>
-								}
-							</div>
-						</details>
-					}
-				</div>
+				<DiffFileList Files="DiffFiles" @bind-Expanded="_expandedFiles" Framed="true" MaxHeight="350px" DiffMaxHeight="250px" />
 			</div>
 
 			<hr class="my-5" />
 
 			@* Commit section for uncommitted changes *@
 			<div class="mb-5">
-				<label for="uncommittedCommitMsg" class="form-label fw-medium small">
-					<i class="bi bi-chat-square-text me-1"></i>Commit Message (to keep changes)
-				</label>
-				<textarea class="form-control font-monospace" id="uncommittedCommitMsg" @bind="CommitMessage"
-					@bind:event="oninput" rows="4" placeholder="Enter commit message to keep these changes..."
-					disabled="@(IsCommitting || IsDiscarding)"></textarea>
+				<FieldLabel For="uncommittedCommitMsg" Class="fw-medium small">
+					<Icon Name="chat-square-text" Class="me-1" />Commit Message (to keep changes)
+				</FieldLabel>
+				<TextAreaInput Mono="true" id="uncommittedCommitMsg" @bind-Value="CommitMessage"
+					Immediate="true" rows="4" placeholder="Enter commit message to keep these changes..."
+					disabled="@(IsCommitting || IsDiscarding)"></TextAreaInput>
 			</div>
 
 			@* Discard confirmation *@
 			@if (_showDiscardConfirmation)
 			{
-				<div class="alert theme-danger py-5 mb-5">
-					<div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+				<Alert Tone="Tone.Danger" ShowIcon="false" Class="py-5 mb-5">
+					<Inline Gap="Space.Small" Justify="Justify.Between" Wrap="true">
 						<div>
-							<i class="bi bi-exclamation-triangle me-3"></i>
+							<Icon Name="exclamation-triangle" Class="me-3" />
 							<strong>Are you sure?</strong> This will permanently discard all uncommitted changes.
 						</div>
-						<div class="d-flex gap-3">
-							<button type="button" class="btn-solid theme-secondary btn-sm"
-								@onclick="() => _showDiscardConfirmation = false" disabled="@IsDiscarding">
-								Cancel
-							</button>
-							<button type="button" class="btn-solid theme-danger btn-sm" @onclick="ConfirmDiscard"
-								disabled="@IsDiscarding">
-								@if (IsDiscarding)
-								{
-									<span class="spinner-border spinner-sm me-1" role="status"></span>
-								}
-								Yes, Discard All
-							</button>
-						</div>
-					</div>
-				</div>
+						<Inline Gap="Space.Small" Align="Align.Stretch">
+							<Button Text="Cancel" Size="ButtonSize.Small"
+								OnClick="() => _showDiscardConfirmation = false" Disabled="@IsDiscarding" />
+							<Button Text="Yes, Discard All" IsLoading="IsDiscarding" Tone="Tone.Danger" Size="ButtonSize.Small" OnClick="ConfirmDiscard" />
+						</Inline>
+					</Inline>
+				</Alert>
 			}
 
 			@* Action buttons *@
-			<div class="d-flex flex-wrap gap-3">
-				<button class="btn-solid theme-success" @onclick="OnCommit"
-					disabled="@(IsCommitting || IsDiscarding || string.IsNullOrWhiteSpace(CommitMessage))">
-					@if (IsCommitting)
-					{
-						<span class="spinner-border spinner-sm me-1" role="status"></span>
-						<span>Committing...</span>
-					}
-					else
-					{
-						<i class="bi bi-check-circle"></i>
-						<span>Keep Changes</span>
-					}
-				</button>
-				<button class="btn-solid theme-danger" @onclick="() => _showDiscardConfirmation = true"
-					disabled="@(IsCommitting || IsDiscarding || _showDiscardConfirmation)">
-					<i class="bi bi-trash"></i>
+			<Inline Gap="Space.Small" Align="Align.Stretch" Wrap="true">
+				<Button Icon="check-circle" Text="Keep Changes" IsLoading="IsCommitting" LoadingText="Committing..." Tone="Tone.Success" OnClick="OnCommit"
+					Disabled="@(IsCommitting || IsDiscarding || string.IsNullOrWhiteSpace(CommitMessage))" />
+				<Button Icon="trash" Tone="Tone.Danger" OnClick="() => _showDiscardConfirmation = true"
+					Disabled="@(IsCommitting || IsDiscarding || _showDiscardConfirmation)">
 					<span>Discard Changes</span>
-				</button>
-			</div>
+				</Button>
+			</Inline>
 		}
-	</div>
-</div>
+	</CardBody>
+</Card>
 
 @code {
 	[Parameter]
@@ -254,24 +166,6 @@
 		{
 			_expandedFiles.Add(0);
 		}
-	}
-
-	private void ToggleFile(int index)
-	{
-		if (_expandedFiles.Contains(index))
-			_expandedFiles.Remove(index);
-		else
-			_expandedFiles.Add(index);
-	}
-
-	private void ExpandAll()
-	{
-		_expandedFiles = Enumerable.Range(0, DiffFiles.Count).ToHashSet();
-	}
-
-	private void CollapseAll()
-	{
-		_expandedFiles.Clear();
 	}
 
 	private async Task ConfirmDiscard()

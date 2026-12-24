@@ -1,0 +1,66 @@
+@* A checkbox, switch or radio button with its label beside it. For a setting that is a row of
+   its own in a grouped list, use SwitchRow. *@
+
+<div class="@Ui.Classes("form-field", Class)">
+	@if (Switch)
+	{
+		<div class="switch">
+			<input type="checkbox" role="switch" switch id="@Id" checked="@Value" disabled="@Disabled" @onchange="HandleChangeAsync" @attributes="Attributes" />
+		</div>
+	}
+	else
+	{
+		<input type="@(Group != null ? "radio" : "checkbox")" class="@(Group != null ? Css.Radio : Css.Check)" name="@Group" id="@Id"
+			   checked="@Value" disabled="@Disabled" @onchange="HandleChangeAsync" @attributes="Attributes" />
+	}
+	<label for="@Id" class="@Ui.Classes(Small ? "small" : null, LabelClass)">@Label@ChildContent</label>
+</div>
+
+@code {
+	[Parameter, EditorRequired]
+	public string Id { get; set; } = string.Empty;
+
+	[Parameter]
+	public string? Label { get; set; }
+
+	/// <summary>The label, when it is more than plain text.</summary>
+	[Parameter]
+	public RenderFragment? ChildContent { get; set; }
+
+	[Parameter]
+	public bool Value { get; set; }
+
+	[Parameter]
+	public EventCallback<bool> ValueChanged { get; set; }
+
+	/// <summary>Draws an on/off switch, for something that takes effect by itself.</summary>
+	[Parameter]
+	public bool Switch { get; set; }
+
+	/// <summary>Makes it a radio button, one of those sharing this name.</summary>
+	[Parameter]
+	public string? Group { get; set; }
+
+	/// <summary>Sets the label in small text.</summary>
+	[Parameter]
+	public bool Small { get; set; }
+
+	[Parameter]
+	public bool Disabled { get; set; }
+
+	[Parameter]
+	public string? Class { get; set; }
+
+	[Parameter]
+	public string? LabelClass { get; set; }
+
+	[Parameter(CaptureUnmatchedValues = true)]
+	public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+	private async Task HandleChangeAsync(ChangeEventArgs e)
+	{
+		// A radio button reports its value attribute instead of a bool, and only when it is chosen.
+		Value = Group != null || e.Value is true;
+		await ValueChanged.InvokeAsync(Value);
+	}
+}

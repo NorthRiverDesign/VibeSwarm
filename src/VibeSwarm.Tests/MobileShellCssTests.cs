@@ -1,4 +1,6 @@
 using System.Text.RegularExpressions;
+using Bunit;
+using VibeSwarm.Client.Components.Common.Primitives;
 
 namespace VibeSwarm.Tests;
 
@@ -117,7 +119,7 @@ public sealed class MobileShellCssTests
 		})
 		{
 			var markup = File.ReadAllText(GetRepositoryPath(["src", "VibeSwarm.Client", "Components", .. composer]));
-			Assert.Contains("textarea-autogrow", markup);
+			Assert.Matches(new Regex(@"\btextarea-autogrow\b|<TextAreaInput\b[^>]*\bAutoGrow=""true"""), markup);
 		}
 	}
 
@@ -126,7 +128,7 @@ public sealed class MobileShellCssTests
 	{
 		var markup = File.ReadAllText(GetRepositoryPath("src", "VibeSwarm.Client", "Components", "Common", "GlobalSearchModal.razor"));
 
-		Assert.Matches(new Regex(@"<div class=""[^""]*\bd-none lg:d-flex\b[^""]*"">\s*<span[^>]*>\s*<kbd[^>]*>↑↓</kbd> navigate"), markup);
+		Assert.Matches(new Regex(@"<div class=""[^""]*\bd-none lg:d-flex\b[^""]*"">\s*<Inline[^>]*>\s*<kbd[^>]*>↑↓</kbd> navigate"), markup);
 	}
 
 	[Fact]
@@ -180,21 +182,24 @@ public sealed class MobileShellCssTests
 			{
 				var folder = file == "LoginDisplay.razor" ? new[] { "Shared" } : new[] { "Components", "Common" };
 				var markup = File.ReadAllText(GetRepositoryPath(["src", "VibeSwarm.Client", .. folder, file]));
-				return Regex.Matches(markup, @"<div class=""(?<classes>menu(?=[ ""])[^\n]*?)""\s*(?:style=|>)")
-					.Select(match => match.Groups["classes"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-					.ToList();
+				return Regex.Matches(markup, @"<Menu\s[^>]*>").Select(match => match.Value).ToList();
 			});
 
 		Assert.Equal(2, menusByFile["LoginDisplay.razor"].Count);
-		foreach (var classes in menusByFile.Values.SelectMany(menus => menus))
+		Assert.All(menusByFile.Values, Assert.NotEmpty);
+		foreach (var menu in menusByFile.Values.SelectMany(menus => menus))
 		{
-			Assert.Contains("menu-panel", classes);
-			Assert.Contains("shadow-xl", classes);
-			Assert.Contains("shadow-opacity-100", classes);
+			Assert.Contains(@"Panel=""true""", menu);
 		}
 
+		using var context = new BunitContext();
+		var classes = context.Render<Menu>(parameters => parameters.Add(menu => menu.Panel, true)).Find("div").ClassList;
+		Assert.Contains("menu-panel", classes);
+		Assert.Contains("shadow-xl", classes);
+		Assert.Contains("shadow-opacity-100", classes);
+
 		// The desktop gear sits at the foot of the sidebar, so its menu rises like its neighbours'.
-		Assert.Single(menusByFile["LoginDisplay.razor"], classes => classes.Contains("menu-panel-up"));
+		Assert.Single(menusByFile["LoginDisplay.razor"], menu => menu.Contains(@"Upward=""true"""));
 	}
 
 	[Fact]
@@ -290,7 +295,7 @@ public sealed class MobileShellCssTests
 				continue;
 			}
 
-			foreach (Match match in Regex.Matches(File.ReadAllText(file), @"class=""(?<classes>[^""]*\bposition-sticky\b[^""]*)"""))
+			foreach (Match match in Regex.Matches(File.ReadAllText(file), @"[cC]lass=""(?<classes>[^""]*\bposition-sticky\b[^""]*)"""))
 			{
 				var classes = match.Groups["classes"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 				var element = $"{Path.GetFileName(file)}: {match.Groups["classes"].Value}";
@@ -336,7 +341,7 @@ public sealed class MobileShellCssTests
 
 		// sticky-top in markup would beat the rule above and pin the tabs behind the bar.
 		var panel = File.ReadAllText(GetRepositoryPath("src", "VibeSwarm.Client", "Components", "Jobs", "JobSessionPanel.razor"));
-		var header = Regex.Match(panel, @"<div class=""(?<classes>card-header\b[^""]*)""");
+		var header = Regex.Match(panel, @"<CardHeader Class=""(?<classes>[^""]*)""");
 		Assert.Contains("job-session-tabs", header.Groups["classes"].Value);
 		Assert.DoesNotContain("sticky", header.Groups["classes"].Value.Replace("job-session-tabs", string.Empty));
 	}

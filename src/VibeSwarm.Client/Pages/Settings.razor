@@ -24,131 +24,115 @@
 }
 else
 {
-	<div class="d-flex flex-column gap-7">
+	<Stack Gap="Space.Large">
 		<TeamSection Settings="_settings" />
 
 		@if (_developerModeStatus?.IsEnabled == true)
 		{
-			<section class="d-flex flex-column gap-3" aria-label="Developer mode">
+			<Stack As="section" Gap="Space.Small" aria-label="Developer mode">
 				<SectionHeader Title="Developer mode" />
-				<div class="list-group rounded-9">
+				<GroupedList>
 					<ListRow Icon="arrow-repeat" Title="Rebuild and restart" Subtitle="@_developerModeStatus.StatusMessage"
 							 AttentionLine="@(_developerModeStatus.SupportsSelfUpdate ? null : "Needs a build and restart command in .env")">
 						<Trailing>
-							<span class="@GetDeveloperModeBadgeClass() flex-shrink-0">@GetDeveloperModeBadgeText()</span>
+							<Badge Tone="GetDeveloperModeTone()" Subtle="true" Class="flex-shrink-0">@GetDeveloperModeBadgeText()</Badge>
 						</Trailing>
 						<ChildContent>
-							<dl class="d-flex flex-column gap-3 small mb-0">
+							<FactList>
 								@if (!string.IsNullOrWhiteSpace(_developerModeStatus.WorkingDirectory))
 								{
-									<div class="d-flex justify-content-between gap-5">
-										<dt class="fw-normal fg-1 flex-shrink-0">Folder</dt>
-										<dd class="mb-0 text-end min-w-0 font-monospace text-break">@_developerModeStatus.WorkingDirectory</dd>
-									</div>
+									<Fact Label="Folder" Mono="true">@_developerModeStatus.WorkingDirectory</Fact>
 								}
 								@if (!string.IsNullOrWhiteSpace(_developerModeStatus.BuildCommandSummary))
 								{
-									<div class="d-flex justify-content-between gap-5">
-										<dt class="fw-normal fg-1 flex-shrink-0">Build</dt>
-										<dd class="mb-0 text-end min-w-0 font-monospace text-break">@_developerModeStatus.BuildCommandSummary</dd>
-									</div>
+									<Fact Label="Build" Mono="true">@_developerModeStatus.BuildCommandSummary</Fact>
 								}
 								@if (!string.IsNullOrWhiteSpace(_developerModeStatus.RestartCommandSummary))
 								{
-									<div class="d-flex justify-content-between gap-5">
-										<dt class="fw-normal fg-1 flex-shrink-0">Restart</dt>
-										<dd class="mb-0 text-end min-w-0 font-monospace text-break">@_developerModeStatus.RestartCommandSummary</dd>
-									</div>
+									<Fact Label="Restart" Mono="true">@_developerModeStatus.RestartCommandSummary</Fact>
 								}
-							</dl>
+							</FactList>
 							@if (!_developerModeStatus.SupportsSelfUpdate)
 							{
-								<div class="small fg-emphasis-warning">
+								<Note As="div" Tone="Tone.Attention">
 									Set <code>DeveloperMode__BuildCommand</code> and either <code>DeveloperMode__RestartCommand</code> or
 									<code>DeveloperMode__ServiceName</code> in <code>.env</code>.
-								</div>
+								</Note>
 							}
-							<div class="small fg-1">
+							<Note As="div">
 								Rebuilds VibeSwarm here and restarts it. The page shows an updating screen and reloads once it's back.
-							</div>
+							</Note>
 							<div class="d-grid sm:d-flex">
-								<button type="button" class="btn-solid theme-primary" @onclick="StartSelfUpdate"
-										disabled="@(_isStartingSelfUpdate || !_developerModeStatus.CanStartUpdate)">
+								<Button Tone="Tone.Primary" OnClick="StartSelfUpdate"
+										Disabled="@(_isStartingSelfUpdate || !_developerModeStatus.CanStartUpdate)">
 									@if (_isStartingSelfUpdate)
 									{
-										<span class="spinner-border spinner-sm" role="status"></span>
+										<Spinner />
 										<span>Starting...</span>
 									}
 									else if (_developerModeStatus.IsUpdateInProgress)
 									{
-										<i class="bi bi-arrow-repeat"></i>
+										<Icon Name="arrow-repeat" />
 										<span>Update in progress</span>
 									}
 									else
 									{
-										<i class="bi bi-arrow-repeat"></i>
+										<Icon Name="arrow-repeat" />
 										<span>Rebuild and restart</span>
 									}
-								</button>
+								</Button>
 							</div>
 						</ChildContent>
 					</ListRow>
-				</div>
-			</section>
+				</GroupedList>
+			</Stack>
 		}
 
 		<SoftwareUpdateSection />
 
-		<section class="d-flex flex-column gap-3" aria-label="Unattended jobs">
+		<Stack As="section" Gap="Space.Small" aria-label="Unattended jobs">
 			<SectionHeader Title="Unattended jobs" />
-			<div class="list-group rounded-9">
+			<GroupedList>
 				<ListRow Icon="stack" Title="Jobs at once" Subtitle="@JobsAtOnceSubtitle">
-					<div>
-						<label for="maxConcurrentJobs" class="form-label">Jobs that run at the same time, across projects</label>
-						<input type="number" id="maxConcurrentJobs" class="form-control"
+					<Field Label="Jobs that run at the same time, across projects" For="maxConcurrentJobs" Class="">
+						<input type="number" id="maxConcurrentJobs" class="@Css.Control"
 							   min="@JobConcurrency.MinJobs" max="@JobConcurrency.MaxJobs" disabled="@(!_isAdmin)"
 							   @bind="_maxConcurrentJobs" @bind:after="SaveMaxConcurrentJobsAsync" />
-						<div class="form-text">
+						<HelpText>
 							A project still runs one job at a time, so two sessions never work in the same checkout.
 							Each provider also has its own limit, under Usage limits.
 							@(_isAdmin ? null : "Only an admin can change these.")
-						</div>
-					</div>
+						</HelpText>
+					</Field>
 				</ListRow>
 				<SwitchRow Id="inferenceAnswersAgentQuestions" Icon="chat-left-dots" Title="Answer agents' questions"
 						   Subtitle="@AgentAnswerSubtitle" AttentionLine="@AgentAnswerAttention"
 						   @bind-Value="_settings.InferenceAnswersAgentQuestions" @bind-Value:after="SaveAsync" />
-				<ListRow Icon="browser-chrome" IconClass="@(_settings.EnableBrowserTools ? "fg-primary" : "fg-2")" Title="Browser for agents"
+				<ListRow Icon="browser-chrome" IconTone="@(_settings.EnableBrowserTools ? Tone.Primary : Tone.Faint)" Title="Browser for agents"
 						 Subtitle="@(_settings.EnableBrowserTools ? "Jobs can open and test web pages" : "Only projects with a web environment")">
 					@* Opening the row checks the host, which runs node, npx and chromium. *@
 					<BrowserToolsPanel>
-						<div class="form-field mb-0">
-							<div class="switch">
-								<input role="switch" switch type="checkbox" id="enableBrowserTools"
-									   @bind="_settings.EnableBrowserTools" @bind:after="SaveAsync" />
-							</div>
-							<label for="enableBrowserTools">Give every job a browser</label>
-						</div>
-						<div class="form-text">
+						<CheckField Id="enableBrowserTools" Label="Give every job a browser" Switch="true" @bind-Value="_settings.EnableBrowserTools" @bind-Value:after="SaveAsync" Class="mb-0" />
+						<HelpText>
 							Connects Playwright MCP to every job, so Claude Code, Copilot and OpenCode agents can open, click
 							through and screenshot the pages they change. When off, only projects with a web environment get it.
-						</div>
+						</HelpText>
 					</BrowserToolsPanel>
 				</ListRow>
 				<SwitchRow Id="keepJobScreenshots" Icon="image" Title="Keep screenshots"
 						   Subtitle="@(_settings.KeepJobScreenshots ? "Saved in each job's messages until you delete it" : "Only shown while a job runs")"
 						   @bind-Value="_settings.KeepJobScreenshots" @bind-Value:after="SaveAsync" />
-			</div>
-		</section>
+			</GroupedList>
+		</Stack>
 
 		<PushNotificationsSection />
 
-		<section class="d-flex flex-column gap-3" aria-label="Usage limits">
+		<Stack As="section" Gap="Space.Small" aria-label="Usage limits">
 			<SectionHeader Title="Usage limits" Subtitle="Jobs stop short of each plan's limits, so they never use it all up." />
-			<div class="list-group rounded-9">
+			<GroupedList>
 				@if (_providers == null)
 				{
-					<div class="list-group-item"><LoadingSpinner /></div>
+					<ListItem Layout="ListItemLayout.Block"><LoadingSpinner /></ListItem>
 				}
 				else if (_providers.Count == 0)
 				{
@@ -162,12 +146,12 @@ else
 									   CanEditJobLimit="_isAdmin" />
 					}
 				}
-			</div>
-		</section>
+			</GroupedList>
+		</Stack>
 
-		<section class="d-flex flex-column gap-3" aria-label="Agent prompts">
+		<Stack As="section" Gap="Space.Small" aria-label="Agent prompts">
 			<SectionHeader Title="Agent prompts" />
-			<div class="list-group rounded-9">
+			<GroupedList>
 				<SwitchRow Id="enablePromptStructuring" Icon="braces" Title="Structure prompts"
 						   Subtitle="Wraps jobs in XML tags with context"
 						   @bind-Value="_settings.EnablePromptStructuring" @bind-Value:after="SaveAsync" />
@@ -183,95 +167,84 @@ else
 				<ListRow Icon="lightbulb" Title="Idea prompts" Subtitle="@(HasCustomIdeaPrompts ? "Customized" : "Default templates")">
 					<SettingsIdeaPromptTemplatesSection Settings="_settings" OnChanged="SaveAsync" OnRestoreDefaults="RestoreIdeaPromptDefaults" />
 				</ListRow>
-			</div>
-		</section>
+			</GroupedList>
+		</Stack>
 
-		<section class="d-flex flex-column gap-3" aria-label="Projects">
+		<Stack As="section" Gap="Space.Small" aria-label="Projects">
 			<SectionHeader Title="Projects" />
-			<div class="list-group rounded-9">
+			<GroupedList>
 				<ListRow Icon="folder" Title="Projects folder"
 						 Subtitle="@(string.IsNullOrWhiteSpace(_settings.DefaultProjectsDirectory) ? "Not set" : _settings.DefaultProjectsDirectory)"
 						 AttentionLine="@(!string.IsNullOrWhiteSpace(_settings.DefaultProjectsDirectory) && !_directoryExists ? "This folder doesn't exist" : null)">
-					<div>
-						<label for="defaultProjectsDirectory" class="form-label">Folder new projects go in</label>
-						<div class="input-group">
-							<input type="text" id="defaultProjectsDirectory" class="form-control font-monospace"
-								   @bind="_settings.DefaultProjectsDirectory" @bind:after="SaveProjectsDirectoryAsync"
+					<Field Label="Folder new projects go in" For="defaultProjectsDirectory" Help="A new project named MyApp gets this folder followed by /MyApp." Class="">
+						<InputGroup>
+							<TextInput id="defaultProjectsDirectory" Mono="true"
+								   @bind-Value="_settings.DefaultProjectsDirectory" @bind-Value:after="SaveProjectsDirectoryAsync"
 								   placeholder="/home/user/projects" autocomplete="off" />
-							<button type="button" class="btn-solid theme-secondary" @onclick="OpenDirectoryBrowser"
-									title="Browse folders" aria-label="Browse folders">
-								<i class="bi bi-folder2-open"></i>
-							</button>
-						</div>
-						<div class="form-text">A new project named MyApp gets this folder followed by /MyApp.</div>
-					</div>
+							<Button Icon="folder2-open" OnClick="OpenDirectoryBrowser"
+									title="Browse folders" aria-label="Browse folders" />
+						</InputGroup>
+					</Field>
 					@if (_directoryExists)
 					{
 						<div class="d-grid sm:d-flex">
-							<button type="button" class="btn-solid theme-secondary" @onclick="OpenScanProjectsModal">
-								<i class="bi bi-folder-symlink"></i>Import projects from it
-							</button>
+							<Button Icon="folder-symlink" Text="Import projects from it" OnClick="OpenScanProjectsModal" />
 						</div>
 					}
 				</ListRow>
 				<ListRow Icon="clock" Title="Time zone" Subtitle="@CurrentTimeZoneLabel">
-					<div>
-						<label for="timeZoneId" class="form-label">Time zone</label>
-						<select id="timeZoneId" class="form-control" @bind="_settings.TimeZoneId" @bind:after="SaveAsync">
+					<Field Label="Time zone" For="timeZoneId" Help="Schedules and times use it. Schedules keep the same local clock time when you change it." Class="">
+						<SelectInput id="timeZoneId" @bind-Value="_settings.TimeZoneId" @bind-Value:after="SaveAsync">
 							@foreach (var option in _timeZoneOptions)
 							{
 								<option value="@option.Zone.Id">@option.Label</option>
 							}
-						</select>
-						<div class="form-text">Schedules and times use it. Schedules keep the same local clock time when you change it.</div>
-					</div>
+						</SelectInput>
+					</Field>
 				</ListRow>
-			</div>
-		</section>
+			</GroupedList>
+		</Stack>
 
-		<section class="d-flex flex-column gap-3" aria-label="Connection">
+		<Stack As="section" Gap="Space.Small" aria-label="Connection">
 			<SectionHeader Title="Connection" />
-			<div class="list-group rounded-9">
+			<GroupedList>
 				<SwitchRow Id="enableHttps" Icon="shield-lock" Title="Also serve over HTTPS"
 						   Subtitle="Needed to install as an app; on restart"
 						   AttentionLine="@(!_settings.EnableHttps && IsViewingOverHttps ? "After the restart, open the http:// address instead" : null)"
 						   @bind-Value="_settings.EnableHttps" @bind-Value:after="SaveAsync" />
-			</div>
-		</section>
+			</GroupedList>
+		</Stack>
 
-		<section class="d-flex flex-column gap-3" aria-label="Data">
+		<Stack As="section" Gap="Space.Small" aria-label="Data">
 			<SectionHeader Title="Data" />
-			<div class="list-group rounded-9">
+			<GroupedList>
 				<ListRow Icon="database" Title="Database" Subtitle="@DatabaseSubtitle" Href="/settings/database" />
 				<ListRow Icon="exclamation-octagon" Title="Crash reports" Subtitle="@CrashReportsSubtitle" Href="/settings/crash-reports" />
 				<ListRow Icon="github" Title="GitHub token"
 						 Subtitle="@(string.IsNullOrWhiteSpace(_settings.GitHubToken) ? "Not set: 60 skill lookups an hour" : "Set: 5,000 skill lookups an hour")">
-					<div>
-						<label for="githubToken" class="form-label">Personal access token</label>
-						<div class="input-group">
-							<input type="@(_showGitHubToken ? "text" : "password")" id="githubToken" class="form-control font-monospace"
+					<Field Label="Personal access token" For="githubToken" Class="">
+						<InputGroup>
+							<input type="@(_showGitHubToken ? "text" : "password")" id="githubToken" class="@Css.Control font-monospace"
 								   @bind="_settings.GitHubToken" @bind:after="SaveAsync" placeholder="ghp_..." autocomplete="off" />
-							<button type="button" class="btn-solid theme-secondary" @onclick="ToggleGitHubTokenVisibility"
-									title="@(_showGitHubToken ? "Hide token" : "Show token")" aria-label="@(_showGitHubToken ? "Hide token" : "Show token")">
-								<i class="bi @(_showGitHubToken ? "bi-eye-slash" : "bi-eye")"></i>
-							</button>
-						</div>
-						<div class="form-text">
+							<Button Icon="@(_showGitHubToken ? "eye-slash" : "eye")" OnClick="ToggleGitHubTokenVisibility"
+									title="@(_showGitHubToken ? "Hide token" : "Show token")" aria-label="@(_showGitHubToken ? "Hide token" : "Show token")" />
+						</InputGroup>
+						<HelpText>
 							Only used to browse the <code>anthropics/skills</code> marketplace. An unscoped, read-only token is
 							enough. It is never sent to an agent.
-						</div>
-					</div>
+						</HelpText>
+					</Field>
 				</ListRow>
-			</div>
-		</section>
+			</GroupedList>
+		</Stack>
 
-		<section class="d-flex flex-column gap-3" aria-label="About">
+		<Stack As="section" Gap="Space.Small" aria-label="About">
 			<SectionHeader Title="About" />
-			<div class="list-group rounded-9">
+			<GroupedList>
 				<ListRow Icon="info-circle" Title="@($"About {AppBranding.Name}")" Subtitle="Version, runtime and the tools on this host" Href="/settings/about" />
-			</div>
-		</section>
-	</div>
+			</GroupedList>
+		</Stack>
+	</Stack>
 }
 
 @if (_showDirectoryBrowser)
@@ -554,15 +527,15 @@ else
 		StateHasChanged();
 	}
 
-	private string GetDeveloperModeBadgeClass()
+	private Tone GetDeveloperModeTone()
 	{
 		return _developerModeStatus?.Stage switch
 		{
-			DeveloperUpdateStage.Building => "badge badge-subtle theme-primary",
-			DeveloperUpdateStage.Restarting => "badge badge-subtle theme-primary",
-			DeveloperUpdateStage.Failed => "badge badge-subtle theme-danger",
-			_ when _developerModeStatus?.SupportsSelfUpdate == true => "badge badge-subtle theme-success",
-			_ => "badge badge-subtle theme-warning"
+			DeveloperUpdateStage.Building => Tone.Primary,
+			DeveloperUpdateStage.Restarting => Tone.Primary,
+			DeveloperUpdateStage.Failed => Tone.Danger,
+			_ when _developerModeStatus?.SupportsSelfUpdate == true => Tone.Success,
+			_ => Tone.Warning
 		};
 	}
 

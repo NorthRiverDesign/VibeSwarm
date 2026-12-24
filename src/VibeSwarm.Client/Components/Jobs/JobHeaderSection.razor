@@ -5,102 +5,67 @@
    status line opens the remaining facts. When the back link leads elsewhere (the Jobs list), the
    project's name sits above the title as a link to its page. *@
 
-<div class="job-nav-bar sticky-top d-flex align-items-center gap-3 py-1">
+<Inline Gap="Space.Small" Class="job-nav-bar sticky-top py-1">
 	<a href="@BackHref" class="small fg-1 text-decoration-none d-inline-flex align-items-center gap-1 me-auto min-w-0">
-		<i class="bi bi-chevron-left"></i><span class="text-truncate">@BackLabel</span>
+		<Icon Name="chevron-left" /><span class="text-truncate">@BackLabel</span>
 	</a>
 	@if (HasMoreMenu)
 	{
 		<div>
-			<button type="button" class="btn-solid theme-secondary rounded-circle p-0 icon-button-round"
-					data-bs-toggle="menu" data-bs-placement="bottom-end" aria-expanded="false"
-					title="Job actions" aria-label="Job actions">
-				<i class="bi bi-three-dots"></i>
-			</button>
-			<div class="menu">
+			<MenuButton Icon="three-dots" Shape="ButtonShape.Round"
+					title="Job actions" aria-label="Job actions" />
+			<Menu>
 				@if (CanRunNext)
 				{
-					<button type="button" class="menu-item" @onclick="OnRunNext" disabled="@IsRunningNext">
-						<i class="bi bi-skip-forward-fill"></i>Run next
-					</button>
+					<MenuItem Icon="skip-forward-fill" Text="Run next" OnClick="OnRunNext" Disabled="@IsRunningNext" />
 				}
 				@if (CanRetry)
 				{
-					<button type="button" class="menu-item" @onclick="OnRetry" disabled="@IsRetrying">
-						<i class="bi bi-arrow-repeat @(IsRetrying ? "spinner-rotate" : null)"></i>@(IsRetrying ? "Retrying…" : "Retry")
-					</button>
+					<MenuItem Icon="arrow-repeat" IconSpin="IsRetrying" Text="@(IsRetrying ? "Retrying…" : "Retry")" OnClick="OnRetry" Disabled="@IsRetrying" />
 					@if (ShowRetryOptions)
 					{
-						<button type="button" class="menu-item" @onclick="OnRetryWithOptions" disabled="@IsRetrying">
-							<i class="bi bi-sliders"></i>Retry with options…
-						</button>
+						<MenuItem Icon="sliders" Text="Retry with options…" OnClick="OnRetryWithOptions" Disabled="@IsRetrying" />
 					}
 				}
 				@if (ShowGitActions)
 				{
 					@if (CanRetry)
 					{
-						<hr class="menu-divider">
+						<MenuDivider />
 					}
-					<h6 class="menu-header">Git</h6>
-					<button type="button" class="menu-item" @onclick="OnCreateBranch" disabled="@AreGitActionsBusy">
-						<i class="bi bi-plus-lg"></i>New branch
-					</button>
-					<button type="button" class="menu-item" @onclick="OnMergeBranch" disabled="@AreGitActionsBusy">
-						<i class="bi bi-arrow-left-right"></i>Merge branch…
-					</button>
-					<button type="button" class="menu-item" @onclick="OnSync" disabled="@AreGitActionsBusy">
-						<i class="bi bi-cloud-download @(IsGitSyncing ? "spinner-rotate" : null)"></i>Sync with origin
-					</button>
-					<button type="button" class="menu-item" @onclick="OnPruneBranches" disabled="@AreGitActionsBusy">
-						<i class="bi bi-scissors @(IsGitPruning ? "spinner-rotate" : null)"></i>Prune stale branches
-					</button>
-					<button type="button" class="menu-item" @onclick="OnRefresh" disabled="@AreGitActionsBusy">
-						<i class="bi bi-arrow-clockwise @(IsGitRefreshing ? "spinner-rotate" : null)"></i>Refresh branches
-					</button>
+					<MenuHeader>Git</MenuHeader>
+					<MenuItem Icon="plus-lg" Text="New branch" OnClick="OnCreateBranch" Disabled="@AreGitActionsBusy" />
+					<MenuItem Icon="arrow-left-right" Text="Merge branch…" OnClick="OnMergeBranch" Disabled="@AreGitActionsBusy" />
+					<MenuItem Icon="cloud-download" IconSpin="IsGitSyncing" Text="Sync with origin" OnClick="OnSync" Disabled="@AreGitActionsBusy" />
+					<MenuItem Icon="scissors" IconSpin="IsGitPruning" Text="Prune stale branches" OnClick="OnPruneBranches" Disabled="@AreGitActionsBusy" />
+					<MenuItem Icon="arrow-clockwise" IconSpin="IsGitRefreshing" Text="Refresh branches" OnClick="OnRefresh" Disabled="@AreGitActionsBusy" />
 				}
-			</div>
+			</Menu>
 		</div>
 	}
 	@if (HasStopMenu)
 	{
 		<div>
-			<button type="button" class="btn-solid theme-secondary rounded-circle p-0 icon-button-round fg-danger"
-					data-bs-toggle="menu" data-bs-placement="bottom-end" aria-expanded="false"
-					title="Stop" aria-label="Stop" disabled="@IsStopBusy">
-				@if (IsStopBusy)
-				{
-					<span class="spinner-border spinner-sm" role="status"></span>
-				}
-				else
-				{
-					<i class="bi bi-stop-fill"></i>
-				}
-			</button>
-			<div class="menu">
+			<MenuButton Icon="stop-fill" IsLoading="IsStopBusy" Shape="ButtonShape.Round" Class="fg-danger"
+					title="Stop" aria-label="Stop" />
+			<Menu>
 				@if (CanCancel)
 				{
-					<button type="button" class="menu-item theme-danger" @onclick="OnCancel">
-						<i class="bi bi-stop-circle"></i>@(IsQueued ? "Cancel job" : "Stop job")
-					</button>
+					<MenuItem Icon="stop-circle" Text="@(IsQueued ? "Cancel job" : "Stop job")" Tone="Tone.Danger" OnClick="OnCancel" />
 				}
 				@if (CanForceCancel)
 				{
-					<button type="button" class="menu-item theme-danger" @onclick="OnForceCancel">
-						<i class="bi bi-x-octagon"></i>Force stop
-					</button>
+					<MenuItem Icon="x-octagon" Text="Force stop" Tone="Tone.Danger" OnClick="OnForceCancel" />
 				}
 				@if (CanForceReset)
 				{
 					@if (CanCancel || CanForceCancel)
 					{
-						<hr class="menu-divider">
+						<MenuDivider />
 					}
-					<button type="button" class="menu-item theme-danger" @onclick="OnForceReset">
-						<i class="bi bi-exclamation-triangle"></i>Mark as failed
-					</button>
+					<MenuItem Icon="exclamation-triangle" Text="Mark as failed" Tone="Tone.Danger" OnClick="OnForceReset" />
 				}
-			</div>
+			</Menu>
 		</div>
 	}
 	@if (CanEdit)
@@ -112,14 +77,14 @@
 		<TitleAction Icon="play-fill" Label="@(IsResuming ? "Resuming…" : "Resume")" Primary="true"
 					 IsLoading="@IsResuming" OnClick="OnResume" />
 	}
-</div>
+</Inline>
 
-<div class="d-flex flex-column gap-1 mb-5">
+<Stack Gap="Space.ExtraSmall" Class="mb-5">
 	@if (ShowProjectLink)
 	{
 		<a href="@ProjectHref" class="small fg-primary text-decoration-none d-inline-flex align-items-center gap-1 align-self-start max-w-100 min-w-0"
 		   title="Open project">
-			<i class="bi bi-folder2" aria-hidden="true"></i><span class="text-truncate">@ProjectName</span>
+			<Icon Name="folder2" aria-hidden="true" /><span class="text-truncate">@ProjectName</span>
 		</a>
 	}
 	<h1 class="mb-0 text-break @(_isTitleExpanded ? null : "line-clamp-2")" title="@JobTitle"
@@ -128,124 +93,85 @@
 	@* The status line opens the full fact list, so the header stays two lines tall until asked. *@
 	<details class="job-details">
 		<summary class="d-flex flex-wrap align-items-center column-gap-3 row-gap-1 small fg-1 cursor-pointer user-select-none">
-			<span class="d-inline-flex align-items-center gap-1 fw-medium @StatusClass">
+			<Toned Tone="StatusTone" Class="d-inline-flex align-items-center gap-1 fw-medium">
 				@if (IsRunning && !CancellationRequested)
 				{
 					<span class="live-dot"></span>
 				}
 				else if (IsQueued)
 				{
-					<i class="bi bi-hourglass-split" aria-hidden="true"></i>
+					<Icon Name="hourglass-split" aria-hidden="true" />
 				}
 				@StatusText
-			</span>
+			</Toned>
 			@if (DurationText is { } duration)
 			{
-				<span class="fg-2" aria-hidden="true">·</span>
+				<Toned Tone="Tone.Faint" aria-hidden="true">·</Toned>
 				<span title="@(ExecutionDuration.HasValue ? "Execution time" : "Running time")">@duration</span>
 			}
 			@if (!string.IsNullOrEmpty(ProviderModelDisplay))
 			{
-				<span class="fg-2" aria-hidden="true">·</span>
+				<Toned Tone="Tone.Faint" aria-hidden="true">·</Toned>
 				<span class="text-break" title="@(string.IsNullOrWhiteSpace(ProfileName) ? "Provider and model" : "Profile, then the provider and model that ran")">@ProviderModelDisplay</span>
 			}
 			<span class="d-inline-flex align-items-center gap-1 fg-primary">
-				Details<i class="bi bi-chevron-right details-chevron small"></i>
+				Details<Icon Name="chevron-right" Class="details-chevron small" />
 			</span>
 		</summary>
 
-		<dl class="d-flex flex-column gap-3 small mb-0 mt-3 p-5 bg-1 rounded-5">
+		<FactList Class="mt-3 p-5 bg-1 rounded-5">
 			@if (!string.IsNullOrEmpty(BranchName))
 			{
-				<div class="d-flex justify-content-between gap-5">
-					<dt class="fw-normal fg-1 flex-shrink-0">Branch</dt>
-					<dd class="mb-0 text-end text-break font-monospace">@BranchName</dd>
-				</div>
+				<Fact Label="Branch" Mono="true">@BranchName</Fact>
 			}
 			@if (RetryCount > 0)
 			{
-				<div class="d-flex justify-content-between gap-5">
-					<dt class="fw-normal fg-1 flex-shrink-0">Attempt</dt>
-					<dd class="mb-0 text-end">@(RetryCount + 1)</dd>
-				</div>
+				<Fact Label="Attempt">@(RetryCount + 1)</Fact>
 			}
-			<div class="d-flex justify-content-between gap-5">
-				<dt class="fw-normal fg-1 flex-shrink-0">Queued</dt>
-				<dd class="mb-0 text-end">@CreatedAt.FormatDateTimeShort()</dd>
-			</div>
+			<Fact Label="Queued">@CreatedAt.FormatDateTimeShort()</Fact>
 			@if (StartedAt.HasValue)
 			{
-				<div class="d-flex justify-content-between gap-5">
-					<dt class="fw-normal fg-1 flex-shrink-0">Started</dt>
-					<dd class="mb-0 text-end">@StartedAt.Value.FormatDateTimeShort()</dd>
-				</div>
+				<Fact Label="Started">@StartedAt.Value.FormatDateTimeShort()</Fact>
 			}
 			@if (CompletedAt.HasValue)
 			{
-				<div class="d-flex justify-content-between gap-5">
-					<dt class="fw-normal fg-1 flex-shrink-0">Finished</dt>
-					<dd class="mb-0 text-end">@CompletedAt.Value.FormatDateTimeShort()</dd>
-				</div>
+				<Fact Label="Finished">@CompletedAt.Value.FormatDateTimeShort()</Fact>
 			}
 			@if (HasTokens)
 			{
-				<div class="d-flex justify-content-between gap-5">
-					<dt class="fw-normal fg-1 flex-shrink-0">@(IsTokenEstimate ? "Tokens (estimated)" : "Tokens")</dt>
-					<dd class="mb-0 text-end">@TokenSummary</dd>
-				</div>
+				<Fact Label="@(IsTokenEstimate ? "Tokens (estimated)" : "Tokens")">@TokenSummary</Fact>
 			}
 			@if (!IsTokenEstimate && TotalCostUsd.HasValue && TotalCostUsd.Value > 0)
 			{
-				<div class="d-flex justify-content-between gap-5">
-					<dt class="fw-normal fg-1 flex-shrink-0">Cost</dt>
-					<dd class="mb-0 text-end">@TokenHelper.FormatCost(TotalCostUsd.Value)</dd>
-				</div>
+				<Fact Label="Cost">@TokenHelper.FormatCost(TotalCostUsd.Value)</Fact>
 			}
 			@if (ShowPlanningBreakdown)
 			{
-				<div class="d-flex justify-content-between gap-5">
-					<dt class="fw-normal fg-1 flex-shrink-0">Planning</dt>
-					<dd class="mb-0 text-end">@StageUsageSummary(PlanningInputTokens, PlanningOutputTokens, IsTokenEstimate ? null : PlanningCostUsd, IsTokenEstimate)</dd>
-				</div>
+				<Fact Label="Planning">@StageUsageSummary(PlanningInputTokens, PlanningOutputTokens, IsTokenEstimate ? null : PlanningCostUsd, IsTokenEstimate)</Fact>
 			}
 			@if (ShowExecutionBreakdown)
 			{
-				<div class="d-flex justify-content-between gap-5">
-					<dt class="fw-normal fg-1 flex-shrink-0">Execution</dt>
-					<dd class="mb-0 text-end">@StageUsageSummary(ExecutionInputTokens, ExecutionOutputTokens, IsTokenEstimate ? null : ExecutionCostUsd, IsTokenEstimate)</dd>
-				</div>
+				<Fact Label="Execution">@StageUsageSummary(ExecutionInputTokens, ExecutionOutputTokens, IsTokenEstimate ? null : ExecutionCostUsd, IsTokenEstimate)</Fact>
 			}
 			@if (EnvironmentCount > 0)
 			{
-				<div class="d-flex justify-content-between gap-5">
-					<dt class="fw-normal fg-1 flex-shrink-0">Environments</dt>
-					<dd class="mb-0 text-end text-break">@EnvironmentTooltip</dd>
-				</div>
+				<Fact Label="Environments">@EnvironmentTooltip</Fact>
 			}
 			@if (!string.IsNullOrWhiteSpace(CredentialNames))
 			{
-				<div class="d-flex justify-content-between gap-5">
-					<dt class="fw-normal fg-1 flex-shrink-0">Credentials</dt>
-					<dd class="mb-0 text-end text-break">@CredentialNames</dd>
-				</div>
+				<Fact Label="Credentials">@CredentialNames</Fact>
 			}
 			@if (PlaywrightEnabled)
 			{
-				<div class="d-flex justify-content-between gap-5">
-					<dt class="fw-normal fg-1 flex-shrink-0">Browser</dt>
-					<dd class="mb-0 text-end">Playwright</dd>
-				</div>
+				<Fact Label="Browser" Value="Playwright" />
 			}
 			@if (ProcessId.HasValue)
 			{
-				<div class="d-flex justify-content-between gap-5">
-					<dt class="fw-normal fg-1 flex-shrink-0">Process ID</dt>
-					<dd class="mb-0 text-end font-monospace">@ProcessId</dd>
-				</div>
+				<Fact Label="Process ID" Mono="true">@ProcessId</Fact>
 			}
-		</dl>
+		</FactList>
 	</details>
-</div>
+</Stack>
 
 @code {
 	[Parameter, EditorRequired]
@@ -491,13 +417,13 @@
 		_ => Status.ToString()
 	};
 
-	private string StatusClass => Status switch
+	private Tone StatusTone => Status switch
 	{
-		_ when IsRunning && CancellationRequested => "fg-warning",
-		JobStatus.Started or JobStatus.Planning or JobStatus.Processing or JobStatus.Completed => "fg-success",
-		JobStatus.Failed => "fg-danger",
-		JobStatus.New or JobStatus.Pending or JobStatus.Paused or JobStatus.Stalled => "fg-warning",
-		_ => "fg-body"
+		_ when IsRunning && CancellationRequested => Tone.Warning,
+		JobStatus.Started or JobStatus.Planning or JobStatus.Processing or JobStatus.Completed => Tone.Success,
+		JobStatus.Failed => Tone.Danger,
+		JobStatus.New or JobStatus.Pending or JobStatus.Paused or JobStatus.Stalled => Tone.Warning,
+		_ => Tone.Default
 	};
 
 	private string? DurationText => ExecutionDuration.HasValue

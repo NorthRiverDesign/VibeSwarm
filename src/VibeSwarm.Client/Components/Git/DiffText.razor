@@ -1,0 +1,24 @@
+@* One file's diff, coloured line by line, or a note that the file is gone. *@
+
+@if (IsDeleted)
+{
+	<Note As="div" Class="p-5"><Icon Name="trash" Class="me-1" />File deleted</Note>
+}
+else
+{
+	<Note As="div" Tone="Tone.Default" Class="terminal-output overscroll-contain white-space-pre-wrap overflow-auto p-3" style="@($"max-height: {MaxHeight};")">
+		@((MarkupString)GitDiffParser.FormatDiffHtml(Diff ?? string.Empty))
+	</Note>
+}
+
+@code {
+	[Parameter, EditorRequired]
+	public string? Diff { get; set; }
+
+	[Parameter]
+	public bool IsDeleted { get; set; }
+
+	/// <summary>A CSS length. A longer diff scrolls.</summary>
+	[Parameter]
+	public string MaxHeight { get; set; } = "300px";
+}

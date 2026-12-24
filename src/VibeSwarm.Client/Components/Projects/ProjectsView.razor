@@ -7,57 +7,42 @@
 @* Projects list: a large title, one search field, and one row per project. Everything a project
    can do lives on its own page, so the list stays a list. *@
 
-<div class="d-flex flex-column gap-5">
-	<div class="d-flex align-items-center gap-3">
+<Stack Gap="Space.Medium">
+	<Inline Gap="Space.Small">
 		<h1 class="mb-0 me-auto">Projects</h1>
 		@if (ProjectsWithInfo.Any())
 		{
 			<div>
-				<button type="button" class="btn-solid theme-secondary rounded-circle p-0 icon-button-round"
-						data-bs-toggle="menu" data-bs-placement="bottom-end" aria-expanded="false" title="More" aria-label="More project actions">
-					<i class="bi bi-three-dots"></i>
-				</button>
-				<div class="menu">
-					<button type="button" class="menu-item" @onclick="ShowSyncAllModal" disabled="@(_isSyncingAll || !GetSyncableProjects().Any())">
-						<i class="bi bi-arrow-repeat @(_isSyncingAll ? "spinner-rotate" : "")"></i>Sync all projects with origin
-					</button>
-				</div>
+				<MenuButton Icon="three-dots" Shape="ButtonShape.Round" title="More" aria-label="More project actions" />
+				<Menu>
+					<MenuItem Icon="arrow-repeat" IconSpin="_isSyncingAll" Text="Sync all projects with origin" OnClick="ShowSyncAllModal" Disabled="@(_isSyncingAll || !GetSyncableProjects().Any())" />
+				</Menu>
 			</div>
 		}
 		@* Every way to add a project or a folder sits behind the one + button. *@
 		<div>
-			<button type="button" class="btn-solid theme-primary rounded-circle p-0 icon-button-round"
-					data-bs-toggle="menu" data-bs-placement="bottom-end" aria-expanded="false" title="Add" aria-label="Add">
-				<i class="bi bi-plus-lg"></i>
-			</button>
-			<div class="menu">
-				<button type="button" class="menu-item" @onclick="ShowAddModal"><i class="bi bi-plus-lg"></i>New project</button>
-				<button type="button" class="menu-item" @onclick="ShowScanModal"><i class="bi bi-folder-symlink"></i>Import folders already on this host</button>
-				<button type="button" class="menu-item" @onclick="ShowNewFolderModal"><i class="bi bi-folder-plus"></i>New folder</button>
-			</div>
+			<MenuButton Icon="plus-lg" Tone="Tone.Primary" Shape="ButtonShape.Round" title="Add" aria-label="Add" />
+			<Menu>
+				<MenuItem Icon="plus-lg" Text="New project" OnClick="ShowAddModal" />
+				<MenuItem Icon="folder-symlink" Text="Import folders already on this host" OnClick="ShowScanModal" />
+				<MenuItem Icon="folder-plus" Text="New folder" OnClick="ShowNewFolderModal" />
+			</Menu>
 		</div>
-	</div>
+	</Inline>
 
 	@if (ProjectsWithInfo.Any())
 	{
-		<div class="d-flex flex-column sm:flex-row gap-3">
-			<div class="position-relative flex-grow-1" role="search">
-				<i class="bi bi-search position-absolute top-50 start-0 translate-middle-y ms-5 fg-2 pe-none"></i>
-				<input type="search" class="form-control rounded-pill bg-2 border-0 ps-12" placeholder="Search projects"
-					   aria-label="Search projects" @bind="_projectSearchQuery" @bind:event="oninput" />
-			</div>
+		<Stack Gap="Space.Small" Class="sm:flex-row">
+			<SearchBox @bind-Value="_projectSearchQuery" Placeholder="Search projects" Class="flex-grow-1" />
 			@if (GetInactiveCount() > 0)
 			{
-				<div class="btn-group btn-group-sm flex-shrink-0" role="group" aria-label="Show">
-					<button type="button" class="btn @(ActiveFilter == "active" ? "btn-solid theme-primary" : "btn-solid theme-secondary")"
-							@onclick='() => SetFilter("active")' aria-pressed="@(ActiveFilter == "active" ? "true" : "false")">Active</button>
-					<button type="button" class="btn @(ActiveFilter == "inactive" ? "btn-solid theme-primary" : "btn-solid theme-secondary")"
-							@onclick='() => SetFilter("inactive")' aria-pressed="@(ActiveFilter == "inactive" ? "true" : "false")">Inactive · @GetInactiveCount()</button>
-					<button type="button" class="btn @(ActiveFilter == "all" ? "btn-solid theme-primary" : "btn-solid theme-secondary")"
-							@onclick='() => SetFilter("all")' aria-pressed="@(ActiveFilter == "all" ? "true" : "false")">All</button>
-				</div>
+				<ButtonGroup Class="flex-shrink-0" aria-label="Show">
+					<Button Text="Active" Selected="@(ActiveFilter == "active")" OnClick="@(() => SetFilter("active"))" />
+					<Button Text="@($"Inactive · {GetInactiveCount()}")" Selected="@(ActiveFilter == "inactive")" OnClick="@(() => SetFilter("inactive"))" />
+					<Button Text="All" Selected="@(ActiveFilter == "all")" OnClick="@(() => SetFilter("all"))" />
+				</ButtonGroup>
 			}
-		</div>
+		</Stack>
 	}
 
 	@if (ShowInitialLoadingSpinner)
@@ -68,8 +53,8 @@
 	{
 		<EmptyState Icon="folder" Title="No projects yet"
 					Message="Point VibeSwarm at a folder on this host, or import repositories it already finds there.">
-			<ActionButton Icon="plus" Text="New project" Style="ActionButton.ButtonStyle.Primary" OnClick="ShowAddModal" />
-			<ActionButton Icon="folder-symlink" Text="Import from disk" OnClick="ShowScanModal" />
+			<Button Icon="plus" Text="New project" Tone="Tone.Primary" OnClick="ShowAddModal" />
+			<Button Icon="folder-symlink" Text="Import from disk" OnClick="ShowScanModal" />
 		</EmptyState>
 	}
 	else if (!GetProjectGroups().Any())
@@ -90,25 +75,25 @@
 	{
 		@foreach (var group in GetProjectGroups())
 		{
-			<section @key="@(group.Folder?.Id ?? Guid.Empty)" class="d-flex flex-column gap-3">
+			<Stack @key="@(group.Folder?.Id ?? Guid.Empty)" As="section" Gap="Space.Small">
 				@if (Folders.Any())
 				{
 					<SectionHeader Title="@(group.Folder?.Name ?? "Other projects")">
 						<Actions>
 							@if (group.Folder is { } folder)
 							{
-								<button type="button" class="btn-sm btn-link text-decoration-none px-0"
-										@onclick="() => ShowAddToFolderModal(folder)">Add</button>
-								<a href="@($"/projects/folders/{folder.Id}")" class="btn-sm btn-link text-decoration-none px-0">Open</a>
-								<button type="button" class="btn-sm btn-link text-decoration-none px-0"
-										@onclick="() => ShowRenameFolderModal(folder)">Rename</button>
-								<button type="button" class="btn-sm btn-link fg-danger text-decoration-none px-0"
-										@onclick="() => ShowDeleteFolderModal(folder)">Delete</button>
+								<Button Text="Add" Variant="ButtonVariant.Link" Size="ButtonSize.Small"
+										OnClick="() => ShowAddToFolderModal(folder)" />
+								<Button Text="Open" Href="@($"/projects/folders/{folder.Id}")" Variant="ButtonVariant.Link" Size="ButtonSize.Small" />
+								<Button Text="Rename" Variant="ButtonVariant.Link" Size="ButtonSize.Small"
+										OnClick="() => ShowRenameFolderModal(folder)" />
+								<Button Text="Delete" Variant="ButtonVariant.Link" Tone="Tone.Danger" Size="ButtonSize.Small"
+										OnClick="() => ShowDeleteFolderModal(folder)" />
 							}
 						</Actions>
 					</SectionHeader>
 				}
-				<div class="list-group rounded-9">
+				<GroupedList>
 					@foreach (var projectInfo in group.Projects)
 					{
 						var project = projectInfo.Project;
@@ -123,13 +108,13 @@
 					}
 					@if (group.Projects.Count == 0)
 					{
-						<div class="list-group-item small fg-1 py-5">No projects yet. Use Add to clone or move one in.</div>
+						<ListItem Layout="ListItemLayout.Block" Class="small fg-1 py-5">No projects yet. Use Add to clone or move one in.</ListItem>
 					}
-				</div>
-			</section>
+				</GroupedList>
+			</Stack>
 		}
 	}
-</div>
+</Stack>
 
 <ProjectFolderModal @bind-IsVisible="_showFolderModal" Folder="@_folderBeingRenamed" OnSaved="HandleFolderSaved" />
 
@@ -146,13 +131,13 @@
 <ConfirmationModal @bind-IsVisible="_showSyncAllModal" Title="Sync all projects with origin"
 				   Message="@(_syncAllProgress ?? $"Sync {GetSyncableProjects().Count()} git {Plural(GetSyncableProjects().Count(), "project")} with origin?")"
 				   SubMessage="Each checkout is reset to its branch on origin. Uncommitted changes are saved first and unpushed commits are kept on top. Projects with a queued, running or paused job are skipped."
-				   ConfirmText="Sync all" ButtonClass="btn-solid theme-primary" IsProcessing="_isSyncingAll" ErrorMessage="@_syncAllError"
+				   ConfirmText="Sync all" Tone="Tone.Primary" IsProcessing="_isSyncingAll" ErrorMessage="@_syncAllError"
 				   OnConfirm="SyncAllProjectsAsync" OnCancel="() => _showSyncAllModal = false" />
 
 <ConfirmationModal @bind-IsVisible="_showDeployModal" Title="@($"Deploy · {_deployProject?.Name}")"
 				   Message="@($"Merge {DeployChangeCountText} from {_deployProject?.DevelopmentBranch} into {_deployProject?.ReleaseBranch} and push it?")"
 				   SubMessage="Your CI/CD ships it from there. If the branches conflict, nothing is pushed and a provider resolves the conflicts first."
-				   ConfirmText="Deploy" ButtonClass="btn-solid theme-primary" IsProcessing="_isDeploying"
+				   ConfirmText="Deploy" Tone="Tone.Primary" IsProcessing="_isDeploying"
 				   OnConfirm="DeployAsync" OnCancel="() => _showDeployModal = false" />
 
 @* Rendered once a merge is first opened, and kept after, so it can play its closing transition. *@

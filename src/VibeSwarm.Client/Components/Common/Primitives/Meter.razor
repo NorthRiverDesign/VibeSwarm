@@ -1,0 +1,31 @@
+@* A thin bar filled to a percentage. *@
+
+<div class="@Ui.Classes("progress", Size switch { MeterSize.Hairline => "progress-xs", MeterSize.Thin => "progress-sm", _ => null }, Class)" role="progressbar" aria-valuenow="@Percent" aria-valuemin="0" aria-valuemax="100"
+	 aria-label="@Label" @attributes="Attributes">
+	<div class="@Ui.Classes("progress-bar", Ui.Fill(Tone), Smooth ? "job-activity-progress" : null)" style="@($"width: {Percent}%")"></div>
+</div>
+
+@code {
+	[Parameter, EditorRequired]
+	public int Percent { get; set; }
+
+	/// <summary>Says what is being measured, for screen readers.</summary>
+	[Parameter]
+	public string? Label { get; set; }
+
+	[Parameter]
+	public Tone Tone { get; set; }
+
+	[Parameter]
+	public MeterSize Size { get; set; } = MeterSize.Thin;
+
+	/// <summary>Eases to each new value instead of jumping.</summary>
+	[Parameter]
+	public bool Smooth { get; set; }
+
+	[Parameter]
+	public string? Class { get; set; }
+
+	[Parameter(CaptureUnmatchedValues = true)]
+	public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+}

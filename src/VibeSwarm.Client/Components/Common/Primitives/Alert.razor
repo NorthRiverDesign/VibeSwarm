@@ -1,0 +1,95 @@
+@* A message that stands out from the page around it. The tone picks its colour and icon. *@
+
+@if (!string.IsNullOrEmpty(Message) || ChildContent != null)
+{
+	<div class="@Ui.Classes("alert", Ui.Theme(Tone), Compact ? "py-3" : null, Class)" role="@Role" @attributes="Attributes">
+		@if (ShowIcon)
+		{
+			<Icon Name="@(Icon ?? IconName)" Class="flex-shrink-0" />
+		}
+		<div class="flex-grow-1 min-w-0">
+			@if (ChildContent != null)
+			{
+				@ChildContent
+			}
+			else
+			{
+				@Message
+			}
+		</div>
+		@Actions
+		@if (Dismissible && OnDismiss.HasDelegate)
+		{
+			<CloseButton OnClick="OnDismiss" />
+		}
+	</div>
+}
+
+@code {
+	/// <summary>
+	/// The message to display in the alert
+	/// </summary>
+	[Parameter]
+	public string? Message { get; set; }
+
+	/// <summary>What kind of message it is.</summary>
+	[Parameter]
+	public Tone Tone { get; set; } = Tone.Info;
+
+	/// <summary>Replaces the icon the tone would pick.</summary>
+	[Parameter]
+	public string? Icon { get; set; }
+
+	/// <summary>Less padding, for a message inside a dialog or panel.</summary>
+	[Parameter]
+	public bool Compact { get; set; }
+
+	/// <summary>"alert" interrupts a screen reader; "status" waits its turn.</summary>
+	[Parameter]
+	public string Role { get; set; } = "alert";
+
+	/// <summary>
+	/// Where the alert sits in its parent, such as its margin
+	/// </summary>
+	[Parameter]
+	public string? Class { get; set; }
+
+	/// <summary>
+	/// Whether to show an icon based on the alert type
+	/// </summary>
+	[Parameter]
+	public bool ShowIcon { get; set; } = true;
+
+	/// <summary>
+	/// Whether the alert can be dismissed
+	/// </summary>
+	[Parameter]
+	public bool Dismissible { get; set; }
+
+	/// <summary>
+	/// Event callback when the alert is dismissed
+	/// </summary>
+	[Parameter]
+	public EventCallback OnDismiss { get; set; }
+
+	/// <summary>
+	/// Optional child content to render instead of the message
+	/// </summary>
+	[Parameter]
+	public RenderFragment? ChildContent { get; set; }
+
+	/// <summary>Buttons at the end of the message.</summary>
+	[Parameter]
+	public RenderFragment? Actions { get; set; }
+
+	[Parameter(CaptureUnmatchedValues = true)]
+	public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+	private string IconName => Tone switch
+	{
+		Tone.Success => "check-circle",
+		Tone.Danger => "exclamation-circle",
+		Tone.Warning or Tone.Attention => "exclamation-triangle",
+		_ => "info-circle"
+	};
+}

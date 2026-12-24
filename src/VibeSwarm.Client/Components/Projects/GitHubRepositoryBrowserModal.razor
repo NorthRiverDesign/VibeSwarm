@@ -4,17 +4,17 @@
 			 Title="Browse GitHub Repositories" Icon="github"
 			 Size="ModalDialog.ModalSize.Large" OnClose="HandleClose">
 	<ChildContent>
-		<div class="d-flex flex-column gap-5">
-			<div class="small fg-1">
+		<Stack Gap="Space.Medium">
+			<Note As="div">
 				Browse repositories available to the authenticated GitHub CLI account on this host. You can still paste any <code>owner/repo</code> manually.
-			</div>
+			</Note>
 
 			@* Filters stay above the list's own scroll area so they remain reachable
 			   however far down a long repository list you are. *@
-			<div class="d-flex flex-column sm:flex-row gap-3">
+			<Stack Gap="Space.Small" Class="sm:flex-row">
 				@if (OwnerCounts.Count > 1)
 				{
-					<select id="githubRepositoryBrowserOwner" class="form-control flex-shrink-0" @bind="_selectedOwner"
+					<SelectInput id="githubRepositoryBrowserOwner" Class="flex-shrink-0" @bind-Value="_selectedOwner"
 							aria-label="Filter by organization">
 						<option value="">All organizations (@AvailableRepositories.Count)</option>
 						@foreach (var owner in OwnerCounts)
@@ -23,30 +23,22 @@
 								@(owner.Name == _authenticatedUser ? $"{owner.Name} (me)" : owner.Name) — @owner.Count
 							</option>
 						}
-					</select>
+					</SelectInput>
 				}
-				<div class="input-group flex-grow-1">
-					<span class="input-group-text"><i class="bi bi-search"></i></span>
-					<input id="githubRepositoryBrowserSearch" @bind="_searchText" @bind:event="oninput"
-						   class="form-control" placeholder="Search repositories" type="search"
+				<InputGroup Class="flex-grow-1">
+					<InputAddon><Icon Name="search" /></InputAddon>
+					<TextInput id="githubRepositoryBrowserSearch" @bind-Value="_searchText" Immediate="true" placeholder="Search repositories" type="search"
 						   autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" />
 					@if (!string.IsNullOrEmpty(_searchText))
 					{
-						<button type="button" class="btn-solid theme-secondary" @onclick="ClearSearch" aria-label="Clear search">
-							<i class="bi bi-x-lg"></i>
-						</button>
+						<Button Icon="x-lg" OnClick="ClearSearch" aria-label="Clear search" />
 					}
-				</div>
-			</div>
+				</InputGroup>
+			</Stack>
 
 			@if (!_isLoading && ExistingCount > 0)
 			{
-				<div class="form-field mb-0">
-					<div class="switch">
-						<input type="checkbox" role="switch" switch id="githubRepositoryBrowserHideExisting" @bind="_hideExisting" />
-					</div>
-					<label for="githubRepositoryBrowserHideExisting">Hide the @ExistingCount already in VibeSwarm</label>
-				</div>
+				<CheckField Id="githubRepositoryBrowserHideExisting" Label="@($"Hide the {ExistingCount} already in VibeSwarm")" Switch="true" @bind-Value="_hideExisting" Class="mb-0" />
 			}
 
 			@if (_isLoading)
@@ -57,61 +49,56 @@
 			}
 			else if (!string.IsNullOrWhiteSpace(_errorMessage))
 			{
-				<Alert Type="Alert.AlertType.Warning" Class="mb-0">
+				<Alert Tone="Tone.Warning" Class="mb-0">
 					<span class="text-break">@_errorMessage</span>
 				</Alert>
 			}
 			else if (FilteredRepositories.Count == 0)
 			{
-				<Alert Type="Alert.AlertType.Info" Class="mb-0">
-					<div class="d-flex flex-column align-items-start gap-3">
+				<Alert Tone="Tone.Info" Class="mb-0">
+					<Stack Gap="Space.Small" Align="Align.Start">
 						@if (_repositories.Count > 0 && AvailableRepositories.Count == 0)
 						{
 							<span>Every repository here is already in VibeSwarm.</span>
-							<button type="button" class="btn-sm btn-solid theme-secondary" @onclick="ShowExisting">
-								<i class="bi bi-eye"></i>Show them
-							</button>
+							<Button Icon="eye" Text="Show them" Size="ButtonSize.Small" OnClick="ShowExisting" />
 						}
 						else
 						{
 							<span>No repositories matched the current filter.</span>
 							@if (HasActiveFilter)
 							{
-								<button type="button" class="btn-sm btn-solid theme-secondary" @onclick="ClearFilters">
-									<i class="bi bi-x-circle"></i>Clear filters
-								</button>
+								<Button Icon="x-circle" Text="Clear filters" Size="ButtonSize.Small" OnClick="ClearFilters" />
 							}
 						}
-					</div>
+					</Stack>
 				</Alert>
 			}
 			else
 			{
-				<div class="small fg-1">
+				<Note As="div">
 					Showing @FilteredRepositories.Count of @_repositories.Count repositories from GitHub.
-				</div>
+				</Note>
 
 				@* flex-shrink-0 matters: .list-group is a flex column, and once it hits its
 				   max height the rows would otherwise shrink below their content and overlap. *@
-				<div class="list-group overflow-auto overscroll-contain max-height-50dvh">
+				<GroupedList Class="overflow-auto overscroll-contain max-height-50dvh">
 					@foreach (var repository in FilteredRepositories)
 					{
 						var isSelected = string.Equals(_selectedRepository, repository.NameWithOwner, StringComparison.OrdinalIgnoreCase);
 						var existingProjectName = ExistingProjectNameOf(repository);
 
-						<button type="button"
-								class="list-group-item list-group-item-action flex-shrink-0 text-start d-flex align-items-center gap-3 @(isSelected ? "active" : string.Empty)"
-								@onclick="() => SelectRepository(repository)">
-							<span class="d-flex flex-column min-w-0 flex-grow-1">
+						<ListItem Gap="Space.Small" Class="@($"flex-shrink-0 text-start {(isSelected ? "active" : string.Empty)}")"
+								OnClick="() => SelectRepository(repository)">
+							<Stack As="span" Class="min-w-0 flex-grow-1">
 								<span class="text-truncate"><span class="@(isSelected ? "opacity-75" : "fg-1")">@OwnerOf(repository)/</span><span class="fw-semibold">@NameOf(repository)</span></span>
 								<span class="small text-truncate @(isSelected ? "opacity-75" : "fg-1")">
 									@if (existingProjectName is not null)
 									{
-										<i class="bi bi-check2-circle me-1"></i><span class="me-3">Added as @existingProjectName</span>
+										<Icon Name="check2-circle" Class="me-1" /><span class="me-3">Added as @existingProjectName</span>
 									}
 									@if (repository.IsPrivate)
 									{
-										<i class="bi bi-lock-fill me-1"></i><span class="me-3">Private</span>
+										<Icon Name="lock-fill" Class="me-1" /><span class="me-3">Private</span>
 									}
 									@if (repository.UpdatedAt.HasValue)
 									{
@@ -122,22 +109,20 @@
 										<span class="d-none sm:d-inline"> · @repository.Description</span>
 									}
 								</span>
-							</span>
+							</Stack>
 							@if (isSelected)
 							{
-								<i class="bi bi-check-lg fs-lg flex-shrink-0"></i>
+								<Icon Name="check-lg" Class="fs-lg flex-shrink-0" />
 							}
-						</button>
+						</ListItem>
 					}
-				</div>
+				</GroupedList>
 			}
-		</div>
+		</Stack>
 	</ChildContent>
 	<FooterContent>
-		<button type="button" class="btn-solid theme-secondary" @onclick="HandleClose">Cancel</button>
-		<button type="button" class="btn-solid theme-primary" disabled="@string.IsNullOrWhiteSpace(_selectedRepository)" @onclick="UseSelectedRepository">
-			Use Repository
-		</button>
+		<Button Text="Cancel" OnClick="HandleClose" />
+		<Button Text="Use Repository" Tone="Tone.Primary" Disabled="@string.IsNullOrWhiteSpace(_selectedRepository)" OnClick="UseSelectedRepository" />
 	</FooterContent>
 </ModalDialog>
 

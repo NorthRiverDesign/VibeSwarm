@@ -6,9 +6,9 @@
 @inject NotificationService NotificationService
 @implements IAsyncDisposable
 
-<section class="d-flex flex-column gap-3" aria-label="Notifications">
+<Stack As="section" Gap="Space.Small" aria-label="Notifications">
 	<SectionHeader Title="Notifications" />
-	<div class="list-group rounded-9">
+	<GroupedList>
 		<SwitchRow Id="pushNotifications" Icon="bell" Title="Push notifications"
 				   Subtitle="@Subtitle" AttentionLine="@AttentionLine"
 				   Value="@IsOn" ValueChanged="SetEnabledAsync" Disabled="@(!CanToggle)" />
@@ -26,8 +26,8 @@
 					   ValueChanged="value => SavePreferencesAsync(inputRequired: value)" />
 			<ListRow Icon="send" Title="Send a test notification" Subtitle="Check that this device gets them" OnClick="SendTestAsync" />
 		}
-	</div>
-</section>
+	</GroupedList>
+</Stack>
 
 @code {
 	public const string ModulePath = "./js/push-notifications.js";

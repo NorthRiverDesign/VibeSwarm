@@ -4,125 +4,123 @@
 
 @if (ChangeSets.Count > 0)
 {
-	<div class="card mb-5 lg:mb-7 border-0 shadow-sm">
-		<div class="card-body d-flex flex-column gap-5">
-			<div class="d-flex align-items-center gap-3">
-				<i class="bi bi-clock-history fg-1"></i>
+	<Card Class="mb-5 lg:mb-7 border-0 shadow-sm">
+		<CardBody Class="d-flex flex-column gap-5">
+			<Inline Gap="Space.Small">
+				<Icon Name="clock-history" Tone="Tone.Muted" />
 				<span class="fw-semibold">Previous Change Sets</span>
-				<span class="badge">@ChangeSets.Count</span>
-			</div>
+				<Badge>@ChangeSets.Count</Badge>
+			</Inline>
 
-			<div class="d-flex flex-column gap-3">
+			<Stack Gap="Space.Small">
 				@foreach (var cs in ChangeSets)
 				{
 					<details class="border rounded">
 						<summary class="d-flex align-items-center gap-3 p-5 cursor-pointer user-select-none">
-							<i class="bi bi-chevron-right details-chevron flex-shrink-0 small fg-1"></i>
+							<Icon Name="chevron-right" Tone="Tone.Muted" Class="details-chevron flex-shrink-0 small" />
 							<span class="fw-semibold flex-grow-1">@GetLabel(cs)</span>
 							@if (!string.IsNullOrWhiteSpace(cs.GitCommitHash))
 							{
-								<span class="badge font-monospace d-none sm:d-inline">
-									<i class="bi bi-git opacity-75"></i>@cs.GitCommitHash[..Math.Min(7, cs.GitCommitHash.Length)]
-								</span>
+								<Badge Class="font-monospace d-none sm:d-inline">
+									<Icon Name="git" Class="opacity-75" />@cs.GitCommitHash[..Math.Min(7, cs.GitCommitHash.Length)]
+								</Badge>
 							}
 							@if (cs.ChangedFilesCount.HasValue)
 							{
-								<span class="badge d-none sm:d-inline">
-									<i class="bi bi-files opacity-75"></i>@cs.ChangedFilesCount
-								</span>
+								<Badge Class="d-none sm:d-inline">
+									<Icon Name="files" Class="opacity-75" />@cs.ChangedFilesCount
+								</Badge>
 							}
 							@if (cs.CompletedAt.HasValue)
 							{
-								<span class="small fg-1 d-none md:d-inline">@cs.CompletedAt.Value.ToLocalTime().ToString("MMM d, h:mm tt")</span>
+								<Note Class="d-none md:d-inline">@cs.CompletedAt.Value.ToLocalTime().ToString("MMM d, h:mm tt")</Note>
 							}
 						</summary>
 
-						<div class="px-5 pb-5 d-flex flex-column gap-5">
-							<div class="d-flex flex-wrap gap-3">
+						<Stack Gap="Space.Medium" Class="px-5 pb-5">
+							<Inline Gap="Space.Small" Align="Align.Stretch" Wrap="true">
 								@if (!string.IsNullOrWhiteSpace(cs.GitCommitHash))
 								{
-									<span class="badge font-monospace">
-										<i class="bi bi-git opacity-75"></i>@cs.GitCommitHash[..Math.Min(7, cs.GitCommitHash.Length)]
-									</span>
+									<Badge Class="font-monospace">
+										<Icon Name="git" Class="opacity-75" />@cs.GitCommitHash[..Math.Min(7, cs.GitCommitHash.Length)]
+									</Badge>
 								}
 								@if (cs.ChangedFilesCount.HasValue)
 								{
-									<span class="badge">
-										<i class="bi bi-files opacity-75"></i>@cs.ChangedFilesCount @(cs.ChangedFilesCount == 1 ? "file" : "files") changed
-									</span>
+									<Badge>
+										<Icon Name="files" Class="opacity-75" />@cs.ChangedFilesCount @(cs.ChangedFilesCount == 1 ? "file" : "files") changed
+									</Badge>
 								}
 								@if (!string.IsNullOrWhiteSpace(cs.WorkSnapshotCommit))
 								{
-									<span class="badge" title="Saved so later runs of this job build on it">
-										<i class="bi bi-shield-check opacity-75"></i>Work saved
-									</span>
+									<Badge title="Saved so later runs of this job build on it">
+										<Icon Name="shield-check" Class="opacity-75" />Work saved
+									</Badge>
 								}
 								@if (cs.BuildVerified == true)
 								{
-									<span class="badge badge-subtle theme-success">
-										<i class="bi bi-check-circle"></i>Build verified
-									</span>
+									<Badge Tone="Tone.Success" Subtle="true">
+										<Icon Name="check-circle" />Build verified
+									</Badge>
 								}
 								else if (cs.BuildVerified == false)
 								{
-									<span class="badge badge-subtle theme-danger">
-										<i class="bi bi-x-circle"></i>Build failed
-									</span>
+									<Badge Tone="Tone.Danger" Subtle="true">
+										<Icon Name="x-circle" />Build failed
+									</Badge>
 								}
 								@if (!string.IsNullOrWhiteSpace(cs.PullRequestUrl))
 								{
-									<a href="@cs.PullRequestUrl" target="_blank" rel="noreferrer"
-									   class="badge text-decoration-none">
-										<i class="bi bi-github opacity-75"></i>PR@(cs.PullRequestNumber.HasValue ? $" #{cs.PullRequestNumber.Value}" : string.Empty)
+									<Badge As="a" href="@cs.PullRequestUrl" target="_blank" rel="noreferrer" Class="text-decoration-none">
+										<Icon Name="github" Class="opacity-75" />PR@(cs.PullRequestNumber.HasValue ? $" #{cs.PullRequestNumber.Value}" : string.Empty)
 										@if (cs.MergedAt.HasValue)
 										{
-											<span class="ms-1 fg-success">(merged)</span>
+											<Toned Tone="Tone.Success" Class="ms-1">(merged)</Toned>
 										}
-									</a>
+									</Badge>
 								}
 								@if (!string.IsNullOrWhiteSpace(cs.ModelUsed))
 								{
-									<span class="badge">
-										<i class="bi bi-cpu opacity-75"></i>@cs.ModelUsed
-									</span>
+									<Badge>
+										<Icon Name="cpu" Class="opacity-75" />@cs.ModelUsed
+									</Badge>
 								}
-							</div>
+							</Inline>
 
 							@{ var files = GetFiles(cs); }
 							@if (files.Count > 0)
 							{
-								<div class="border rounded p-5 d-flex flex-column gap-3 min-w-0">
-									<div class="small fw-semibold fg-1 text-uppercase">Changed files</div>
-									<ul class="list-unstyled mb-0 d-flex flex-column gap-1 small">
+								<Stack Gap="Space.Small" Class="border rounded p-5 min-w-0">
+									<Note As="div" Class="fw-semibold text-uppercase">Changed files</Note>
+									<Stack As="ul" Gap="Space.ExtraSmall" Class="list-unstyled mb-0 small">
 										@foreach (var file in files.Take(MaxListedFiles))
 										{
-											<li class="d-flex align-items-center gap-3 min-w-0">
+											<Inline As="li" Gap="Space.Small" Class="min-w-0">
 												<span class="font-monospace text-truncate flex-grow-1 min-w-0" title="@file.FileName">@file.FileName</span>
-												<span class="fg-success flex-shrink-0">+@file.Additions</span>
-												<span class="fg-danger flex-shrink-0">&minus;@file.Deletions</span>
-											</li>
+												<LineChanges Added="file.Additions" Deleted="file.Deletions" ShowZero="true" Class="flex-shrink-0" />
+											</Inline>
 										}
-									</ul>
+									</Stack>
 									@if (files.Count > MaxListedFiles)
 									{
-										<div class="small fg-1">and @(files.Count - MaxListedFiles) more</div>
+										<Note As="div">and @(files.Count - MaxListedFiles) more</Note>
 									}
-								</div>
+								</Stack>
 							}
 
 							@if (!string.IsNullOrWhiteSpace(cs.SessionSummary))
 							{
-								<div class="border rounded p-5 d-flex flex-column gap-3 min-w-0">
-									<div class="small fw-semibold fg-1 text-uppercase">Work summary</div>
-									<div class="small white-space-pre-wrap text-break">@cs.SessionSummary</div>
-								</div>
+								<Stack Gap="Space.Small" Class="border rounded p-5 min-w-0">
+									<Note As="div" Class="fw-semibold text-uppercase">Work summary</Note>
+									<Note As="div" Tone="Tone.Default" Break="true" Class="white-space-pre-wrap">@cs.SessionSummary</Note>
+								</Stack>
 							}
-						</div>
+						</Stack>
 					</details>
 				}
-			</div>
-		</div>
-	</div>
+			</Stack>
+		</CardBody>
+	</Card>
 }
 
 @code {

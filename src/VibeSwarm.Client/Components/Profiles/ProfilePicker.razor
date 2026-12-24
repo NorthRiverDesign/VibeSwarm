@@ -15,7 +15,7 @@
 else
 {
 	<div class="@Class">
-		<label for="@Id" class="form-label">@Label</label>
+		<FieldLabel For="@Id">@Label</FieldLabel>
 		@Select(options, selected)
 		@if (selected != null)
 		{
@@ -23,16 +23,16 @@ else
 			var runsOn = ProfileRow.Describe(selected);
 			@if (!string.Equals(runsOn, selected.Name, StringComparison.OrdinalIgnoreCase))
 			{
-				<div class="form-text">@runsOn</div>
+				<HelpText>@runsOn</HelpText>
 			}
 		}
 		else if (options.Count == 0 && EmptyLabel == null)
 		{
-			<div class="form-text">No profile can do this yet. <a href="/providers">Add a provider</a> first.</div>
+			<HelpText>No profile can do this yet. <a href="/providers">Add a provider</a> first.</HelpText>
 		}
 		else if (!string.IsNullOrEmpty(EmptyHint))
 		{
-			<div class="form-text">@EmptyHint</div>
+			<HelpText>@EmptyHint</HelpText>
 		}
 	</div>
 }
@@ -40,7 +40,7 @@ else
 @code {
 	private const string NewProfileValue = "new";
 
-	private RenderFragment Select(List<Profile> options, Profile? selected) => @<select @key="_resetCount" id="@Id" class="@SelectClass" value="@(selected?.Id.ToString() ?? string.Empty)"
+	private RenderFragment Select(List<Profile> options, Profile? selected) => @<select @key="_resetCount" id="@Id" class="@Css.Control @SelectClass" value="@(selected?.Id.ToString() ?? string.Empty)"
 			@onchange="HandleChanged" disabled="@Disabled">
 		@if (EmptyLabel != null)
 		{
@@ -103,7 +103,7 @@ else
 	public bool Bare { get; set; }
 
 	[Parameter]
-	public string SelectClass { get; set; } = "form-control";
+	public string? SelectClass { get; set; }
 
 	/// <summary>
 	/// For a picker that adds what is picked to a list instead of holding it: the select goes

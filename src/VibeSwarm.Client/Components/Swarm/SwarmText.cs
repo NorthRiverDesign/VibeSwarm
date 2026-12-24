@@ -1,4 +1,5 @@
 using System.Globalization;
+using VibeSwarm.Client.Components.Common.Primitives;
 using VibeSwarm.Shared.Data;
 using VibeSwarm.Shared.Utilities;
 
@@ -55,12 +56,12 @@ public static class SwarmText
 		_ => "slash-circle"
 	};
 
-	public static string AgentIconClass(SwarmRunAgent agent) => agent.Outcome switch
+	public static Tone AgentTone(SwarmRunAgent agent) => agent.Outcome switch
 	{
-		SwarmAgentOutcome.Working => "fg-primary",
-		SwarmAgentOutcome.Succeeded => "fg-success",
-		SwarmAgentOutcome.Failed => "fg-danger",
-		_ => "fg-2"
+		SwarmAgentOutcome.Working => Tone.Primary,
+		SwarmAgentOutcome.Succeeded => Tone.Success,
+		SwarmAgentOutcome.Failed => Tone.Danger,
+		_ => Tone.Faint
 	};
 
 	/// <summary>Why an agent's work didn't land, in a few words.</summary>
@@ -169,13 +170,13 @@ public static class SwarmText
 		_ => "dot"
 	};
 
-	public static string EventIconClass(SwarmEventKind kind) => kind switch
+	public static Tone EventTone(SwarmEventKind kind) => kind switch
 	{
-		SwarmEventKind.Landed or SwarmEventKind.Finished => "fg-success",
-		SwarmEventKind.Failed or SwarmEventKind.PlanFailed => "fg-danger",
-		SwarmEventKind.Overlapped or SwarmEventKind.Waiting => "fg-emphasis-warning",
-		SwarmEventKind.AgentStarted or SwarmEventKind.PolishStarted or SwarmEventKind.Planning or SwarmEventKind.Planned => "fg-primary",
-		_ => "fg-1"
+		SwarmEventKind.Landed or SwarmEventKind.Finished => Tone.Success,
+		SwarmEventKind.Failed or SwarmEventKind.PlanFailed => Tone.Danger,
+		SwarmEventKind.Overlapped or SwarmEventKind.Waiting => Tone.Attention,
+		SwarmEventKind.AgentStarted or SwarmEventKind.PolishStarted or SwarmEventKind.Planning or SwarmEventKind.Planned => Tone.Primary,
+		_ => Tone.Muted
 	};
 
 	public static string Plural(int count, string noun) => $"{count} {noun}{(count == 1 ? "" : "s")}";

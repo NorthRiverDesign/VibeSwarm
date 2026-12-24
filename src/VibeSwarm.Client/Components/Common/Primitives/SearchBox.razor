@@ -1,0 +1,34 @@
+@* A rounded search field that reports every keystroke. *@
+
+<div class="@Ui.Classes("position-relative", Class)" role="search">
+	<Icon Name="search" Tone="Tone.Faint" Class="position-absolute top-50 start-0 translate-middle-y ms-5 pe-none" />
+	<input id="@Id" type="search" class="form-control rounded-pill bg-2 border-0 ps-12" placeholder="@Placeholder" aria-label="@(Label ?? Placeholder)"
+		   @bind="Value" @bind:event="oninput" @bind:after="NotifyAsync" @attributes="Attributes" />
+</div>
+
+@code {
+	[Parameter]
+	public string? Value { get; set; }
+
+	[Parameter]
+	public EventCallback<string?> ValueChanged { get; set; }
+
+	[Parameter]
+	public string? Id { get; set; }
+
+	[Parameter]
+	public string? Placeholder { get; set; }
+
+	/// <summary>Names the field for screen readers; the placeholder does unless this is set.</summary>
+	[Parameter]
+	public string? Label { get; set; }
+
+	/// <summary>Where the box sits in its parent.</summary>
+	[Parameter]
+	public string? Class { get; set; }
+
+	[Parameter(CaptureUnmatchedValues = true)]
+	public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+	private Task NotifyAsync() => ValueChanged.InvokeAsync(Value);
+}

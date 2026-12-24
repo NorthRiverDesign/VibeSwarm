@@ -1,208 +1,172 @@
 
-<div class="card mb-5 lg:mb-7">
-	<div class="card-header flex-row justify-content-between align-items-center flex-wrap gap-3">
-		<div class="d-flex align-items-center">
-			<i class="bi bi-cloud-upload me-3 opacity-75"></i>
+<Card Class="mb-5 lg:mb-7">
+	<CardHeader Row="true" Class="justify-content-between flex-wrap gap-3">
+		<Inline>
+			<Icon Name="cloud-upload" Class="me-3 opacity-75" />
 			<strong>Delivery</strong>
-		</div>
-		<div class="d-flex flex-wrap gap-3">
+		</Inline>
+		<Inline Gap="Space.Small" Align="Align.Stretch" Wrap="true">
 			@if (!string.IsNullOrEmpty(BranchName))
 			{
-				<span class="badge font-monospace">
-					<i class="bi bi-diagram-2"></i>@BranchName
-				</span>
+				<Badge Class="font-monospace">
+					<Icon Name="diagram-2" />@BranchName
+				</Badge>
 			}
 			@if (!string.IsNullOrEmpty(TargetBranch))
 			{
-				<span class="badge font-monospace">
-					<i class="bi bi-signpost-split"></i>@TargetBranch
-				</span>
+				<Badge Class="font-monospace">
+					<Icon Name="signpost-split" />@TargetBranch
+				</Badge>
 			}
-			<span class="badge @(DeliveryMode == GitChangeDeliveryMode.PullRequest ? "bg-primary" : "bg-secondary")">
-				<i class="bi @(DeliveryMode == GitChangeDeliveryMode.PullRequest ? "bi-github" : "bi-git")"></i>
+			<Badge Class="@(DeliveryMode == GitChangeDeliveryMode.PullRequest ? "bg-primary" : "bg-secondary")">
+				<Icon Name="@(DeliveryMode == GitChangeDeliveryMode.PullRequest ? "github" : "git")" />
 				@(DeliveryMode == GitChangeDeliveryMode.PullRequest ? "Pull Request" : "Branch")
-			</span>
-		</div>
-	</div>
+			</Badge>
+		</Inline>
+	</CardHeader>
 
 	@if (!IsPushed && !IsAutoCommitted)
 	{
-		<div class="card-body">
-			<label for="commitMessage" class="form-label d-flex flex-wrap align-items-center gap-3 mb-3">
+		<CardBody>
+			<FieldLabel For="commitMessage" Class="d-flex flex-wrap align-items-center gap-3 mb-3">
 				<span>Commit Message</span>
 				@if (IsLoadingSummary)
 				{
-					<span class="badge theme-secondary">
-						<span class="spinner-border spinner-sm me-1" role="status" style="width: 0.75rem; height: 0.75rem;"></span>
+					<Badge Tone="Tone.Secondary">
+						<Spinner Class="me-1" style="width: 0.75rem; height: 0.75rem;" />
 						Generating...
-					</span>
+					</Badge>
 				}
 				else if (HasAISummary)
 				{
-					<span class="badge theme-info">
-						<i class="bi bi-robot"></i>AI Generated
-					</span>
+					<Badge Tone="Tone.Info">
+						<Icon Name="robot" />AI Generated
+					</Badge>
 				}
-			</label>
+			</FieldLabel>
 
-			<textarea id="commitMessage" class="form-control w-100" @bind="CommitMessage" @bind:event="oninput"
+			<TextAreaInput id="commitMessage" Class="w-100" @bind-Value="CommitMessage" Immediate="true"
 					  placeholder="@(IsLoadingSummary ? "Generating commit message..." : "Enter a descriptive commit message...")"
-					  rows="5" disabled="@(IsPushing || IsCreatingPullRequest || IsMergingBranch)"></textarea>
+					  rows="5" disabled="@(IsPushing || IsCreatingPullRequest || IsMergingBranch)"></TextAreaInput>
 
 			@if (!string.IsNullOrEmpty(SummaryError))
 			{
-				<Alert Type="Alert.AlertType.Warning" Class="mt-3 mb-0 py-3 px-5 small">
+				<Alert Tone="Tone.Warning" Class="mt-3 mb-0 px-5 small" Compact="true">
 					@SummaryError
-					<button type="button" class="btn-sm btn-solid theme-warning ms-3" @onclick="OnRefreshSummary">
-						<i class="bi bi-arrow-repeat"></i> Retry
-					</button>
+					<Button Icon="arrow-repeat" Text="Retry" Tone="Tone.Warning" Size="ButtonSize.Small" Class="ms-3" OnClick="OnRefreshSummary" />
 				</Alert>
 			}
 
 			@if (!string.IsNullOrEmpty(PushError))
 			{
-				<Alert Type="Alert.AlertType.Danger" ShowIcon="true" Class="mt-5 mb-0">
+				<Alert Tone="Tone.Danger" ShowIcon="true" Class="mt-5 mb-0">
 					@PushError
 				</Alert>
 			}
 
 			@if (!string.IsNullOrEmpty(PullRequestUrl))
 			{
-				<Alert Type="Alert.AlertType.Success" Class="mt-5 mb-0 py-3 px-5 small">
-					<i class="bi bi-github me-1"></i>
+				<Alert Tone="Tone.Success" Class="mt-5 mb-0 px-5 small" Compact="true">
+					<Icon Name="github" Class="me-1" />
 					<a href="@PullRequestUrl" target="_blank" rel="noreferrer">Pull request ready@(PullRequestNumber.HasValue ? $" #{PullRequestNumber.Value}" : string.Empty)</a>
 				</Alert>
 			}
-		</div>
-		<div class="card-footer bg-1 d-flex flex-wrap gap-3">
-			<button class="btn-solid theme-primary" @onclick="OnCommitAndPush" disabled="@(!CanPush || IsBusy)">
+		</CardBody>
+		<CardFooter Class="bg-1 d-flex flex-wrap gap-3">
+			<Button Tone="Tone.Primary" OnClick="OnCommitAndPush" Disabled="@(!CanPush || IsBusy)">
 				@if (IsPushing)
 				{
-					<span class="spinner-border spinner-sm me-1" role="status"></span>
+					<Spinner Class="me-1" />
 					<span class="d-none sm:d-inline">@PushStatus</span>
 					<span class="sm:d-none">Pushing...</span>
 				}
 				else
 				{
-					<i class="bi bi-cloud-upload"></i>
+					<Icon Name="cloud-upload" />
 					<span>Commit & Push</span>
 				}
-			</button>
+			</Button>
 
 			@if (CanCreatePullRequest)
 			{
-				<button class="btn-solid theme-secondary" @onclick="OnCreatePullRequest" disabled="@IsBusy">
-					@if (IsCreatingPullRequest)
-					{
-						<span class="spinner-border spinner-sm me-1" role="status"></span>
-						<span>Creating PR...</span>
-					}
-					else
-					{
-						<i class="bi bi-github"></i>
-						<span>Create Pull Request</span>
-					}
-				</button>
+				<Button Icon="github" Text="Create Pull Request" IsLoading="IsCreatingPullRequest" LoadingText="Creating PR..." OnClick="OnCreatePullRequest" Disabled="@IsBusy" />
 			}
 
 			@if (CanMergeBranch)
 			{
-				<button class="btn-solid theme-success" @onclick="OnMergeBranch" disabled="@IsBusy">
+				<Button Tone="Tone.Success" OnClick="OnMergeBranch" Disabled="@IsBusy">
 					@if (IsMergingBranch)
 					{
-						<span class="spinner-border spinner-sm me-1" role="status"></span>
+						<Spinner Class="me-1" />
 						<span>Merging...</span>
 					}
 					else
 					{
-						<i class="bi bi-arrow-left-right"></i>
+						<Icon Name="arrow-left-right" />
 						<span>Merge into @TargetBranch</span>
 					}
-				</button>
+				</Button>
 			}
-		</div>
+		</CardFooter>
 	}
 	else
 	{
-		<div class="card-body p-5">
-			<div class="d-flex align-items-center gap-3 mb-3">
-				<i class="bi bi-check-circle-fill fg-success"></i>
+		<CardBody Class="p-5">
+			<Inline Gap="Space.Small" Class="mb-3">
+				<Icon Name="check-circle-fill" Tone="Tone.Success" />
 				<strong>@GetStatusHeading()</strong>
-			</div>
+			</Inline>
 
-			<div class="d-flex flex-wrap gap-3 mb-3">
+			<Inline Gap="Space.Small" Align="Align.Stretch" Wrap="true" Class="mb-3">
 				@if (!string.IsNullOrEmpty(PushedCommitHash))
 				{
-					<span class="badge font-monospace">
-						<i class="bi bi-git"></i>@PushedCommitHash[..Math.Min(7, PushedCommitHash.Length)]
-					</span>
+					<Badge Class="font-monospace">
+						<Icon Name="git" />@PushedCommitHash[..Math.Min(7, PushedCommitHash.Length)]
+					</Badge>
 				}
 				@if (!string.IsNullOrEmpty(PullRequestUrl))
 				{
-					<a class="btn-sm btn-solid theme-secondary" href="@PullRequestUrl" target="_blank" rel="noreferrer">
-						<i class="bi bi-github"></i>
+					<Button Icon="github" Size="ButtonSize.Small" Href="@PullRequestUrl" target="_blank" rel="noreferrer">
 						<span>Open PR@(PullRequestNumber.HasValue ? $" #{PullRequestNumber.Value}" : string.Empty)</span>
-					</a>
+					</Button>
 				}
-			</div>
+			</Inline>
 
 			@if (!string.IsNullOrEmpty(CommitMessageUsed))
 			{
-				<div class="bg-2 rounded p-3 small fg-1" style="white-space: pre-wrap;">@CommitMessageUsed</div>
+				<Note As="div" Class="bg-2 rounded p-3" style="white-space: pre-wrap;">@CommitMessageUsed</Note>
 			}
 
 			@if (CanMergeBranch)
 			{
-				<div class="mt-5 d-flex flex-wrap gap-3">
+				<Inline Gap="Space.Small" Align="Align.Stretch" Wrap="true" Class="mt-5">
 					@if (CanCreatePullRequest)
 					{
-						<button class="btn-solid theme-secondary" @onclick="OnCreatePullRequest" disabled="@IsBusy">
-							@if (IsCreatingPullRequest)
-							{
-								<span class="spinner-border spinner-sm me-1" role="status"></span>
-								<span>Creating PR...</span>
-							}
-							else
-							{
-								<i class="bi bi-github"></i>
-								<span>Create Pull Request</span>
-							}
-						</button>
+						<Button Icon="github" Text="Create Pull Request" IsLoading="IsCreatingPullRequest" LoadingText="Creating PR..." OnClick="OnCreatePullRequest" Disabled="@IsBusy" />
 					}
-					<button class="btn-solid theme-success" @onclick="OnMergeBranch" disabled="@IsBusy">
+					<Button Tone="Tone.Success" OnClick="OnMergeBranch" Disabled="@IsBusy">
 						@if (IsMergingBranch)
 						{
-							<span class="spinner-border spinner-sm me-1" role="status"></span>
+							<Spinner Class="me-1" />
 							<span>Merging...</span>
 						}
 						else
 						{
-							<i class="bi bi-arrow-left-right"></i>
+							<Icon Name="arrow-left-right" />
 							<span>Merge into @TargetBranch</span>
 						}
-					</button>
-				</div>
+					</Button>
+				</Inline>
 			}
 			else if (CanCreatePullRequest)
 			{
 				<div class="mt-5">
-					<button class="btn-solid theme-secondary" @onclick="OnCreatePullRequest" disabled="@IsBusy">
-						@if (IsCreatingPullRequest)
-						{
-							<span class="spinner-border spinner-sm me-1" role="status"></span>
-							<span>Creating PR...</span>
-						}
-						else
-						{
-							<i class="bi bi-github"></i>
-							<span>Create Pull Request</span>
-						}
-					</button>
+					<Button Icon="github" Text="Create Pull Request" IsLoading="IsCreatingPullRequest" LoadingText="Creating PR..." OnClick="OnCreatePullRequest" Disabled="@IsBusy" />
 				</div>
 			}
-		</div>
+		</CardBody>
 	}
-</div>
+</Card>
 
 @code {
 	[Parameter]

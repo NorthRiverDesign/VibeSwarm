@@ -1,0 +1,68 @@
+@* The files of a diff, each opening onto its changes. The parent holds which are open, so that
+   <DiffExpandButtons> can sit wherever its layout needs them. *@
+
+<Accordion Framed="Framed" Class="@(MaxHeight != null ? "overflow-y-auto" : null)" style="@(MaxHeight != null ? $"max-height: {MaxHeight};" : null)">
+	@foreach (var (file, index) in Files.Select((file, index) => (file, index)))
+	{
+		<AccordionItem IsOpen="@Expanded.Contains(index)" OnToggle="() => ToggleAsync(index)" Flush="true" HeaderClass="py-3 px-5 gap-3">
+			<Header>
+				<Inline As="span" Gap="Space.Small" Class="flex-grow-1 min-w-0">
+					<DiffFileIcon File="file" />
+					<Note Tone="Tone.Default" Truncate="true" Mono="true" Class="flex-grow-1 min-w-0" title="@file.FileName">@file.FileName</Note>
+					<LineChanges Added="file.Additions" Deleted="file.Deletions" Class="flex-shrink-0" />
+				</Inline>
+			</Header>
+			<ChildContent>
+				<DiffText Diff="@file.DiffContent" IsDeleted="@(file.IsDeleted && !ShowDeletedText)" MaxHeight="@DiffMaxHeight" />
+				@if (FileFooter != null)
+				{
+					<div class="border-top p-5">
+						@FileFooter(file)
+					</div>
+				}
+			</ChildContent>
+		</AccordionItem>
+	}
+</Accordion>
+
+@code {
+	[Parameter, EditorRequired]
+	public IReadOnlyList<DiffFile> Files { get; set; } = [];
+
+	/// <summary>Positions in <see cref="Files"/> of the open ones.</summary>
+	[Parameter, EditorRequired]
+	public HashSet<int> Expanded { get; set; } = [];
+
+	[Parameter]
+	public EventCallback<HashSet<int>> ExpandedChanged { get; set; }
+
+	[Parameter]
+	public bool Framed { get; set; }
+
+	/// <summary>A CSS length, past which the list scrolls.</summary>
+	[Parameter]
+	public string? MaxHeight { get; set; }
+
+	/// <summary>The same for each file's diff.</summary>
+	[Parameter]
+	public string DiffMaxHeight { get; set; } = "300px";
+
+	/// <summary>Shows the text a deleted file held instead of only saying it is gone.</summary>
+	[Parameter]
+	public bool ShowDeletedText { get; set; }
+
+	/// <summary>Follows each file's diff, such as an editor for it.</summary>
+	[Parameter]
+	public RenderFragment<DiffFile>? FileFooter { get; set; }
+
+	private Task ToggleAsync(int index)
+	{
+		var expanded = new HashSet<int>(Expanded);
+		if (!expanded.Remove(index))
+		{
+			expanded.Add(index);
+		}
+
+		return ExpandedChanged.InvokeAsync(expanded);
+	}
+}

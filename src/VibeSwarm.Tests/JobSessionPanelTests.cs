@@ -1765,7 +1765,7 @@ public sealed class JobSessionPanelTests
 	public void JobSessionPanel_Bunit_RendersGoalPromptBubbleWithDropdownActions()
 	{
 		using var context = new BunitContext();
-		context.JSInterop.SetupModule(VibeSwarm.Client.Components.Common.ModalDialog.InteropModulePath).Mode = JSRuntimeMode.Loose;
+		context.JSInterop.SetupModule(VibeSwarm.Client.Components.Common.Primitives.ModalDialog.InteropModulePath).Mode = JSRuntimeMode.Loose;
 		var copied = false;
 
 		var cut = context.Render<JobSessionPanel>(parameters => parameters

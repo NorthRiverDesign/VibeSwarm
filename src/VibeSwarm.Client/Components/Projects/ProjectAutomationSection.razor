@@ -2,56 +2,51 @@
 @using VibeSwarm.Shared.Validation
 
 <div class="mb-5">
-	<label for="modal-developmentBranch" class="form-label">Development branch <span class="fg-1 fw-normal">(optional)</span></label>
-	<div class="input-group">
-		<InputText id="modal-developmentBranch" @bind-Value="Project.DevelopmentBranch" class="form-control"
+	<FieldLabel For="modal-developmentBranch">Development branch <Toned Tone="Tone.Muted" Class="fw-normal">(optional)</Toned></FieldLabel>
+	<InputGroup>
+		<TextInput id="modal-developmentBranch" @bind-Value="Project.DevelopmentBranch"
 				   placeholder="develop" maxlength="@ValidationLimits.ProjectBranchMaxLength" />
 		<BranchMenuButton Branches="Branches" SelectedBranch="@Project.DevelopmentBranch" Label="Pick a development branch"
 						  OnSelected="name => PickBranch(name, () => Project.DevelopmentBranch, value => Project.DevelopmentBranch = value)" />
-	</div>
+	</InputGroup>
 	<ValidationMessage For="@(() => Project.DevelopmentBranch)" class="fg-danger small" />
-	<div class="form-text">Jobs work on this branch. Leave empty to use whichever branch is checked out.</div>
+	<HelpText>Jobs work on this branch. Leave empty to use whichever branch is checked out.</HelpText>
 </div>
 
 <div class="mb-5">
-	<label for="modal-releaseBranch" class="form-label">Release branch <span class="fg-1 fw-normal">(optional)</span></label>
-	<div class="input-group">
-		<InputText id="modal-releaseBranch" @bind-Value="Project.ReleaseBranch" class="form-control"
+	<FieldLabel For="modal-releaseBranch">Release branch <Toned Tone="Tone.Muted" Class="fw-normal">(optional)</Toned></FieldLabel>
+	<InputGroup>
+		<TextInput id="modal-releaseBranch" @bind-Value="Project.ReleaseBranch"
 				   placeholder="main" maxlength="@ValidationLimits.ProjectBranchMaxLength" />
 		<BranchMenuButton Branches="Branches" SelectedBranch="@Project.ReleaseBranch" Label="Pick a release branch"
 						  OnSelected="name => PickBranch(name, () => Project.ReleaseBranch, value => Project.ReleaseBranch = value)" />
-	</div>
+	</InputGroup>
 	<ValidationMessage For="@(() => Project.ReleaseBranch)" class="fg-danger small" />
-	<div class="form-text">The branch your CI/CD ships from. With both branches set, the project's Release tab deploys development into it when you're ready.</div>
+	<HelpText>The branch your CI/CD ships from. With both branches set, the project's Release tab deploys development into it when you're ready.</HelpText>
 </div>
 
-<div class="mb-5">
-	<label for="modal-autoCommitMode" class="form-label">Auto-commit</label>
-	<InputSelect id="modal-autoCommitMode" @bind-Value="Project.AutoCommitMode" class="form-control">
+<Field Label="Auto-commit" For="modal-autoCommitMode" Help="Applies only when the job completes successfully.">
+	<SelectInput id="modal-autoCommitMode" @bind-Value="Project.AutoCommitMode">
 		<option value="@AutoCommitMode.Off">Off — commit manually</option>
 		<option value="@AutoCommitMode.CommitOnly">Commit after a job finishes</option>
 		<option value="@AutoCommitMode.CommitAndPush">Commit and push after a job finishes</option>
-	</InputSelect>
-	<div class="form-text">Applies only when the job completes successfully.</div>
-</div>
+	</SelectInput>
+</Field>
 
-<div class="mb-5">
-	<label for="modal-gitChangeDeliveryMode" class="form-label">Result delivery</label>
-	<InputSelect id="modal-gitChangeDeliveryMode" @bind-Value="Project.GitChangeDeliveryMode" class="form-control">
+<Field Label="Result delivery" For="modal-gitChangeDeliveryMode">
+	<SelectInput id="modal-gitChangeDeliveryMode" @bind-Value="Project.GitChangeDeliveryMode">
 		<option value="@GitChangeDeliveryMode.CommitToBranch">Commit to the working branch</option>
 		<option value="@GitChangeDeliveryMode.PullRequest">Open a pull request</option>
-	</InputSelect>
-</div>
+	</SelectInput>
+</Field>
 
 @if (Project.GitChangeDeliveryMode == GitChangeDeliveryMode.PullRequest)
 {
-	<div class="mb-5">
-		<label for="modal-defaultTargetBranch" class="form-label">Default target branch</label>
-		<InputText id="modal-defaultTargetBranch" @bind-Value="Project.DefaultTargetBranch" class="form-control"
+	<Field Label="Default target branch" For="modal-defaultTargetBranch" Help="New jobs target this branch when opening pull requests or merging completed work.">
+		<TextInput id="modal-defaultTargetBranch" @bind-Value="Project.DefaultTargetBranch"
 				   placeholder="develop" maxlength="@ValidationLimits.ProjectDefaultTargetBranchMaxLength" />
 		<ValidationMessage For="@(() => Project.DefaultTargetBranch)" class="fg-danger small" />
-		<div class="form-text">New jobs target this branch when opening pull requests or merging completed work.</div>
-	</div>
+	</Field>
 }
 
 <ProfilePicker Id="modal-defaultReviewProfile" Class="mb-5" Label="Review jobs with" Profiles="Profiles" Allowed="CanReview"
@@ -65,13 +60,8 @@
 @if (IsEdit)
 {
 	<hr class="my-5" />
-	<div class="form-field">
-		<div class="switch">
-			<InputCheckbox role="switch" switch id="modal-isActive" @bind-Value="Project.IsActive" />
-		</div>
-		<label for="modal-isActive">Project is active</label>
-	</div>
-	<div class="form-text">Inactive projects are hidden from the dashboard and de-emphasized elsewhere.</div>
+	<CheckField Id="modal-isActive" Label="Project is active" Switch="true" @bind-Value="Project.IsActive" />
+	<HelpText>Inactive projects are hidden from the dashboard and de-emphasized elsewhere.</HelpText>
 }
 
 @code {

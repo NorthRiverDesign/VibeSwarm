@@ -6,53 +6,49 @@
 
 @if (_status is { } status && (status.IsConfigured || status.Suggestions.Count > 0))
 {
-	<section class="d-flex flex-column gap-3" aria-label="Suggested by Lead">
+	<Stack As="section" Gap="Space.Small" aria-label="Suggested by Lead">
 		<SectionHeader Title="Suggested by Lead" Subtitle="@StatusLine">
 			<Actions>
 				@if (status.IsRunning)
 				{
-					<button type="button" class="btn-sm btn-link text-decoration-none px-0" @onclick="CancelAsync">Stop</button>
+					<Button Text="Stop" Variant="ButtonVariant.Link" Size="ButtonSize.Small" OnClick="CancelAsync" />
 				}
 				else if (status.IsConfigured)
 				{
-					<button type="button" class="btn-sm btn-link text-decoration-none px-0" @onclick="StartAsync" disabled="@_isBusy">Review now</button>
+					<Button Text="Review now" Variant="ButtonVariant.Link" Size="ButtonSize.Small" OnClick="StartAsync" Disabled="@_isBusy" />
 				}
 			</Actions>
 		</SectionHeader>
 
 		@if (status.Suggestions.Count > 0 || status.LatestReview?.Content is { Length: > 0 })
 		{
-			<div class="list-group rounded-9">
+			<GroupedList>
 				@foreach (var idea in status.Suggestions)
 				{
 					<ListRow @key="idea.Id" Icon="compass" Title="@idea.Description" Subtitle="@SecondLine(idea)">
 						<ChildContent>
 							@if (!string.IsNullOrWhiteSpace(idea.Specification))
 							{
-								<div class="small white-space-pre-wrap text-break">@idea.Specification</div>
+								<Note As="div" Tone="Tone.Default" Break="true" Class="white-space-pre-wrap">@idea.Specification</Note>
 							}
-							<div class="d-flex align-items-center gap-3">
-								<button type="button" class="btn-sm btn-solid theme-primary" @onclick="() => ApproveAsync(idea)" disabled="@_isBusy">
-									<i class="bi bi-check-lg"></i>Approve
-								</button>
-								<button type="button" class="btn-sm btn-link fg-1 text-decoration-none px-0 ms-auto" @onclick="() => DismissAsync(idea)" disabled="@_isBusy">
-									Dismiss
-								</button>
-							</div>
+							<Inline Gap="Space.Small">
+								<Button Icon="check-lg" Text="Approve" Tone="Tone.Primary" Size="ButtonSize.Small" OnClick="() => ApproveAsync(idea)" Disabled="@_isBusy" />
+								<Button Text="Dismiss" Variant="ButtonVariant.Link" Tone="Tone.Muted" Size="ButtonSize.Small" Class="ms-auto" OnClick="() => DismissAsync(idea)" Disabled="@_isBusy" />
+							</Inline>
 						</ChildContent>
 					</ListRow>
 				}
 				@if (status.LatestReview is { Content.Length: > 0 } review)
 				{
-					<ListRow Icon="journal-text" IconClass="fg-1" Title="The Lead's report" Subtitle="@review.CreatedAt.FormatShortAge()">
+					<ListRow Icon="journal-text" IconTone="Tone.Muted" Title="The Lead's report" Subtitle="@review.CreatedAt.FormatShortAge()">
 						<ChildContent>
-							<div class="small white-space-pre-wrap text-break">@review.Content</div>
+							<Note As="div" Tone="Tone.Default" Break="true" Class="white-space-pre-wrap">@review.Content</Note>
 						</ChildContent>
 					</ListRow>
 				}
-			</div>
+			</GroupedList>
 		}
-	</section>
+	</Stack>
 }
 
 @code {

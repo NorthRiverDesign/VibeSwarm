@@ -6,7 +6,7 @@
 	<summary class="accordion-header gap-5" @onclick="Toggle" @onclick:preventDefault="true">
 		@if (!string.IsNullOrWhiteSpace(Icon))
 		{
-			<i class="bi bi-@Icon fg-primary flex-shrink-0"></i>
+			<Icon Name="@Icon" Tone="Tone.Primary" Class="flex-shrink-0" />
 		}
 		<span class="d-flex flex-column min-w-0 flex-grow-1">
 			@* The title wraps rather than truncates: on a phone the badge leaves it
@@ -19,7 +19,7 @@
 		</span>
 		@if (!string.IsNullOrWhiteSpace(Badge))
 		{
-			<span class="badge rounded-pill @BadgeClass flex-shrink-0">@Badge</span>
+			<Badge Tone="BadgeTone" Pill="true" Class="flex-shrink-0">@Badge</Badge>
 		}
 		<AccordionIcon />
 	</summary>
@@ -45,7 +45,7 @@
 	public string? Badge { get; set; }
 
 	[Parameter]
-	public string BadgeClass { get; set; } = "theme-secondary";
+	public Tone BadgeTone { get; set; } = Tone.Secondary;
 
 	[Parameter]
 	public bool IsOpen { get; set; }

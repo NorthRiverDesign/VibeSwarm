@@ -3,26 +3,26 @@
 
 <PageHeader Title="About" BackHref="/settings" BackLabel="Settings" />
 
-<div class="d-flex flex-column gap-7">
-	<div class="list-group rounded-9">
-		<div class="list-group-item d-flex align-items-center gap-5 py-5">
+<Stack Gap="Space.Large">
+	<GroupedList>
+		<ListItem Class="py-5">
 			<img src="img/logo_icon.png" alt="" class="brand-icon flex-shrink-0" />
 			<span class="min-w-0">
 				<span class="d-block fw-medium">@AppBranding.Name</span>
-				<span class="d-block small fg-1">@AppBranding.Tagline</span>
+				<Note Class="d-block">@AppBranding.Tagline</Note>
 			</span>
-		</div>
-		<div class="list-group-item d-flex justify-content-between gap-5 small">
-			<span class="fg-1 flex-shrink-0">Version</span>
+		</ListItem>
+		<ListItem Align="Align.Stretch" Class="justify-content-between small">
+			<Toned Tone="Tone.Muted" Class="flex-shrink-0">Version</Toned>
 			<span class="text-end text-break">@VersionLabel</span>
-		</div>
-		<div class="list-group-item d-flex justify-content-between gap-5 small">
-			<span class="fg-1 flex-shrink-0">Runtime</span>
+		</ListItem>
+		<ListItem Align="Align.Stretch" Class="justify-content-between small">
+			<Toned Tone="Tone.Muted" Class="flex-shrink-0">Runtime</Toned>
 			<span class="text-end text-break">@System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription</span>
-		</div>
-	</div>
+		</ListItem>
+	</GroupedList>
 	<ToolDetectionCard />
-</div>
+</Stack>
 
 @code {
 	// The client is built with the server, so its stamped version is the app's: "1.4.0+3f2a9c1" for a

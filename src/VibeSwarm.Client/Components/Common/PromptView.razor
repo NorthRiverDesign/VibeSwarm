@@ -3,7 +3,7 @@
 
 @if (StructuredPrompt.IsStructured(Text))
 {
-	<div class="@BoxClass d-flex flex-column gap-5">
+	<Stack Gap="Space.Medium" Class="@BoxClass">
 		@foreach (var (tag, texts) in GroupSections(StructuredPrompt.Parse(Text)))
 		{
 			<div>
@@ -14,16 +14,16 @@
 				}
 				else
 				{
-					<ol class="mb-0 ps-7 d-flex flex-column gap-3">
+					<Stack As="ol" Gap="Space.Small" Class="mb-0 ps-7">
 						@foreach (var text in texts)
 						{
 							<li class="white-space-pre-wrap">@text</li>
 						}
-					</ol>
+					</Stack>
 				}
 			</div>
 		}
-	</div>
+	</Stack>
 }
 else
 {

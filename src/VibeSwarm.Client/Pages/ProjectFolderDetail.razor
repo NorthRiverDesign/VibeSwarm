@@ -13,30 +13,26 @@
 else if (_folder == null)
 {
 	<Breadcrumb Items="@(new List<Breadcrumb.BreadcrumbItem> { new("Projects", "/projects", "folder"), new("Not Found") })" />
-	<Alert Type="Alert.AlertType.Warning" Message="Folder not found." />
+	<Alert Tone="Tone.Warning" Message="Folder not found." />
 }
 else
 {
 	<Breadcrumb Items="@(new List<Breadcrumb.BreadcrumbItem> { new("Projects", "/projects", "folder"), new(_folder.Name) })" />
 
-	<div class="d-flex flex-column gap-5">
-		<div class="d-flex align-items-center gap-3">
+	<Stack Gap="Space.Medium">
+		<Inline Gap="Space.Small">
 			<h1 class="mb-0 me-auto min-w-0 text-truncate">@_folder.Name</h1>
 			<TitleAction Icon="plus-lg" Label="Add a project" Primary="true" OnClick="() => _showAddModal = true" />
-		</div>
+		</Inline>
 
-		<ul class="nav project-detail-tabs gap-1 small flex-nowrap overflow-x-auto overflow-y-hidden overscroll-contain" role="tablist">
-			<li class="nav-item">
-				<button type="button" class="nav-link rounded-pill px-5 @(_activeTab == ProjectsTab ? "active" : "")"
-						@onclick="() => _activeTab = ProjectsTab" role="tab"
-						aria-selected="@(_activeTab == ProjectsTab ? "true" : "false")">Projects</button>
-			</li>
-			<li class="nav-item">
-				<button type="button" class="nav-link rounded-pill px-5 @(_activeTab == ManagerTab ? "active" : "")"
-						@onclick="() => _activeTab = ManagerTab" role="tab"
-						aria-selected="@(_activeTab == ManagerTab ? "true" : "false")">Manager</button>
-			</li>
-		</ul>
+		<Tabs Class="project-detail-tabs" role="tablist">
+			<Tab Active="@(_activeTab == ProjectsTab)"
+						OnClick="() => _activeTab = ProjectsTab" role="tab"
+						aria-selected="@(_activeTab == ProjectsTab ? "true" : "false")">Projects</Tab>
+			<Tab Active="@(_activeTab == ManagerTab)"
+						OnClick="() => _activeTab = ManagerTab" role="tab"
+						aria-selected="@(_activeTab == ManagerTab ? "true" : "false")">Manager</Tab>
+		</Tabs>
 
 		@if (_activeTab == ManagerTab)
 		{
@@ -44,7 +40,7 @@ else
 		}
 		else
 		{
-			<div class="list-group rounded-9">
+			<GroupedList>
 				@foreach (var info in _projects)
 				{
 					<ProjectListItem @key="info.Project.Id" Project="@info.Project" Stats="@info.Stats" LatestJob="@info.LatestJob"
@@ -52,11 +48,11 @@ else
 				}
 				@if (_projects.Count == 0)
 				{
-					<div class="list-group-item small fg-1 py-5">No projects yet. Use + to clone or move one in.</div>
+					<ListItem Layout="ListItemLayout.Block" Class="small fg-1 py-5">No projects yet. Use + to clone or move one in.</ListItem>
 				}
-			</div>
+			</GroupedList>
 		}
-	</div>
+	</Stack>
 
 	<AddProjectToFolderModal @bind-IsVisible="_showAddModal" Folder="@_folder" Projects="@_allProjects" Folders="@_folders"
 							 OnMoved="HandleProjectMoved" OnCloneRequested="() => _showCloneModal = true" />

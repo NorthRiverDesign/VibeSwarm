@@ -17,59 +17,55 @@
 		}
 		else
 		{
-			<div class="d-flex flex-column gap-7">
+			<Stack Gap="Space.Large">
 				@if (_groups.Count > 1)
 				{
-					<div class="d-flex align-items-center gap-5 px-1">
-						<span class="small fg-1 me-auto">@SelectionSummary</span>
-						<button type="button" class="btn-sm btn-link text-decoration-none px-0" @onclick="ToggleAll">
-							@(AllSelected ? "Clear" : "Select all")
-						</button>
-					</div>
+					<Inline Gap="Space.Medium" Class="px-1">
+						<Note Class="me-auto">@SelectionSummary</Note>
+						<Button Text="@(AllSelected ? "Clear" : "Select all")" Variant="ButtonVariant.Link" Size="ButtonSize.Small" OnClick="ToggleAll" />
+					</Inline>
 				}
 
 				@foreach (var group in _groups)
 				{
-					<section class="d-flex flex-column gap-3" aria-label="@group.Name">
+					<Stack As="section" Gap="Space.Small" aria-label="@group.Name">
 						<SectionHeader Title="@group.Name">
 							<Actions>
-								<button type="button" class="btn-sm btn-link text-decoration-none px-0" @onclick="() => ToggleGroup(group)">
-									@(IsGroupSelected(group) ? "Clear" : "Select all")
-								</button>
+								<Button Text="@(IsGroupSelected(group) ? "Clear" : "Select all")" Variant="ButtonVariant.Link" Size="ButtonSize.Small" OnClick="() => ToggleGroup(group)" />
 							</Actions>
 						</SectionHeader>
-						<div class="list-group rounded-9">
+						<GroupedList>
 							@foreach (var project in group.Projects)
 							{
 								var inputId = $"run-template-project-{project.Id:N}";
 								var isRunning = _runningProjectIds.Contains(project.Id);
-								<label @key="project.Id" class="list-group-item d-flex align-items-center gap-5 mb-0" for="@inputId">
-									<input class="check flex-shrink-0" type="checkbox" id="@inputId" disabled="@isRunning"
+								<ListItem @key="project.Id" As="label" Class="mb-0" for="@inputId">
+									<input class="@Css.Check flex-shrink-0" type="checkbox" id="@inputId" disabled="@isRunning"
 										   checked="@_selected.Contains(project.Id)" @onchange="() => Toggle(project.Id)" />
 									<span class="flex-grow-1 min-w-0">
 										<span class="d-block fw-medium text-truncate @(isRunning ? "fg-1" : null)">@project.Name</span>
 										@if (_skipReasons.TryGetValue(project.Id, out var reason))
 										{
-											<span class="d-block small fg-emphasis-warning text-truncate">@reason</span>
+											<Note Tone="Tone.Attention" Truncate="true" Class="d-block">@reason</Note>
 										}
 										else if (isRunning)
 										{
-											<span class="d-block small fg-1 text-truncate">Already running this template</span>
+											<Note Truncate="true" Class="d-block">Already running this template</Note>
 										}
 									</span>
-								</label>
+								</ListItem>
 							}
-						</div>
-					</section>
+						</GroupedList>
+					</Stack>
 				}
-			</div>
+			</Stack>
 		}
 
 		@if (!string.IsNullOrWhiteSpace(_errorMessage))
 		{
-			<div class="fg-danger small mt-5">
-				<i class="bi bi-exclamation-circle me-1"></i>@_errorMessage
-			</div>
+			<Note As="div" Tone="Tone.Danger" Class="mt-5">
+				<Icon Name="exclamation-circle" Class="me-1" />@_errorMessage
+			</Note>
 		}
 
 		<div class="mt-7">

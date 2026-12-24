@@ -15,7 +15,7 @@
 		}
 		else if (!string.IsNullOrEmpty(_errorMessage))
 		{
-			<Alert Type="Alert.AlertType.Danger" Message="@_errorMessage" Class="mb-0" />
+			<Alert Tone="Tone.Danger" Message="@_errorMessage" Class="mb-0" />
 		}
 		else if (_candidates.Count == 0)
 		{
@@ -24,71 +24,63 @@
 		}
 		else
 		{
-			<p class="fg-1">
+			<Toned As="p" Tone="Tone.Muted">
 				@_candidates.Count folder@(_candidates.Count == 1 ? string.Empty : "s") in
 				<code class="text-break">@_scanPath</code> are not projects yet.
-			</p>
+			</Toned>
 
-			<div class="d-flex flex-wrap align-items-center gap-3 mb-5">
-				<button type="button" class="btn-sm btn-solid theme-secondary" @onclick="SelectAll">Select all</button>
-				<button type="button" class="btn-sm btn-solid theme-secondary" @onclick="SelectRepositories"
-						disabled="@(!_candidates.Any(c => c.IsGitRepository))">
-					Select git repositories
-				</button>
-				<button type="button" class="btn-sm btn-link" @onclick="ClearSelection"
-						disabled="@(_selected.Count == 0)">
-					Clear
-				</button>
-			</div>
+			<Inline Gap="Space.Small" Wrap="true" Class="mb-5">
+				<Button Text="Select all" Size="ButtonSize.Small" OnClick="SelectAll" />
+				<Button Text="Select git repositories" Size="ButtonSize.Small" OnClick="SelectRepositories"
+						Disabled="@(!_candidates.Any(c => c.IsGitRepository))" />
+				<Button Text="Clear" Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="ClearSelection"
+						Disabled="@(_selected.Count == 0)" />
+			</Inline>
 
-			<div class="list-group">
+			<GroupedList>
 				@foreach (var candidate in _candidates)
 				{
-					<label class="list-group-item list-group-item-action d-flex align-items-center gap-5 py-5">
-						<input type="checkbox" class="check flex-shrink-0 m-0"
+					<ListItem As="label" Interactive="true" Class="py-5">
+						<input type="checkbox" class="@Css.Check flex-shrink-0 m-0"
 							   checked="@_selected.Contains(candidate.Path)"
 							   @onchange="@(e => ToggleSelection(candidate.Path, (bool)(e.Value ?? false)))" />
-						<span class="d-flex flex-column min-w-0 flex-grow-1">
-							<span class="d-flex align-items-center gap-3 min-w-0">
-								<i class="bi bi-@(candidate.IsGitRepository ? "git" : "folder") fg-1 flex-shrink-0"></i>
+						<Stack As="span" Class="min-w-0 flex-grow-1">
+							<Inline As="span" Gap="Space.Small" Class="min-w-0">
+								<Icon Name="@(candidate.IsGitRepository ? "git" : "folder")" Tone="Tone.Muted" Class="flex-shrink-0" />
 								<span class="fw-medium text-truncate">@candidate.SuggestedName</span>
-							</span>
-							<span class="small fg-1 text-truncate">
+							</Inline>
+							<Note Truncate="true">
 								@(candidate.GitHubRepository ?? candidate.Path)
-							</span>
-						</span>
+							</Note>
+						</Stack>
 						@if (!string.IsNullOrWhiteSpace(candidate.DetectedStack))
 						{
-							<span class="badge theme-secondary flex-shrink-0 d-none sm:d-inline">@candidate.DetectedStack</span>
+							<Badge Tone="Tone.Secondary" Class="flex-shrink-0 d-none sm:d-inline">@candidate.DetectedStack</Badge>
 						}
-					</label>
+					</ListItem>
 				}
-			</div>
+			</GroupedList>
 
 			@if (_importResults.Count > 0)
 			{
-				<div class="mt-5 d-flex flex-column gap-3">
+				<Stack Gap="Space.Small" Class="mt-5">
 					@foreach (var result in _importResults)
 					{
-						<Alert Type="@(result.Success ? Alert.AlertType.Success : Alert.AlertType.Danger)"
-							   Message="@result.Message" Class="py-3 px-5 small mb-0" />
+						<Alert Tone="@(result.Success ? Tone.Success : Tone.Danger)"
+							   Message="@result.Message" Class="px-5 small mb-0" Compact="true" />
 					}
-				</div>
+				</Stack>
 			}
 		}
 	</ChildContent>
 	<FooterContent>
-		<button type="button" class="btn-solid theme-secondary" @onclick="Close">Close</button>
+		<Button Text="Close" OnClick="Close" />
 		@if (_candidates.Count > 0)
 		{
-			<button type="button" class="btn-solid theme-primary" disabled="@(_selected.Count == 0 || _isImporting)"
-					@onclick="ImportSelected">
-				@if (_isImporting)
-				{
-					<span class="spinner-border spinner-sm me-1" role="status"></span>
-				}
+			<Button IsLoading="_isImporting" Tone="Tone.Primary" Disabled="@(_selected.Count == 0 || _isImporting)"
+					OnClick="ImportSelected">
 				Import @(_selected.Count > 0 ? $"{_selected.Count} " : string.Empty)project@(_selected.Count == 1 ? string.Empty : "s")
-			</button>
+			</Button>
 		}
 	</FooterContent>
 </ModalDialog>

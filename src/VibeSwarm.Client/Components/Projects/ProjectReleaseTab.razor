@@ -2,105 +2,102 @@
    button that merges them into the release branch CI/CD ships from. *@
 @inject IProjectReleaseService ReleaseService
 
-<div class="d-flex flex-column gap-7">
-	<p class="small fg-1 mb-0 px-1">
+<Stack Gap="Space.Large">
+	<Note As="p" Class="mb-0 px-1">
 		Changes collect on <span class="fw-medium">@DevelopmentBranch</span> until you deploy them to
 		<span class="fw-medium">@ReleaseBranch</span>, which your CI/CD ships. Conflicts go to a provider to resolve.
-	</p>
+	</Note>
 
 	@if (_status == null)
 	{
-		<div class="d-flex align-items-center gap-3 fg-1">
-			<span class="spinner-border spinner-sm" role="status" aria-hidden="true"></span>
+		<Inline Gap="Space.Small" Class="fg-1">
+			<Spinner aria-hidden="true" />
 			<span>Checking what's waiting to deploy...</span>
-		</div>
+		</Inline>
 	}
 	else
 	{
 		@if (_result != null)
 		{
-			<Alert Type="@GetResultAlertType(_result.Outcome)" Class="mb-0" Dismissible="true" OnDismiss="() => _result = null">
+			<Alert Tone="@GetResultTone(_result.Outcome)" Class="mb-0" Dismissible="true" OnDismiss="() => _result = null">
 				<span>@_result.Message</span>
 			</Alert>
 		}
 
 		@if (!string.IsNullOrEmpty(_status.Error))
 		{
-			<Alert Type="Alert.AlertType.Warning" Class="mb-0" Message="@_status.Error" />
+			<Alert Tone="Tone.Warning" Class="mb-0" Message="@_status.Error" />
 		}
 
 		@if (_status.ResolvingJobId is Guid resolvingJobId)
 		{
-			<section class="d-flex flex-column gap-3" aria-label="Conflicts">
+			<Stack As="section" Gap="Space.Small" aria-label="Conflicts">
 				<SectionHeader Title="Conflicts" />
-				<div class="list-group rounded-9">
-					<ListRow Icon="tools" IconClass="fg-warning" Title="A provider is resolving conflicts"
+				<GroupedList>
+					<ListRow Icon="tools" IconTone="Tone.Warning" Title="A provider is resolving conflicts"
 							 AttentionLine="@($"Merging {ReleaseBranch} into {DevelopmentBranch}. Deploy once it finishes.")"
 							 Href="@($"/jobs/view/{resolvingJobId}")" />
-				</div>
-			</section>
+				</GroupedList>
+			</Stack>
 		}
 
-		<section class="d-flex flex-column gap-3" aria-label="Waiting to deploy">
+		<Stack As="section" Gap="Space.Small" aria-label="Waiting to deploy">
 			<SectionHeader Title="@GetPendingTitle()">
 				<Actions>
-					<button type="button" class="btn-link small" @onclick="RefreshAsync" disabled="@_isRefreshing">
-						@(_isRefreshing ? "Checking..." : "Refresh")
-					</button>
+					<Button Text="@(_isRefreshing ? "Checking..." : "Refresh")" Variant="ButtonVariant.Ghost" Class="small" OnClick="RefreshAsync" Disabled="@_isRefreshing" />
 				</Actions>
 			</SectionHeader>
-			<div class="list-group rounded-9">
+			<GroupedList>
 				@if (_status.PendingCount == 0)
 				{
-					<ListRow Icon="check2-circle" IconClass="fg-success" Title="Nothing waiting"
+					<ListRow Icon="check2-circle" IconTone="Tone.Success" Title="Nothing waiting"
 							 Subtitle="@($"{ReleaseBranch} has everything on {DevelopmentBranch}")" />
 				}
 				else
 				{
 					@foreach (var change in _status.PendingChanges)
 					{
-						<ListRow @key="change.Hash" Icon="git" IconClass="fg-2" Title="@change.Subject"
-								 TitleClass="text-truncate" Subtitle="@FormatChange(change)" />
+						<ListRow @key="change.Hash" Icon="git" IconTone="Tone.Faint" Title="@change.Subject" Subtitle="@FormatChange(change)" />
 					}
 					@if (_status.PendingCount > _status.PendingChanges.Count)
 					{
-						<ListRow Icon="three-dots" IconClass="fg-2"
+						<ListRow Icon="three-dots" IconTone="Tone.Faint"
 								 Title="@($"{_status.PendingCount - _status.PendingChanges.Count} earlier changes")" />
 					}
 				}
-			</div>
-		</section>
+			</GroupedList>
+		</Stack>
 
-		<button type="button" class="btn-solid theme-primary" @onclick="() => _showConfirm = true"
-				disabled="@(!CanDeploy)">
+		<Button Tone="Tone.Primary" OnClick="() => _showConfirm = true"
+				Disabled="@(!CanDeploy)">
 			@if (_isDeploying)
 			{
-				<span class="spinner-border spinner-sm" role="status" aria-hidden="true"></span>
+				<Spinner aria-hidden="true" />
 				<span>Deploying...</span>
 			}
 			else
 			{
-				<i class="bi bi-rocket-takeoff" aria-hidden="true"></i>
+				<Icon Name="rocket-takeoff" aria-hidden="true" />
 				<span>@GetDeployLabel()</span>
 			}
-		</button>
+		</Button>
 
 		@if (_status.ReleaseHead is ReleaseChange head)
 		{
-			<section class="d-flex flex-column gap-3" aria-label="Last deployed">
+			<Stack As="section" Gap="Space.Small" aria-label="Last deployed">
 				<SectionHeader Title="@($"On {ReleaseBranch}")" />
-				<div class="list-group rounded-9">
-					<ListRow Icon="box-seam" Title="@head.Subject" TitleClass="text-truncate" Subtitle="@FormatChange(head)" />
-				</div>
-			</section>
+				<GroupedList>
+					<ListRow Icon="box-seam" Title="@head.Subject" Subtitle="@FormatChange(head)" />
+				</GroupedList>
+			</Stack>
 		}
 	}
-</div>
+</Stack>
 
 <ConfirmationModal @bind-IsVisible="_showConfirm" Title="Deploy"
 				   Message="@($"Merge {GetChangeCountText()} from {DevelopmentBranch} into {ReleaseBranch} and push it?")"
 				   SubMessage="Your CI/CD ships it from there. If the branches conflict, nothing is pushed and a provider resolves the conflicts first."
-				   ConfirmText="Deploy" ButtonClass="btn-solid theme-primary" IsProcessing="@_isDeploying"
+				   ConfirmText="Deploy" Tone="Tone.Primary" IsProcessing="@_isDeploying"
 				   OnConfirm="DeployAsync" />
 
 @code {
@@ -194,11 +191,11 @@
 		return change.CommittedAt == default ? hash : $"{hash} · {change.CommittedAt.FormatRelativeToNow()}";
 	}
 
-	private static Alert.AlertType GetResultAlertType(DeployOutcome outcome) => outcome switch
+	private static Tone GetResultTone(DeployOutcome outcome) => outcome switch
 	{
-		DeployOutcome.Deployed => Alert.AlertType.Success,
-		DeployOutcome.Failed => Alert.AlertType.Danger,
-		DeployOutcome.ResolvingConflicts => Alert.AlertType.Warning,
-		_ => Alert.AlertType.Info
+		DeployOutcome.Deployed => Tone.Success,
+		DeployOutcome.Failed => Tone.Danger,
+		DeployOutcome.ResolvingConflicts => Tone.Warning,
+		_ => Tone.Info
 	};
 }

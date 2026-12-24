@@ -1,0 +1,31 @@
+@* Fills a page, panel or dialog while its content loads. <Spinner> is the one for a line of text. *@
+
+@if (Message != null)
+{
+	<div class="@Ui.Classes("text-center", Class)">
+		<Spinner Large="true" Tone="Tone.Primary" Class="mb-5" Label="@Text" />
+		<p class="fg-1 mb-0">@Message</p>
+	</div>
+}
+else
+{
+	<div class="@Ui.Classes("d-flex justify-content-center", Small ? "py-5" : "py-12", Class)">
+		<Spinner Large="@(!Small)" Tone="Tone.Primary" Label="@Text" />
+	</div>
+}
+
+@code {
+	/// <summary>What a screen reader says while it spins.</summary>
+	[Parameter]
+	public string Text { get; set; } = "Loading...";
+
+	/// <summary>Shown under the spinner, for a wait worth explaining.</summary>
+	[Parameter]
+	public string? Message { get; set; }
+
+	[Parameter]
+	public bool Small { get; set; }
+
+	[Parameter]
+	public string? Class { get; set; }
+}

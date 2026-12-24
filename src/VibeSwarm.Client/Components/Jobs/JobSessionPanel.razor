@@ -4,36 +4,31 @@
 @using VibeSwarm.Shared.Validation
 @implements IAsyncDisposable
 
-<div class="card d-flex flex-column">
+<Card Class="d-flex flex-column">
     @* Pins under the job's navigation bar on phones, where the transcript scrolls with the page *@
-    <div class="card-header job-session-tabs p-0">
-        <div class="d-flex align-items-center gap-3 border-bottom border-secondary border-30">
+    <CardHeader Class="job-session-tabs p-0">
+        <Inline Gap="Space.Small" Class="border-bottom border-secondary border-30">
             @* Tabs: the two ways to follow the job. Console output, the command and Clear sit
                behind ⋯ so the row fits a phone. *@
-            <ul class="nav nav-underline flex-grow-1 flex-nowrap min-w-0" role="tablist">
+            <Tabs Underline="true" Class="flex-grow-1" role="tablist">
                 @if (HasActivityTab)
                 {
-                    <li class="nav-item" role="presentation">
-                        <button type="button" class="nav-link px-5 sm:px-5 @(ActiveTab == "activity" ? "active" : "")"
-                                @onclick="@(() => SelectTab("activity"))" role="tab" aria-selected="@(ActiveTab == "activity" ? "true" : "false")">
+                    <Tab Active="@(ActiveTab == "activity")" OnClick="@(() => SelectTab("activity"))" role="tab" aria-selected="@(ActiveTab == "activity" ? "true" : "false")">
                             @if (Status == JobStatus.Paused)
                             {
-                                <i class="bi bi-chat-dots fg-warning"></i>
+                                <Icon Name="chat-dots" Tone="Tone.Warning" />
                             }
                             else
                             {
                                 <span class="live-dot"></span>
                             }
                             <span>Activity</span>
-                        </button>
-                    </li>
+                        </Tab>
                 }
-                <li class="nav-item" role="presentation">
-                    <button type="button" class="nav-link px-5 sm:px-5 @(ActiveTab == "session" ? "active" : "")"
-                            @onclick="@(() => SelectTab("session"))" role="tab">
+                <Tab Active="@(ActiveTab == "session")" OnClick="@(() => SelectTab("session"))" role="tab">
                         @if (IsQueued)
                         {
-                            <i class="bi bi-hourglass-split fg-warning"></i>
+                            <Icon Name="hourglass-split" Tone="Tone.Warning" />
                         }
                         else if (IsJobActive && !HasActivityTab)
                         {
@@ -41,69 +36,52 @@
                         }
                         else
                         {
-                            <i class="bi bi-chat-dots opacity-75"></i>
+                            <Icon Name="chat-dots" Class="opacity-75" />
                         }
                         <span>Messages</span>
-                    </button>
-                </li>
-            </ul>
+                    </Tab>
+            </Tabs>
             @if (HasMoreMenu)
             {
                 @* Underlined like a tab while it holds the view on show *@
-                <div class="nav nav-underline flex-shrink-0">
-                    <button type="button" class="nav-link px-5 @(IsMoreViewActive ? "active" : "")"
-                            data-bs-toggle="menu" data-bs-placement="bottom-end" aria-expanded="false"
-                            title="More views and actions" aria-label="More views and actions">
-                        <i class="bi bi-three-dots"></i>
-                    </button>
-                    <div class="menu">
+                <Tabs As="div" Underline="true" Class="flex-shrink-0">
+                    <MenuButton Icon="three-dots" Variant="ButtonVariant.Tab" Selected="IsMoreViewActive" title="More views and actions" aria-label="More views and actions" />
+                    <Menu>
                         @if (HasConsoleTab)
                         {
-                            <button type="button" class="menu-item @(ActiveTab == "console" ? "active" : null)"
-                                    aria-current="@(ActiveTab == "console" ? "true" : null)" @onclick="@(() => SelectTab("console"))">
-                                <i class="bi @(ActiveTab == "console" ? "bi-check-lg" : "bi-terminal")"></i>
-                                <span>Console output</span>
-                            </button>
+                            <MenuItem Icon="@(ActiveTab == "console" ? "check-lg" : "terminal")" Text="Console output" Active="@(ActiveTab == "console")"
+									  aria-current="@(ActiveTab == "console" ? "true" : null)" OnClick="@(() => SelectTab("console"))" />
                         }
                         @if (HasCommandTab)
                         {
-                            <button type="button" class="menu-item @(ActiveTab == "command" ? "active" : null)"
-                                    aria-current="@(ActiveTab == "command" ? "true" : null)" @onclick="@(() => SelectTab("command"))">
-                                <i class="bi @(ActiveTab == "command" ? "bi-check-lg" : "bi-terminal-fill")"></i>
-                                <span>Command</span>
-                            </button>
+                            <MenuItem Icon="@(ActiveTab == "command" ? "check-lg" : "terminal-fill")" Text="Command" Active="@(ActiveTab == "command")"
+									  aria-current="@(ActiveTab == "command" ? "true" : null)" OnClick="@(() => SelectTab("command"))" />
                         }
                         @if (CanClearLiveOutput)
                         {
                             @if (HasConsoleTab || HasCommandTab)
                             {
-                                <hr class="menu-divider">
+                                <MenuDivider />
                             }
-                            <button type="button" class="menu-item" @onclick="OnClearLiveOutput">
-                                <i class="bi bi-trash"></i>
-                                <span>Clear live output</span>
-                            </button>
+                            <MenuItem Icon="trash" Text="Clear live output" OnClick="OnClearLiveOutput" />
                         }
-                    </div>
-                </div>
+                    </Menu>
+                </Tabs>
             }
-        </div>
-    </div>
+        </Inline>
+    </CardHeader>
 
     @* Error Alert - inside the card when job has an error *@
     @if (!string.IsNullOrEmpty(ErrorMessage) && ActiveTab == "session")
     {
-        <div class="alert theme-danger m-3 mb-0" role="alert">
-            <i class="bi bi-exclamation-triangle-fill flex-shrink-0 mt-1"></i>
-            <div class="flex-grow-1 min-w-0">
+        <Alert Tone="Tone.Danger" Icon="exclamation-triangle-fill" Class="m-3 mb-0">
                 <strong class="d-block mb-1">Error</strong>
                 <pre class="mb-0 small font-monospace overflow-auto"
                      style="white-space: pre-wrap; max-height: 150px;">@ErrorMessage</pre>
-            </div>
-        </div>
+        </Alert>
     }
 
-    <div class="card-body p-0 flex-grow-1 d-flex flex-column" style="min-height: 300px;">
+    <CardBody Class="p-0 flex-grow-1 d-flex flex-column" style="min-height: 300px;">
         @if (ActiveTab == "activity" && _activitySnapshot is { } activitySnapshot)
         {
             <JobActivityView Snapshot="@activitySnapshot" />
@@ -113,64 +91,54 @@
             <div class="flex-grow-1 p-3 sm:p-5">
                 @if (VisibleMessageCount > 0)
                 {
-                    <div class="d-flex justify-content-end align-items-center gap-3 mb-3">
+                    <Inline Gap="Space.Small" Justify="Justify.End" Class="mb-3">
                         @if (!IsJobActive && _displayedMessages.Any())
                         {
                             <div>
-                                <button class="btn-sm btn-solid theme-secondary"
-                                        type="button" data-bs-toggle="menu" data-bs-placement="bottom-end" data-bs-auto-close="outside"
-                                        aria-expanded="false">
-                                    <i class="bi bi-funnel"></i>
+                                <MenuButton Icon="funnel" Size="ButtonSize.Small" StaysOpen="true">
                                     <span class="d-none sm:d-inline">Filter</span>
                                     @if (HiddenFilterCount > 0)
                                     {
-                                        <span class="badge theme-inverse rounded-pill ms-1">@HiddenFilterCount</span>
+                                        <Badge Tone="Tone.Inverse" Pill="true" Class="ms-1">@HiddenFilterCount</Badge>
                                     }
-                                </button>
-                                <div class="menu">
-                                        <button class="menu-item" type="button"
-                                                @onclick="@(() => ToggleRoleFilter(MessageRole.Assistant))">
-                                            <i class="bi @(_hiddenRoles.Contains(MessageRole.Assistant) ? "bi-square" : "bi-check-square-fill fg-primary")"></i>
-                                            <i class="bi bi-stars opacity-75"></i>
+                                </MenuButton>
+                                <Menu>
+                                        <MenuItem OnClick="@(() => ToggleRoleFilter(MessageRole.Assistant))">
+                                            <Icon Name="@(_hiddenRoles.Contains(MessageRole.Assistant) ? "square" : "check-square-fill")" Tone="@(_hiddenRoles.Contains(MessageRole.Assistant) ? Tone.Default : Tone.Primary)" />
+                                            <Icon Name="stars" Class="opacity-75" />
                                             Responses
-                                        </button>
-                                        <button class="menu-item" type="button"
-                                                @onclick="ToggleToolFilters">
-                                            <i class="bi @(AreToolMessagesHidden ? "bi-square" : "bi-check-square-fill fg-primary")"></i>
-                                            <i class="bi bi-tools opacity-75"></i>
+                                        </MenuItem>
+                                        <MenuItem OnClick="ToggleToolFilters">
+                                            <Icon Name="@(AreToolMessagesHidden ? "square" : "check-square-fill")" Tone="@(AreToolMessagesHidden ? Tone.Default : Tone.Primary)" />
+                                            <Icon Name="tools" Class="opacity-75" />
                                             Tool Activity
-                                        </button>
-                                        <button class="menu-item" type="button"
-                                                @onclick="@(() => ToggleRoleFilter(MessageRole.System))">
-                                            <i class="bi @(_hiddenRoles.Contains(MessageRole.System) ? "bi-square" : "bi-check-square-fill fg-primary")"></i>
-                                            <i class="bi bi-gear opacity-75"></i>
+                                        </MenuItem>
+                                        <MenuItem OnClick="@(() => ToggleRoleFilter(MessageRole.System))">
+                                            <Icon Name="@(_hiddenRoles.Contains(MessageRole.System) ? "square" : "check-square-fill")" Tone="@(_hiddenRoles.Contains(MessageRole.System) ? Tone.Default : Tone.Primary)" />
+                                            <Icon Name="gear" Class="opacity-75" />
                                             System
-                                        </button>
-                                        <button class="menu-item" type="button"
-                                                @onclick="@(() => ToggleRoleFilter(MessageRole.User))">
-                                            <i class="bi @(_hiddenRoles.Contains(MessageRole.User) ? "bi-square" : "bi-check-square-fill fg-primary")"></i>
-                                            <i class="bi bi-person opacity-75"></i>
+                                        </MenuItem>
+                                        <MenuItem OnClick="@(() => ToggleRoleFilter(MessageRole.User))">
+                                            <Icon Name="@(_hiddenRoles.Contains(MessageRole.User) ? "square" : "check-square-fill")" Tone="@(_hiddenRoles.Contains(MessageRole.User) ? Tone.Default : Tone.Primary)" />
+                                            <Icon Name="person" Class="opacity-75" />
                                             User
-                                        </button>
+                                        </MenuItem>
                                     @if (_hiddenRoles.Any())
                                     {
-                                        <hr class="menu-divider">
-                                            <button class="menu-item fg-primary" type="button"
-                                                    @onclick="ClearFilters">
-                                                <i class="bi bi-arrow-counterclockwise"></i>
-                                                Show All
-                                            </button>
+                                        <MenuDivider />
+                                            <MenuItem Icon="arrow-counterclockwise" Text="Show All" Class="fg-primary"
+                                                    OnClick="ClearFilters" />
                                     }
-                                </div>
+                                </Menu>
                             </div>
                         }
-                        <span class="badge theme-secondary">@VisibleMessageCount @(VisibleMessageCount == 1 ? "message" : "messages")</span>
-                    </div>
+                        <Badge Tone="Tone.Secondary">@VisibleMessageCount @(VisibleMessageCount == 1 ? "message" : "messages")</Badge>
+                    </Inline>
                     @if (HasHiddenMessages)
                     {
-                        <div class="small fg-1 mb-3">
+                        <Note As="div" Class="mb-3">
                             Showing latest @_displayedMessages.Count of @TotalMessageCount messages to keep this page responsive.
-                        </div>
+                        </Note>
                     }
                 }
                 @* Phones scroll the transcript with the page, so there is one scroll to follow; wide
@@ -178,92 +146,63 @@
                 <div class="job-transcript d-flex flex-column gap-5 lg:p-3" @ref="_sessionOutputContainer">
                     @if (HasGoalPrompt)
                     {
-                        <div class="chat-message d-flex flex-column chat-message-user">
+                        <Stack Class="chat-message chat-message-user">
                             <div class="chat-bubble py-3 px-5 text-break bg-subtle-primary fg-emphasis-primary border border-subtle-primary position-relative pe-12">
                                 @if (!_isEditingGoalPrompt)
                                 {
                                     <div class="position-absolute top-0 end-0 p-3">
                                         <div>
-                                            <button type="button" class="btn-sm btn-link p-0 fg-emphasis-primary text-decoration-none"
-                                                    data-bs-toggle="menu" data-bs-placement="bottom-end" aria-expanded="false" title="Goal prompt actions">
-                                                <i class="bi bi-three-dots-vertical"></i>
-                                            </button>
-                                            <div class="menu">
+                                            <MenuButton Icon="three-dots-vertical" Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Class="p-0 fg-emphasis-primary" title="Goal prompt actions" />
+                                            <Menu>
                                                 @if (CanEditGoalPrompt)
                                                 {
-                                                        <button type="button" class="menu-item"
-                                                                @onclick="StartGoalPromptEdit" title="Edit prompt">
-                                                            <i class="bi bi-pencil"></i>
-                                                            <span>Edit prompt</span>
-                                                        </button>
+                                                        <MenuItem Icon="pencil" Text="Edit prompt" OnClick="StartGoalPromptEdit" title="Edit prompt" />
                                                 }
-                                                    <button type="button" class="menu-item"
-                                                            @onclick="CopyGoalPrompt" title="Copy prompt">
-                                                        <i class="bi bi-clipboard"></i>
-                                                        <span>Copy prompt</span>
-                                                    </button>
-                                                    <button type="button" class="menu-item"
-                                                            @onclick="ShowFullGoalPrompt" title="View full prompt">
-                                                        <i class="bi bi-arrows-fullscreen"></i>
-                                                        <span>View full prompt</span>
-                                                    </button>
-                                            </div>
+                                                    <MenuItem Icon="clipboard" Text="Copy prompt" OnClick="CopyGoalPrompt" title="Copy prompt" />
+                                                    <MenuItem Icon="arrows-fullscreen" Text="View full prompt" OnClick="ShowFullGoalPrompt" title="View full prompt" />
+                                            </Menu>
                                         </div>
                                     </div>
                                     <div class="white-space-pre-wrap m-0 lh-md @(IsGoalPromptLong && !_isGoalPromptExpanded ? "line-clamp-8" : null)">@GoalPromptDisplayText</div>
                                     @if (IsGoalPromptLong)
                                     {
-                                        <button type="button" class="btn-sm btn-link p-0 mt-1 fg-emphasis-primary fw-medium"
-                                                @onclick="@(() => _isGoalPromptExpanded = !_isGoalPromptExpanded)"
-                                                aria-expanded="@(_isGoalPromptExpanded ? "true" : "false")">
-                                            @(_isGoalPromptExpanded ? "Show less" : "Show more")
-                                        </button>
+                                        <Button Text="@(_isGoalPromptExpanded ? "Show less" : "Show more")" Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Class="p-0 mt-1 fg-emphasis-primary fw-medium"
+                                                OnClick="@(() => _isGoalPromptExpanded = !_isGoalPromptExpanded)"
+                                                aria-expanded="@(_isGoalPromptExpanded ? "true" : "false")" />
                                     }
                                 }
                                 else
                                 {
-                                    <textarea class="form-control lh-md textarea-editable"
-                                              @bind="_editedGoalPrompt" rows="6" placeholder="Enter the goal prompt for the AI agent..."></textarea>
+                                    <TextAreaInput Class="lh-md textarea-editable"
+                                              @bind-Value="_editedGoalPrompt" rows="6" placeholder="Enter the goal prompt for the AI agent..."></TextAreaInput>
                                 }
                             </div>
-                            <div class="d-flex gap-3 mt-1 px-3 small fg-secondary">
-                                <span class="fw-medium"><i class="bi bi-bullseye me-1"></i>Goal</span>
+                            <Inline Gap="Space.Small" Align="Align.Stretch" Class="mt-1 px-3 small fg-secondary">
+                                <span class="fw-medium"><Icon Name="bullseye" Class="me-1" />Goal</span>
                                 @if (GoalPromptTimestamp.HasValue)
                                 {
                                     <span class="opacity-75">@GoalPromptTimestamp.Value.FormatTime()</span>
                                 }
-                            </div>
+                            </Inline>
                             @if (_isEditingGoalPrompt)
                             {
-                                <div class="d-flex justify-content-end gap-3 px-3">
-                                    <button type="button" class="btn-sm btn-solid theme-secondary" @onclick="CancelGoalPromptEdit" title="Cancel editing">
-                                        <i class="bi bi-x-lg"></i>
+                                <Inline Gap="Space.Small" Align="Align.Stretch" Justify="Justify.End" Class="px-3">
+                                    <Button Icon="x-lg" Size="ButtonSize.Small" OnClick="CancelGoalPromptEdit" title="Cancel editing">
                                         <span>Cancel</span>
-                                    </button>
-                                    <button type="button" class="btn-sm btn-solid theme-primary" @onclick="SaveGoalPrompt"
-                                            disabled="@_isSavingGoalPrompt" title="Save changes">
-                                        @if (_isSavingGoalPrompt)
-                                        {
-                                            <span class="spinner-border spinner-sm me-1" role="status"></span>
-                                        }
-                                        else
-                                        {
-                                            <i class="bi bi-check-lg"></i>
-                                        }
-                                        <span>Save</span>
-                                    </button>
-                                </div>
+                                    </Button>
+                                    <Button Icon="check-lg" Text="Save" IsLoading="_isSavingGoalPrompt" Tone="Tone.Primary" Size="ButtonSize.Small" OnClick="SaveGoalPrompt" title="Save changes" />
+                                </Inline>
                             }
-                        </div>
+                        </Stack>
                     }
                     @if (_attachmentList.Any())
                     {
-                        <div class="chat-message d-flex flex-column chat-message-user">
+                        <Stack Class="chat-message chat-message-user">
                             <div class="chat-bubble py-3 px-5 bg-2 border">
-                                <div class="small fw-semibold fg-1 mb-3">
-                                    <i class="bi bi-paperclip me-1"></i>Attached files
-                                </div>
-                                <div class="d-flex flex-column gap-3">
+                                <Note As="div" Class="fw-semibold mb-3">
+                                    <Icon Name="paperclip" Class="me-1" />Attached files
+                                </Note>
+                                <Stack Gap="Space.Small">
                                     @foreach (var attachment in _attachmentList)
                                     {
                                         <a class="d-flex align-items-center gap-3 text-decoration-none border rounded-5 px-3 py-3 bg-body min-w-0"
@@ -276,33 +215,33 @@
                                             }
                                             else
                                             {
-                                                <i class="bi bi-paperclip fg-1 flex-shrink-0"></i>
+                                                <Icon Name="paperclip" Tone="Tone.Muted" Class="flex-shrink-0" />
                                             }
-                                            <span class="d-flex flex-column min-w-0">
+                                            <Stack As="span" Class="min-w-0">
                                                 <span class="fg-body text-truncate">@attachment.FileName</span>
-                                                <span class="small fg-1">@FormatAttachmentSize(attachment.SizeBytes)</span>
-                                            </span>
+                                                <Note>@FormatAttachmentSize(attachment.SizeBytes)</Note>
+                                            </Stack>
                                         </a>
                                     }
-                                </div>
+                                </Stack>
                             </div>
-                            <div class="d-flex gap-3 mt-1 px-3 small fg-secondary">
-                                <span class="fw-medium"><i class="bi bi-image me-1"></i>Context</span>
-                            </div>
-                        </div>
+                            <Inline Gap="Space.Small" Align="Align.Stretch" Class="mt-1 px-3 small fg-secondary">
+                                <span class="fw-medium"><Icon Name="image" Class="me-1" />Context</span>
+                            </Inline>
+                        </Stack>
                     }
 
                     @foreach (var entry in _filteredEntries)
                     {
                         @if (entry.IsToolGroup)
                         {
-                            <div class="chat-message d-flex flex-column chat-message-tooluse" data-tool-group="true">
+                            <Stack Class="chat-message chat-message-tooluse" data-tool-group="true">
                                 <div class="chat-bubble max-w-100 py-3 px-5 text-break bg-2 border">
                                     <details>
                                         <summary class="fw-semibold small opacity-75">
-                                            <i class="bi bi-tools me-1"></i>@entry.Message.Content
+                                            <Icon Name="tools" Class="me-1" />@entry.Message.Content
                                         </summary>
-                                        <div class="d-flex flex-column gap-3 mt-3">
+                                        <Stack Gap="Space.Small" Class="mt-3">
                                             @foreach (var toolEntry in entry.ToolEntries!)
                                             {
                                                 <ChatMessage Role="@toolEntry.Message.Role" Content="@toolEntry.Message.Content"
@@ -313,15 +252,15 @@
                                                              ToolAttachments="@toolEntry.Message.Attachments" ShowImages="false"
                                                              ProviderName="@ProviderName" UserName="@UserName" />
                                             }
-                                        </div>
+                                        </Stack>
                                     </details>
                                     <ChatImages Images="GetToolImages(entry)" OnOpen="OpenImage" />
                                 </div>
-                                <div class="d-flex gap-3 mt-1 px-3 small fg-secondary">
-                                    <span class="fw-medium"><i class="bi bi-tools me-1"></i>Tool Calls</span>
+                                <Inline Gap="Space.Small" Align="Align.Stretch" Class="mt-1 px-3 small fg-secondary">
+                                    <span class="fw-medium"><Icon Name="tools" Class="me-1" />Tool Calls</span>
                                     <span class="opacity-75">@GetEntryTimestampText(entry)</span>
-                                </div>
-                            </div>
+                                </Inline>
+                            </Stack>
                         }
                         else
                         {
@@ -332,7 +271,7 @@
                                          ProviderName="@ProviderName" UserName="@UserName">
                                 @if (entry.Message.Attachments is { Count: > 0 } messageAttachments)
                                 {
-                                    <div class="d-flex flex-wrap gap-3 mt-3">
+                                    <Inline Gap="Space.Small" Align="Align.Stretch" Wrap="true" Class="mt-3">
                                         @foreach (var attachment in messageAttachments.OrderBy(attachment => attachment.CreatedAt))
                                         {
                                             <a class="d-flex align-items-center gap-3 text-decoration-none border rounded-4 px-3 py-1 bg-1 min-w-0 max-w-100"
@@ -345,15 +284,15 @@
                                                 }
                                                 else
                                                 {
-                                                    <i class="bi bi-paperclip fg-1 flex-shrink-0"></i>
+                                                    <Icon Name="paperclip" Tone="Tone.Muted" Class="flex-shrink-0" />
                                                 }
-                                                <span class="d-flex flex-column min-w-0">
-                                                    <span class="text-truncate small">@attachment.FileName</span>
-                                                    <span class="fg-1 small">@FormatAttachmentSize(attachment.SizeBytes)</span>
-                                                </span>
+                                                <Stack As="span" Class="min-w-0">
+                                                    <Note Tone="Tone.Default" Truncate="true">@attachment.FileName</Note>
+                                                    <Note>@FormatAttachmentSize(attachment.SizeBytes)</Note>
+                                                </Stack>
                                             </a>
                                         }
-                                    </div>
+                                    </Inline>
                                 }
                             </ChatMessage>
                         }
@@ -362,84 +301,81 @@
                     @if (IsQueued)
                     {
                         @* A queued job has no agent yet: say so plainly instead of the typing dots. *@
-                        <div class="d-flex flex-column align-items-center gap-3 text-center py-7 px-5" role="status" aria-live="polite">
-                            <i class="bi bi-hourglass-split fg-warning fs-2xl" aria-hidden="true"></i>
-                            <div class="d-flex flex-column gap-1 min-w-0 max-w-100">
+                        <Stack Gap="Space.Small" Align="Align.Center" Class="text-center py-7 px-5" role="status" aria-live="polite">
+                            <Icon Name="hourglass-split" Tone="Tone.Warning" Class="fs-2xl" aria-hidden="true" />
+                            <Stack Gap="Space.ExtraSmall" Class="min-w-0 max-w-100">
                                 <span class="fw-semibold">@(Status == JobStatus.Pending ? "Starting…" : "Queued, not running yet")</span>
                                 @if (Status == JobStatus.New)
                                 {
                                     var reason = GetQueueReason();
-                                    <span class="small fg-1 text-break">@reason.Before@if (QueueStatus?.BlockingJobId is { } blockingJobId)
-                                        {<a href="@($"/jobs/view/{blockingJobId}")">“@QueueStatus.BlockingJobTitle”</a>}@reason.After</span>
+                                    <Note Break="true">@reason.Before@if (QueueStatus?.BlockingJobId is { } blockingJobId)
+                                        {<a href="@($"/jobs/view/{blockingJobId}")">“@QueueStatus.BlockingJobTitle”</a>}@reason.After</Note>
                                     @if (QueuePositionText is { } position)
                                     {
-                                        <span class="small fg-2">@position</span>
+                                        <Note Tone="Tone.Faint">@position</Note>
                                     }
                                 }
-                            </div>
+                            </Stack>
                             @if (CanRunNext && OnRunNext.HasDelegate)
                             {
-                                <button type="button" class="btn-sm btn-solid theme-primary" @onclick="OnRunNext" disabled="@IsRunningNext">
-                                    <i class="bi bi-skip-forward-fill"></i>@(IsRunningNext ? "Moving up…" : "Run next")
-                                </button>
+                                <Button Icon="skip-forward-fill" Tone="Tone.Primary" Size="ButtonSize.Small" OnClick="OnRunNext" Disabled="@IsRunningNext">@(IsRunningNext ? "Moving up…" : "Run next")
+                                </Button>
                             }
-                        </div>
+                        </Stack>
                     }
                     else if (ShowInlineWaitingActivity)
                     {
-                        <div class="chat-message chat-message-assistant d-flex flex-column" role="status" aria-live="polite">
-                            <div class="chat-bubble py-3 px-5 bg-2 border d-flex gap-3 align-items-center">
+                        <Stack Class="chat-message chat-message-assistant" role="status" aria-live="polite">
+                            <Inline Gap="Space.Small" Class="chat-bubble py-3 px-5 bg-2 border">
                                 <span class="typing-dot"></span>
                                 <span class="typing-dot"></span>
                                 <span class="typing-dot"></span>
-                            </div>
+                            </Inline>
                             @if (!string.IsNullOrWhiteSpace(CurrentActivity))
                             {
-                                <div class="d-flex mt-1 px-3 small fg-secondary">
+                                <Inline Align="Align.Stretch" Class="mt-1 px-3 small fg-secondary">
                                     <span class="opacity-75 text-truncate" style="max-width: min(100%, 24rem);">@CurrentActivity</span>
-                                </div>
+                                </Inline>
                             }
-                        </div>
+                        </Stack>
 
                         @* Floats at the bottom while the reader is further up a live transcript; the
                            follow script in index.html shows it and scrolls back down. *@
-                        <button type="button" class="job-jump-latest position-sticky align-self-center btn-sm btn-solid theme-secondary rounded-pill shadow"
-                                onclick="vibeSwarmLiveOutput.jumpToLatest(this)" hidden>
-                            <i class="bi bi-arrow-down"></i>Latest
-                        </button>
+                        <Button Icon="arrow-down" Text="Latest" Size="ButtonSize.Small" Shape="ButtonShape.Pill" Script="vibeSwarmLiveOutput.jumpToLatest(this)"
+                                Class="job-jump-latest position-sticky align-self-center shadow" hidden />
                     }
                     else if (!_displayedMessages.Any() && !HasGoalPrompt)
                     {
                         <div class="text-center py-12">
                             @if (Status == JobStatus.Completed)
                             {
-                                <i class="bi bi-check-circle opacity-50 d-block mb-3 fs-4xl"></i>
-                                <span class="fg-1">Job completed but no conversation was recorded.</span>
+                                <Icon Name="check-circle" Class="opacity-50 d-block mb-3 fs-4xl" />
+                                <Toned Tone="Tone.Muted">Job completed but no conversation was recorded.</Toned>
                             }
                             else if (Status == JobStatus.Failed)
                             {
-                                <i class="bi bi-exclamation-circle opacity-50 d-block mb-3 fs-4xl"></i>
-                                <span class="fg-1">Job failed. Check the error message above for details.</span>
+                                <Icon Name="exclamation-circle" Class="opacity-50 d-block mb-3 fs-4xl" />
+                                <Toned Tone="Tone.Muted">Job failed. Check the error message above for details.</Toned>
                             }
                             else if (Status == JobStatus.Cancelled)
                             {
-                                <i class="bi bi-x-circle opacity-50 d-block mb-3 fs-4xl"></i>
-                                <span class="fg-1">Job was cancelled. No conversation recorded.</span>
+                                <Icon Name="x-circle" Class="opacity-50 d-block mb-3 fs-4xl" />
+                                <Toned Tone="Tone.Muted">Job was cancelled. No conversation recorded.</Toned>
                             }
                             else if (Status == JobStatus.Stalled)
                             {
-                                <i class="bi bi-hourglass-split opacity-50 d-block mb-3 fs-4xl"></i>
-                                <span class="fg-1">Job stalled before any conversation was recorded. Use the follow-up input below to continue.</span>
+                                <Icon Name="hourglass-split" Class="opacity-50 d-block mb-3 fs-4xl" />
+                                <Toned Tone="Tone.Muted">Job stalled before any conversation was recorded. Use the follow-up input below to continue.</Toned>
                             }
                             else if (Status == JobStatus.New || Status == JobStatus.Pending)
                             {
-                                <i class="bi bi-hourglass opacity-50 d-block mb-3 fs-4xl"></i>
-                                <span class="fg-1">Conversation will appear after the job runs.</span>
+                                <Icon Name="hourglass" Class="opacity-50 d-block mb-3 fs-4xl" />
+                                <Toned Tone="Tone.Muted">Conversation will appear after the job runs.</Toned>
                             }
                             else
                             {
-                                <i class="bi bi-chat-left-text opacity-50 d-block mb-3 fs-4xl"></i>
-                                <span class="fg-1">No conversation recorded for this job.</span>
+                                <Icon Name="chat-left-text" Class="opacity-50 d-block mb-3 fs-4xl" />
+                                <Toned Tone="Tone.Muted">No conversation recorded for this job.</Toned>
                             }
                         </div>
                     }
@@ -456,44 +392,41 @@
             <div class="p-5 flex-grow-1 overflow-auto">
                 @if (_commandSteps.Count > 1)
                 {
-                    <div class="accordion border rounded" id="job-command-steps">
+                    <Accordion Framed="true">
                         @foreach (var step in _commandSteps)
                         {
                             var isExpanded = string.Equals(step.Key, _commandSteps[0].Key, StringComparison.Ordinal);
-                            <details class="accordion-item" open="@isExpanded">
-                                <summary class="accordion-header">
-                                    <span class="d-flex align-items-center gap-3">
-                                        <i class="bi @(step.Icon) opacity-75"></i>
+                            <AccordionItem IsOpen="isExpanded">
+                                <Header>
+                                    <Inline As="span" Gap="Space.Small">
+                                        <Icon Name="@step.Icon" Class="opacity-75" />
                                         <span>@step.Label</span>
-                                    </span>
-                                    <AccordionIcon />
-                                </summary>
-                                <div class="accordion-body">
-                                    <div class="d-flex justify-content-end mb-3">
-                                        <button type="button" class="btn-sm btn-solid theme-secondary"
-                                                @onclick="@(() => CopyCommandToClipboard(step.Command))"
+                                    </Inline>
+                                </Header>
+                                <ChildContent>
+                                    <Inline Align="Align.Stretch" Justify="Justify.End" Class="mb-3">
+                                        <Button Icon="clipboard" Size="ButtonSize.Small"
+                                                OnClick="@(() => CopyCommandToClipboard(step.Command))"
                                                 title="@($"Copy {step.Label} command to clipboard")">
-                                            <i class="bi bi-clipboard"></i>
                                             <span class="d-none sm:d-inline">Copy</span>
-                                        </button>
-                                    </div>
+                                        </Button>
+                                    </Inline>
                                     <div class="p-5 bg-2 rounded border">
                                         <code class="small d-block text-break" style="white-space: pre-wrap;">@step.Command</code>
                                     </div>
-                                </div>
-                            </details>
+                                </ChildContent>
+                            </AccordionItem>
                         }
-                    </div>
+                    </Accordion>
                 }
                 else if (!string.IsNullOrWhiteSpace(PrimaryCommandText))
                 {
-                    <div class="d-flex justify-content-end mb-3">
-                        <button type="button" class="btn-sm btn-solid theme-secondary" @onclick="CopyPrimaryCommandToClipboard"
+                    <Inline Align="Align.Stretch" Justify="Justify.End" Class="mb-3">
+                        <Button Icon="clipboard" Size="ButtonSize.Small" OnClick="CopyPrimaryCommandToClipboard"
                                 title="Copy command to clipboard">
-                            <i class="bi bi-clipboard"></i>
                             <span class="d-none sm:d-inline">Copy</span>
-                        </button>
-                    </div>
+                        </Button>
+                    </Inline>
                     <div class="p-5 bg-2 rounded border">
                         <code class="small d-block text-break" style="white-space: pre-wrap;">@PrimaryCommandText</code>
                     </div>
@@ -502,40 +435,37 @@
                 {
                     <div class="mt-5 bg-2 rounded-4 p-3">
                         <div class="fg-1 mb-1 text-eyebrow">Session ID</div>
-                        <div class="fw-semibold font-monospace small">@SessionId</div>
+                        <Note As="div" Tone="Tone.Default" Mono="true" Class="fw-semibold">@SessionId</Note>
                     </div>
                 }
             </div>
         }
-    </div>
+    </CardBody>
 
     @* Follow-up input section - for completed, stalled, and failed jobs; while the agent works, a message steers it *@
     @if (CanSendFollowUp || CanMessageAgent)
     {
-        <div class="card-footer bg-2 border-top">
+        <CardFooter Class="bg-2 border-top">
             @if (Status is JobStatus.Stalled or JobStatus.Failed)
             {
-                <p class="small fg-1 mb-3">
-                    <i class="bi bi-info-circle me-1"></i>
+                <Note As="p" Class="mb-3">
+                    <Icon Name="info-circle" Class="me-1" />
                     @(Status == JobStatus.Stalled
                         ? "The job timed out. Describe what to try next and the agent will continue from where it left off."
                         : "The job failed. Provide guidance for the next attempt.")
-                </p>
+                </Note>
             }
-            <div class="d-flex gap-3">
-                <textarea class="form-control textarea-autogrow" rows="3"
+            <Inline Gap="Space.Small" Align="Align.Stretch">
+                <textarea class="@Css.Control textarea-autogrow" rows="3"
                           placeholder="@ComposerPlaceholder" aria-label="@(CanMessageAgent ? "Message the agent" : "Follow-up instructions")"
                           maxlength="@(CanMessageAgent ? ValidationLimits.JobAgentMessageMaxLength : null)"
                           @bind="_followUpPrompt" @bind:event="oninput" disabled="@(_isSendingFollowUp || _isDraftingFollowUp)"
                           @ref="_followUpTextarea"></textarea>
-                <div class="d-flex flex-column gap-3 align-self-end flex-shrink-0">
+                <Stack Gap="Space.Small" Class="align-self-end flex-shrink-0">
                     @if (CanSendFollowUp)
                     {
                         @* Files go with a follow-up, not a message to a running agent; pasting an image into the box attaches it too *@
-                        <label class="btn-outline theme-secondary" for="@_followUpFileInputId"
-                               title="Attach files or images" aria-label="Attach files or images">
-                            <i class="bi bi-paperclip"></i>
-                        </label>
+                        <Button Icon="paperclip" Variant="ButtonVariant.Outline" For="@_followUpFileInputId" title="Attach files or images" aria-label="Attach files or images" />
                         <InputFile id="@_followUpFileInputId" class="d-none" multiple OnChange="AddFollowUpFiles"
                                    disabled="@(_isSendingFollowUp || _isDraftingFollowUp)" />
                     }
@@ -543,55 +473,44 @@
                     {
                         @* Asks before inference writes a reply (building on anything typed), then the user
                            reviews the reply and what it used before it is sent *@
-                        <button class="btn-outline theme-secondary" @onclick="OpenFollowUpDraft"
-                                disabled="@(_isSendingFollowUp || _isDraftingFollowUp)"
-                                title="Write a reply with inference" aria-label="Write a reply with inference">
-                            <i class="bi bi-stars"></i>
-                        </button>
+                        <Button Icon="stars" Variant="ButtonVariant.Outline" OnClick="OpenFollowUpDraft"
+                                Disabled="@(_isSendingFollowUp || _isDraftingFollowUp)"
+                                title="Write a reply with inference" aria-label="Write a reply with inference" />
                     }
-                    <button class="btn-solid theme-primary" @onclick="SendFollowUp"
-                            disabled="@(string.IsNullOrWhiteSpace(_followUpPrompt) || _isSendingFollowUp || _isDraftingFollowUp || (CanSendFollowUp && FollowUpAttachmentError != null))"
-                            title="@(CanMessageAgent ? "Send to the agent" : "Send follow-up")" aria-label="@(CanMessageAgent ? "Send to the agent" : "Send follow-up")">
-                        @if (_isSendingFollowUp)
-                        {
-                            <span class="spinner-border spinner-sm" role="status"></span>
-                        }
-                        else
-                        {
-                            <i class="bi bi-send"></i>
-                        }
-                    </button>
-                </div>
-            </div>
+                    <Button Icon="send" IsLoading="_isSendingFollowUp" Tone="Tone.Primary" OnClick="SendFollowUp"
+                            Disabled="@(string.IsNullOrWhiteSpace(_followUpPrompt) || _isSendingFollowUp || _isDraftingFollowUp || (CanSendFollowUp && FollowUpAttachmentError != null))"
+                            title="@(CanMessageAgent ? "Send to the agent" : "Send follow-up")" aria-label="@(CanMessageAgent ? "Send to the agent" : "Send follow-up")" />
+                </Stack>
+            </Inline>
             @if (CanSendFollowUp && _followUpAttachments.Count > 0)
             {
-                <div class="d-flex flex-wrap gap-3 mt-3">
+                <Inline Gap="Space.Small" Align="Align.Stretch" Wrap="true" Class="mt-3">
                     @foreach (var (attachment, index) in _followUpAttachments.Select((attachment, index) => (attachment, index)))
                     {
                         var attachmentIndex = index;
-                        <span class="badge theme-secondary gap-3 p-1 max-w-100">
+                        <Badge Tone="Tone.Secondary" Class="gap-3 p-1 max-w-100">
                             @if (attachment.PreviewUrl != null)
                             {
                                 <img src="@attachment.PreviewUrl" alt="" class="rounded object-fit-cover attachment-thumb-sm flex-shrink-0" />
                             }
                             else
                             {
-                                <i class="bi bi-paperclip"></i>
+                                <Icon Name="paperclip" />
                             }
                             <span class="text-truncate min-w-0">@attachment.Upload.FileName</span>
-                            <button type="button" class="btn-close" @onclick="() => RemoveFollowUpAttachment(attachmentIndex)"
-                                    disabled="@_isSendingFollowUp" aria-label="@($"Remove {attachment.Upload.FileName}")"></button>
-                        </span>
+                            <CloseButton OnClick="() => RemoveFollowUpAttachment(attachmentIndex)"
+                                    disabled="@_isSendingFollowUp" Label="@($"Remove {attachment.Upload.FileName}")" />
+                        </Badge>
                     }
-                </div>
+                </Inline>
             }
             @if (CanSendFollowUp && (FollowUpAttachmentError ?? _followUpAttachmentNotice) is { } attachmentProblem)
             {
-                <p class="small fg-danger mb-0 mt-3"><i class="bi bi-exclamation-circle me-1"></i>@attachmentProblem</p>
+                <Note As="p" Tone="Tone.Danger" Class="mb-0 mt-3"><Icon Name="exclamation-circle" Class="me-1" />@attachmentProblem</Note>
             }
-        </div>
+        </CardFooter>
     }
-</div>
+</Card>
 
 @code {
     [Parameter]
@@ -1417,12 +1336,12 @@
 
         if (planningCommand != null)
         {
-            steps.Add(new CommandStep("planning", "Planning", "bi-map", planningCommand));
+            steps.Add(new CommandStep("planning", "Planning", "map", planningCommand));
         }
 
         if (executionCommand != null)
         {
-            steps.Add(new CommandStep("execution", "Execution", "bi-play-circle", executionCommand));
+            steps.Add(new CommandStep("execution", "Execution", "play-circle", executionCommand));
         }
 
         return steps;
@@ -1880,64 +1799,47 @@
 <ModalDialog IsVisible="_showFollowUpDraft" Title="@(IsReviewingFollowUpDraft ? "Send this reply?" : "Write a reply with inference?")"
              Icon="stars" Size="ModalDialog.ModalSize.Small" OnClose="CancelFollowUpDraft">
     <ChildContent>
-        <div class="d-flex flex-column gap-5">
+        <Stack Gap="Space.Medium">
             @if (IsReviewingFollowUpDraft)
             {
-                <p class="small fg-1 mb-0">Edit the reply if needed. Sending it continues the job.</p>
-                <textarea id="follow-up-draft" class="form-control textarea-autogrow" rows="3" aria-label="Reply to send"
-                          @bind="_followUpDraft" @bind:event="oninput"></textarea>
+                <Note As="p" Class="mb-0">Edit the reply if needed. Sending it continues the job.</Note>
+                <TextAreaInput id="follow-up-draft" AutoGrow="true" rows="3" aria-label="Reply to send"
+                          @bind-Value="_followUpDraft" Immediate="true"></TextAreaInput>
             }
             else
             {
                 <p class="mb-0">@FollowUpDraftConfirmation</p>
-                <div class="d-flex flex-column gap-3" role="group" aria-labelledby="follow-up-actions-label">
+                <Stack Gap="Space.Small" role="group" aria-labelledby="follow-up-actions-label">
                     <div id="follow-up-actions-label" class="text-eyebrow fg-1">Ask the agent to (optional)</div>
                     @foreach (var action in FollowUpDraftActions.All)
                     {
-                        <div class="form-field">
-                            <input class="check" type="checkbox" id="follow-up-action-@action.Key"
-                                   checked="@_followUpDraftActions.Contains(action.Key)" disabled="@_isDraftingFollowUp"
-                                   @onchange="@(e => ToggleFollowUpDraftAction(action.Key, e.Value is true))" />
-                            <label for="follow-up-action-@action.Key">@action.Label</label>
-                        </div>
+                        <CheckField Id="@($"follow-up-action-{action.Key}")" Label="@action.Label" Value="@_followUpDraftActions.Contains(action.Key)" ValueChanged="isOn => ToggleFollowUpDraftAction(action.Key, isOn)" Disabled="@_isDraftingFollowUp" />
                     }
-                </div>
+                </Stack>
                 @if (!string.IsNullOrEmpty(_followUpDraftError))
                 {
-                    <Alert Type="Alert.AlertType.Danger" Message="@_followUpDraftError" Class="mb-0" />
+                    <Alert Tone="Tone.Danger" Message="@_followUpDraftError" Class="mb-0" />
                 }
             }
             @if (_followUpDraftResult is { ModelId: not null } stats)
             {
                 <dl id="follow-up-draft-stats" class="small mb-0 d-flex flex-column gap-1">
-                    <div class="d-flex justify-content-between gap-5">
-                        <dt class="fw-normal fg-1 flex-shrink-0">Model</dt>
-                        <dd class="mb-0 text-end text-break">@stats.ModelId on @stats.ProviderName</dd>
-                    </div>
+                    <Fact Label="Model">@stats.ModelId on @stats.ProviderName</Fact>
                     @if (FollowUpDraftTokens(stats) is { } tokens)
                     {
-                        <div class="d-flex justify-content-between gap-5">
-                            <dt class="fw-normal fg-1 flex-shrink-0">Tokens</dt>
-                            <dd class="mb-0 text-end">@tokens</dd>
-                        </div>
+                        <Fact Label="Tokens">@tokens</Fact>
                     }
                     @if (stats.DurationMs is { } durationMs)
                     {
-                        <div class="d-flex justify-content-between gap-5">
-                            <dt class="fw-normal fg-1 flex-shrink-0">Time</dt>
-                            <dd class="mb-0 text-end">@TokenHelper.FormatDuration(TimeSpan.FromMilliseconds(durationMs))</dd>
-                        </div>
+                        <Fact Label="Time">@TokenHelper.FormatDuration(TimeSpan.FromMilliseconds(durationMs))</Fact>
                     }
                     @if (FollowUpDraftCost(stats) is { } cost)
                     {
-                        <div class="d-flex justify-content-between gap-5">
-                            <dt class="fw-normal fg-1 flex-shrink-0">Cost</dt>
-                            <dd class="mb-0 text-end">@cost</dd>
-                        </div>
+                        <Fact Label="Cost">@cost</Fact>
                     }
                 </dl>
             }
-        </div>
+        </Stack>
     </ChildContent>
     <FooterContent>
         @if (IsReviewingFollowUpDraft)
@@ -1959,10 +1861,8 @@
         <pre class="bg-2 border rounded p-5 overflow-auto lh-md m-0 text-break white-space-pre-wrap max-height-50dvh">@GoalPrompt</pre>
     </ChildContent>
     <FooterContent>
-        <button type="button" class="btn-solid theme-secondary" @onclick="CopyGoalPrompt">
-            <i class="bi bi-clipboard"></i>Copy to Clipboard
-        </button>
-        <button type="button" class="btn-solid theme-secondary" @onclick="CloseGoalPromptModal">Close</button>
+        <Button Icon="clipboard" Text="Copy to Clipboard" OnClick="CopyGoalPrompt" />
+        <Button Text="Close" OnClick="CloseGoalPromptModal" />
     </FooterContent>
 </ModalDialog>
 

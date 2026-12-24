@@ -9,22 +9,22 @@ else if (Providers.Count == 0)
 }
 else
 {
-	<div class="list-group rounded-9">
+	<GroupedList>
 		@for (var index = 0; index < Providers.Count; index++)
 		{
 			var provider = Providers[index];
 			var position = index;
 			<ListRow @key="provider.Id"
 					 Icon="@GetProviderIcon(provider.ProviderType)"
-					 IconClass="@(provider.IsEnabled ? "fg-primary" : "fg-2")"
-					 Title="@provider.Name" TitleClass="@(provider.IsEnabled ? null : "fg-1")"
+					 IconTone="@(provider.IsEnabled ? Tone.Primary : Tone.Faint)"
+					 Title="@provider.Name" TitleTone="@(provider.IsEnabled ? Tone.Default : Tone.Muted)"
 					 Subtitle="@GetSubtitle(provider)"
 					 AttentionLine="@(provider.IsEnabled ? GetLowCreditLine(Balances.GetValueOrDefault(provider.Id)) : null)"
 					 InitiallyExpanded="@(provider.Id == InitiallyOpenProviderId)">
 				<Trailing>
 					@if (!provider.IsEnabled)
 					{
-						<span class="small fg-2 flex-shrink-0">Off</span>
+						<Note Tone="Tone.Faint" Class="flex-shrink-0">Off</Note>
 					}
 					else if (HealthChecked.Contains(provider.Id))
 					{
@@ -36,81 +36,56 @@ else
 							}
 							else
 							{
-								<span class="small fg-success flex-shrink-0">Connected</span>
+								<Note Tone="Tone.Success" Class="flex-shrink-0">Connected</Note>
 							}
 						}
 						else
 						{
-							<span class="small fg-emphasis-danger flex-shrink-0">Can't connect</span>
+							<Note Tone="Tone.Default" Class="fg-emphasis-danger flex-shrink-0">Can't connect</Note>
 						}
 					}
 				</Trailing>
 				<ChildContent>
 					@if (provider.ProviderType == InferenceProviderType.Grok)
 					{
-						<dl class="d-flex flex-column gap-3 small mb-0">
-							<div class="d-flex justify-content-between gap-5">
-								<dt class="fw-normal fg-1">Prepaid credit</dt>
-								<dd class="mb-0 text-end">@GetCreditText(provider)</dd>
-							</div>
+						<FactList>
+							<Fact Label="Prepaid credit">@GetCreditText(provider)</Fact>
 							@if (Balances.GetValueOrDefault(provider.Id) is { RemainingUsd: not null, SpentUsd: { } spent, AddedUsd: { } added })
 							{
-								<div class="d-flex justify-content-between gap-5">
-									<dt class="fw-normal fg-1">Spent</dt>
-									<dd class="mb-0 text-end">@FormatUsd(spent) of @FormatUsd(added) added</dd>
-								</div>
+								<Fact Label="Spent">@FormatUsd(spent) of @FormatUsd(added) added</Fact>
 							}
 							else if (CanCheckCredit(provider) && Balances.GetValueOrDefault(provider.Id) is { RemainingUsd: null, Error: { } error })
 							{
 								<dd class="mb-0 fg-1 text-break">@error</dd>
 							}
-						</dl>
+						</FactList>
 					}
 
 					<InferenceTestSection Provider="provider" ModelRefreshVersion="@ModelRefreshVersions.GetValueOrDefault(provider.Id)" />
 
-					<div class="d-flex flex-wrap align-items-center gap-3">
-						<button type="button" class="btn-sm btn-solid theme-secondary" @onclick="() => OnRefreshModels.InvokeAsync(provider)"
-								disabled="@RefreshingModelsProviderId.HasValue">
-							<i class="bi bi-arrow-repeat @(RefreshingModelsProviderId == provider.Id ? "spinner-rotate" : "")"></i>Refresh models
-						</button>
+					<Inline Gap="Space.Small" Wrap="true">
+						<Button Icon="arrow-repeat" IconSpin="@(RefreshingModelsProviderId == provider.Id)" Text="Refresh models" Size="ButtonSize.Small" OnClick="() => OnRefreshModels.InvokeAsync(provider)"
+								Disabled="@RefreshingModelsProviderId.HasValue" />
 						@if (CanCheckCredit(provider))
 						{
-							<button type="button" class="btn-sm btn-solid theme-secondary" @onclick="() => OnCheckBalance.InvokeAsync(provider)"
-									disabled="@CheckingBalanceProviderIds.Contains(provider.Id)">
-								@if (CheckingBalanceProviderIds.Contains(provider.Id))
-								{
-									<span class="spinner-border spinner-sm" role="status"></span>
-								}
-								else
-								{
-									<i class="bi bi-wallet2"></i>
-								}
-								Check credit
-							</button>
+							<Button Icon="wallet2" Text="Check credit" IsLoading="@(CheckingBalanceProviderIds.Contains(provider.Id))" Size="ButtonSize.Small" OnClick="() => OnCheckBalance.InvokeAsync(provider)" />
 						}
-						<button type="button" class="btn-sm btn-solid theme-secondary" @onclick="() => OnEditProvider.InvokeAsync(provider)">Edit</button>
+						<Button Text="Edit" Size="ButtonSize.Small" OnClick="() => OnEditProvider.InvokeAsync(provider)" />
 						@if (Providers.Count > 1)
 						{
-							<div class="btn-group btn-group-sm" role="group" aria-label="Priority">
-								<button type="button" class="btn-solid theme-secondary" title="Move up" aria-label="Move up"
-										disabled="@(position == 0 || IsReordering)" @onclick="() => OnMoveProvider.InvokeAsync((provider, -1))">
-									<i class="bi bi-arrow-up"></i>
-								</button>
-								<button type="button" class="btn-solid theme-secondary" title="Move down" aria-label="Move down"
-										disabled="@(position == Providers.Count - 1 || IsReordering)" @onclick="() => OnMoveProvider.InvokeAsync((provider, 1))">
-									<i class="bi bi-arrow-down"></i>
-								</button>
-							</div>
+							<ButtonGroup aria-label="Priority">
+								<Button Icon="arrow-up" title="Move up" aria-label="Move up"
+										Disabled="@(position == 0 || IsReordering)" OnClick="() => OnMoveProvider.InvokeAsync((provider, -1))" />
+								<Button Icon="arrow-down" title="Move down" aria-label="Move down"
+										Disabled="@(position == Providers.Count - 1 || IsReordering)" OnClick="() => OnMoveProvider.InvokeAsync((provider, 1))" />
+							</ButtonGroup>
 						}
-						<button type="button" class="btn-sm btn-link fg-danger text-decoration-none px-0 ms-auto" @onclick="() => OnDeleteProvider.InvokeAsync(provider)">
-							<i class="bi bi-trash"></i>Delete
-						</button>
-					</div>
+						<Button Icon="trash" Text="Delete" Variant="ButtonVariant.Link" Tone="Tone.Danger" Size="ButtonSize.Small" Class="ms-auto" OnClick="() => OnDeleteProvider.InvokeAsync(provider)" />
+					</Inline>
 				</ChildContent>
 			</ListRow>
 		}
-	</div>
+	</GroupedList>
 }
 
 @code {

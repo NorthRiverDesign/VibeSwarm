@@ -7,39 +7,33 @@
 
 			@if (!string.IsNullOrEmpty(ErrorMessage))
 			{
-				<div class="fg-danger small mb-5">
-					<i class="bi bi-exclamation-circle me-1"></i>@ErrorMessage
-				</div>
+				<Note As="div" Tone="Tone.Danger" Class="mb-5">
+					<Icon Name="exclamation-circle" Class="me-1" />@ErrorMessage
+				</Note>
 			}
 
-			<div class="mb-5">
-				<label for="addUserName" class="form-label">Username</label>
-				<InputText id="addUserName" @bind-Value="Model.UserName" class="form-control" />
+			<Field Label="Username" For="addUserName">
+				<TextInput id="addUserName" @bind-Value="Model.UserName" />
 				<ValidationMessage For="@(() => Model.UserName)" class="fg-danger small" />
-			</div>
+			</Field>
 
-			<div class="mb-5">
-				<label for="addUserPassword" class="form-label">Password</label>
-				<InputText id="addUserPassword" @bind-Value="Model.Password" class="form-control" type="password" />
+			<Field Label="Password" For="addUserPassword" Help="Password must be at least 8 characters with uppercase, lowercase, and a digit.">
+				<TextInput id="addUserPassword" @bind-Value="Model.Password" type="password" />
 				<ValidationMessage For="@(() => Model.Password)" class="fg-danger small" />
-				<div class="form-text">
-					Password must be at least 8 characters with uppercase, lowercase, and a digit.
-				</div>
-			</div>
+			</Field>
 
-			<div class="mb-5">
-				<label for="addUserRole" class="form-label">Role</label>
-				<InputSelect id="addUserRole" @bind-Value="Model.Role" class="form-control">
+			<Field Label="Role" For="addUserRole">
+				<SelectInput id="addUserRole" @bind-Value="Model.Role">
 					<option value="@UserRoles.User">User</option>
 					<option value="@UserRoles.Admin">Admin</option>
-				</InputSelect>
-			</div>
+				</SelectInput>
+			</Field>
 
-			<div class="d-flex justify-content-end gap-3">
-				<ActionButton Text="Cancel" OnClick="CloseAsync" />
-				<ActionButton Type="submit" Style="ActionButton.ButtonStyle.Primary" Text="Add User"
+			<Inline Gap="Space.Small" Align="Align.Stretch" Justify="Justify.End">
+				<Button Text="Cancel" OnClick="CloseAsync" />
+				<Button Type="submit" Tone="Tone.Primary" Text="Add User"
 							  IsLoading="@IsSubmitting" />
-			</div>
+			</Inline>
 		</EditForm>
 	</ChildContent>
 </ModalDialog>
