@@ -150,13 +150,15 @@
 	public RenderFragment<DiffFile>? FileFooterTemplate { get; set; }
 
 	private HashSet<int> _expandedFiles = new();
+	private bool _hasOpenedStartingFiles;
 
 	protected override void OnParametersSet()
 	{
-		// Auto-expand first file if there are any and nothing is expanded
-		if (DiffFiles.Any() && !_expandedFiles.Any())
+		// Only once, or a refresh would reopen a file the user closed
+		if (DiffFiles.Any() && !_hasOpenedStartingFiles)
 		{
-			_expandedFiles.Add(0);
+			_hasOpenedStartingFiles = true;
+			_expandedFiles = DiffTree.GetStartingFiles(DiffFiles);
 		}
 	}
 

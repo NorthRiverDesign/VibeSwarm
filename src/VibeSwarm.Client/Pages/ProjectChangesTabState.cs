@@ -1,3 +1,4 @@
+using VibeSwarm.Client.Components.Git;
 using VibeSwarm.Shared.VersionControl.Models;
 
 namespace VibeSwarm.Client.Pages;
@@ -16,7 +17,7 @@ public static class ProjectChangesTabState
 
 		if (previousFiles.Count == 0)
 		{
-			return [0];
+			return DiffTree.GetStartingFiles(nextFiles);
 		}
 
 		if (previousExpandedItems.Count == 0)
