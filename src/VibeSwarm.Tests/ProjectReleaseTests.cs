@@ -16,7 +16,7 @@ namespace VibeSwarm.Tests;
 /// Deploys against real repositories: a bare origin with main (release) and develop
 /// (development), the project checkout on develop, and a second clone that pushes hotfixes.
 /// </summary>
-public sealed class ProjectReleaseTests : IDisposable
+public sealed partial class ProjectReleaseTests : IDisposable
 {
 	private readonly GitCommandExecutor _git = new();
 	private readonly VersionControlService _versionControl;

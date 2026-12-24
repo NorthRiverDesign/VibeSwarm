@@ -196,6 +196,12 @@ public sealed class ProjectsGitStatusTests
 
 		public Task<ProjectReleaseStatus> GetStatusAsync(Guid projectId, CancellationToken cancellationToken = default)
 			=> throw new NotSupportedException();
+
+		public Task<List<ProjectDeployment>> GetDeploymentsAsync(CancellationToken cancellationToken = default)
+			=> throw new NotSupportedException();
+
+		public Task StartDeploysAsync(IReadOnlyCollection<Guid> projectIds, CancellationToken cancellationToken = default)
+			=> throw new NotSupportedException();
 	}
 
 	public class UnusedService : DispatchProxy

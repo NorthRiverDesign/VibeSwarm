@@ -1,0 +1,77 @@
+@* One project with changes waiting to deploy. Opens in place for what is waiting, how it
+   auto-deploys and why its last deploy didn't go out, with a button to deploy just this one. *@
+
+<ListRow Icon="rocket-takeoff" IconTone="@(Deployment.CanDeploy ? Tone.Primary : Tone.Faint)"
+		 Title="@Deployment.ProjectName" Subtitle="@GetSummary()" AttentionLine="@GetAttention()">
+	<Trailing>
+		@if (Deployment.IsDeploying)
+		{
+			<Note Class="flex-shrink-0 d-inline-flex align-items-center gap-1"><Spinner aria-hidden="true" />Deploying</Note>
+		}
+	</Trailing>
+	<ChildContent>
+		<FactList>
+			<Fact Label="Deploys">@Deployment.DevelopmentBranch to @Deployment.ReleaseBranch</Fact>
+			<Fact Label="Auto-deploy" title="@Deployment.AutoDeploy.NextRunAtUtc?.FormatDateTimeShort()">@(Deployment.AutoDeploy.Enabled ? AutoDeployText.Describe(Deployment.AutoDeploy) : "Off")</Fact>
+		</FactList>
+
+		@if (Deployment.LatestChanges.Count > 0)
+		{
+			<Stack Gap="Space.ExtraSmall">
+				<div class="text-eyebrow">Waiting</div>
+				@foreach (var change in Deployment.LatestChanges)
+				{
+					<Note @key="change.Hash" As="div" Tone="Tone.Default" Break="true">@change.Subject</Note>
+				}
+				@if (Deployment.PendingCount > Deployment.LatestChanges.Count)
+				{
+					<Note As="div">and @CountText(Deployment.PendingCount - Deployment.LatestChanges.Count, "earlier change")</Note>
+				}
+			</Stack>
+		}
+
+		@if (!string.IsNullOrWhiteSpace(Deployment.DeployError))
+		{
+			<Note As="div" Tone="Tone.Default" Break="true" Class="rounded-5 p-3 fg-emphasis-danger bg-subtle-danger">
+				<Icon Name="exclamation-triangle" Class="me-1" />@Deployment.DeployError
+			</Note>
+		}
+
+		<Inline Gap="Space.Small">
+			<Button Icon="rocket-takeoff" Text="Deploy" Size="ButtonSize.Small" Disabled="@(!Deployment.CanDeploy)" OnClick="() => OnDeploy.InvokeAsync(Deployment)" />
+			@if (Deployment.ResolvingJobId is Guid jobId)
+			{
+				<Button Text="View job" Size="ButtonSize.Small" Href="@($"/jobs/view/{jobId}")" />
+			}
+			<Button Text="Open project" Size="ButtonSize.Small" Href="@($"/projects/{Deployment.ProjectId}")" />
+		</Inline>
+	</ChildContent>
+</ListRow>
+
+@code {
+	[Parameter, EditorRequired]
+	public ProjectDeployment Deployment { get; set; } = new();
+
+	[Parameter]
+	public EventCallback<ProjectDeployment> OnDeploy { get; set; }
+
+	public static string CountText(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
+
+	private string GetSummary()
+	{
+		var changes = CountText(Deployment.PendingCount, "change");
+		return Deployment.AutoDeploy.Enabled ? $"{changes} · {AutoDeployText.Describe(Deployment.AutoDeploy)}" : $"{changes} for {Deployment.ReleaseBranch}";
+	}
+
+	private string? GetAttention()
+	{
+		if (Deployment.IsDeploying)
+		{
+			return null;
+		}
+
+		return Deployment.ResolvingJobId != null ? "A job is resolving conflicts"
+			: string.IsNullOrWhiteSpace(Deployment.DeployError) ? null
+			: "The last deploy didn't go out";
+	}
+}

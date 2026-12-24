@@ -1,8 +1,11 @@
+using VibeSwarm.Shared.Data;
+
 namespace VibeSwarm.Shared.Services;
 
 /// <summary>
 /// Deploys a project by merging its development branch into its release branch, which CI/CD
-/// ships from. Deploys are manual: the user batches changes on development and sends them out.
+/// ships from. Changes collect on development until the user deploys them, or until the project's
+/// auto-deploy does.
 /// </summary>
 public interface IProjectReleaseService
 {
@@ -21,6 +24,63 @@ public interface IProjectReleaseService
 	/// without racing running jobs for the checkout's ref locks.
 	/// </summary>
 	Task<Dictionary<Guid, int>> GetPendingCountsAsync(CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// The projects with changes waiting to deploy, by name. Reads the last fetch, as
+	/// <see cref="GetPendingCountsAsync"/> does.
+	/// </summary>
+	Task<List<ProjectDeployment>> GetDeploymentsAsync(CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Deploys the projects one after another in the background and returns at once, so a phone that
+	/// locks or loses its connection doesn't stop them. <see cref="GetDeploymentsAsync"/> shows
+	/// which are still going and what went wrong.
+	/// </summary>
+	Task StartDeploysAsync(IReadOnlyCollection<Guid> projectIds, CancellationToken cancellationToken = default);
+}
+
+/// <summary>A project with changes waiting to deploy.</summary>
+public sealed class ProjectDeployment
+{
+	public Guid ProjectId { get; set; }
+
+	public string ProjectName { get; set; } = string.Empty;
+
+	public string DevelopmentBranch { get; set; } = string.Empty;
+
+	public string ReleaseBranch { get; set; } = string.Empty;
+
+	public int PendingCount { get; set; }
+
+	/// <summary>The newest few of the waiting commits.</summary>
+	public List<ReleaseChange> LatestChanges { get; set; } = [];
+
+	/// <summary>Whether a deploy is running, or waiting its turn.</summary>
+	public bool IsDeploying { get; set; }
+
+	/// <summary>The job resolving conflicts between the branches, while it is queued or running.</summary>
+	public Guid? ResolvingJobId { get; set; }
+
+	/// <summary>Why the last deploy didn't go out.</summary>
+	public string? DeployError { get; set; }
+
+	public AutoDeployStatus AutoDeploy { get; set; } = new();
+
+	public bool CanDeploy => !IsDeploying && ResolvingJobId == null;
+}
+
+/// <summary>Whether a project deploys itself, and when it next will.</summary>
+public sealed class AutoDeployStatus
+{
+	public bool Enabled { get; set; }
+
+	public AutoDeployTrigger Trigger { get; set; }
+
+	/// <summary>When a scheduled deploy runs next, or a failed automatic one is tried again.</summary>
+	public DateTime? NextRunAtUtc { get; set; }
+
+	/// <summary>Whether a deploy after jobs is held back by work still queued or running.</summary>
+	public bool WaitingForJobs { get; set; }
 }
 
 public sealed class ProjectReleaseStatus
@@ -45,6 +105,11 @@ public sealed class ProjectReleaseStatus
 
 	/// <summary>Why the branches couldn't be read, such as a branch that doesn't exist yet.</summary>
 	public string? Error { get; set; }
+
+	/// <summary>Why the last deploy, automatic or not, didn't go out.</summary>
+	public string? DeployError { get; set; }
+
+	public AutoDeployStatus AutoDeploy { get; set; } = new();
 }
 
 public sealed class ReleaseChange
@@ -61,7 +126,10 @@ public enum DeployOutcome
 	Deployed,
 	NothingToDeploy,
 	ResolvingConflicts,
-	Failed
+	Failed,
+
+	/// <summary>An automatic deploy hit conflicts that a job already tried to resolve, so it queued no other.</summary>
+	Conflicted
 }
 
 public sealed class DeployResult

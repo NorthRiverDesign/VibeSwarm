@@ -398,6 +398,32 @@ public sealed class DatabaseServiceTests : IDisposable
 		}
 	}
 
+	[Fact]
+	public async Task ExportThenImport_KeepsAProjectsAutoDeploySettings()
+	{
+		await using (var dbContext = CreateDbContext())
+		{
+			dbContext.Projects.Add(new Project
+			{
+				Id = Guid.NewGuid(), Name = "Web", WorkingPath = "/tmp/web", DevelopmentBranch = "develop", ReleaseBranch = "main",
+				AutoDeployEnabled = true, AutoDeployTrigger = AutoDeployTrigger.Schedule, AutoDeployFrequency = JobScheduleFrequency.Weekly,
+				AutoDeployWeeklyDay = DayOfWeek.Friday, AutoDeployHour = 18, AutoDeployMinute = 45, DeployError = "Origin is down"
+			});
+			await dbContext.SaveChangesAsync();
+			var export = await CreateService(dbContext).ExportAsync();
+			await dbContext.Projects.ExecuteDeleteAsync();
+			await CreateService(dbContext).ImportAsync(export);
+		}
+
+		await using (var dbContext = CreateDbContext())
+		{
+			var project = await dbContext.Projects.SingleAsync();
+			Assert.Equal((true, AutoDeployTrigger.Schedule, JobScheduleFrequency.Weekly, DayOfWeek.Friday, 18, 45),
+				(project.AutoDeployEnabled, project.AutoDeployTrigger, project.AutoDeployFrequency, project.AutoDeployWeeklyDay, project.AutoDeployHour, project.AutoDeployMinute));
+			Assert.Null(project.DeployError);
+		}
+	}
+
 	private VibeSwarmDbContext CreateDbContext() => new(_dbOptions);
 
 	private static DatabaseService CreateService(VibeSwarmDbContext dbContext, string? runtimeConfigurationPath = null)

@@ -188,7 +188,22 @@ If the release branch has changes of its own that conflict, such as a hotfix, no
 pushed. VibeSwarm queues a job instead: it merges the release branch into the development
 branch and leaves the conflicts for a provider to resolve, and the result is committed as a
 merge only once no conflict markers remain. When that job finishes, press **Deploy** again.
-Deploys are always manual.
+
+The **Deployments** page lists every project with changes waiting. **Deploy All** sends them all
+out, one after another, and keeps going if you close the page.
+
+Turn on **Auto-deploy** in the same settings to have a project deploy by itself:
+
+- **After jobs finish** deploys once a job has completed and the project has nothing left queued,
+  running or waiting for an answer, so a batch of jobs (or a whole Start All) ships as one release.
+  Auto-pilot and swarms queue work in rounds, so theirs can ship in several.
+- **On a schedule** deploys whatever is waiting, hourly, daily or weekly, in the time zone set in
+  Settings.
+
+Only work pushed to origin deploys, so set **Auto-commit** to commit and push. After conflicts,
+auto-deploy finishes the deploy once the job has resolved them. If they come back it queues no
+second job: the Deployments page says so, and pressing **Deploy** there queues another. A deploy
+that fails, such as when origin can't be reached, is tried again after 30 minutes.
 
 ### Profiles and the Team
 

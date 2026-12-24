@@ -20,10 +20,12 @@ public static class WorkerServiceExtensions
 		services.AddSingleton<JobProcessingService>();
 		services.AddSingleton<ISystemMetricsService, SystemMetricsService>();
 		services.AddScoped<JobScheduleProcessor>();
+		services.AddScoped<AutoDeployProcessor>();
 
 		// Background services
 		services.AddHostedService(sp => sp.GetRequiredService<JobProcessingService>());
 		services.AddHostedService<JobScheduleBackgroundService>();
+		services.AddHostedService<AutoDeployBackgroundService>();
 		services.AddHostedService<JobWatchdogService>();
 		services.AddHostedService<JobCompletionMonitorService>();
 		services.AddHostedService<IdeasProcessingService>();

@@ -3,6 +3,7 @@ using VibeSwarm.Shared.Data;
 using VibeSwarm.Shared.Models;
 using VibeSwarm.Shared.Providers;
 using VibeSwarm.Shared.Services;
+using VibeSwarm.Shared.Utilities;
 using VibeSwarm.Shared.Validation;
 using VibeSwarm.Shared.VersionControl;
 using VibeSwarm.Shared.VersionControl.Models;
@@ -96,6 +97,9 @@ public class ProjectService : IProjectService
 		project.DefaultTargetBranch = string.IsNullOrWhiteSpace(project.DefaultTargetBranch) ? null : project.DefaultTargetBranch.Trim();
 		project.DevelopmentBranch = string.IsNullOrWhiteSpace(project.DevelopmentBranch) ? null : project.DevelopmentBranch.Trim();
 		project.ReleaseBranch = string.IsNullOrWhiteSpace(project.ReleaseBranch) ? null : project.ReleaseBranch.Trim();
+		project.DeployError = null;
+		project.DeployConflictJobId = null;
+		await StartAutoDeployAsync(project, cancellationToken);
 		project.BuildCommand = string.IsNullOrWhiteSpace(project.BuildCommand) ? null : project.BuildCommand.Trim();
 		project.TestCommand = string.IsNullOrWhiteSpace(project.TestCommand) ? null : project.TestCommand.Trim();
 		project.IdeaInferenceModelId = string.IsNullOrWhiteSpace(project.IdeaInferenceModelId) ? null : project.IdeaInferenceModelId.Trim();
@@ -166,8 +170,7 @@ public class ProjectService : IProjectService
 		existing.AutoCommitMode = project.AutoCommitMode;
 		existing.GitChangeDeliveryMode = project.GitChangeDeliveryMode;
 		existing.DefaultTargetBranch = string.IsNullOrWhiteSpace(project.DefaultTargetBranch) ? null : project.DefaultTargetBranch.Trim();
-		existing.DevelopmentBranch = string.IsNullOrWhiteSpace(project.DevelopmentBranch) ? null : project.DevelopmentBranch.Trim();
-		existing.ReleaseBranch = string.IsNullOrWhiteSpace(project.ReleaseBranch) ? null : project.ReleaseBranch.Trim();
+		await UpdateDeploySettingsAsync(existing, project, cancellationToken);
 		existing.TeamEnabled = project.TeamEnabled;
 		existing.TeamOverrides = project.TeamOverrides;
 		existing.ReviewEnabled = project.ReviewEnabled;
@@ -666,9 +669,71 @@ public class ProjectService : IProjectService
 				.ThenInclude(pp => pp.Provider);
 	}
 
+	/// <summary>
+	/// Copies the branches and auto-deploy settings. When auto-deploy last ran, runs next and what
+	/// went wrong belong to the server: they start over only when the settings behind them change.
+	/// </summary>
+	private async Task UpdateDeploySettingsAsync(Project existing, Project project, CancellationToken cancellationToken)
+	{
+		static object Branches(Project source) => (source.DevelopmentBranch, source.ReleaseBranch);
+		static object AutoDeploy(Project source) => (source.AutoDeployEnabled, source.AutoDeployTrigger, source.AutoDeployFrequency,
+			source.AutoDeployHour, source.AutoDeployMinute, source.AutoDeployWeeklyDay);
+
+		var branchesBefore = Branches(existing);
+		var autoDeployBefore = AutoDeploy(existing);
+		existing.DevelopmentBranch = string.IsNullOrWhiteSpace(project.DevelopmentBranch) ? null : project.DevelopmentBranch.Trim();
+		existing.ReleaseBranch = string.IsNullOrWhiteSpace(project.ReleaseBranch) ? null : project.ReleaseBranch.Trim();
+		existing.AutoDeployEnabled = project.AutoDeployEnabled && AutoDeploySchedule.HasReleaseBranches(existing);
+		existing.AutoDeployTrigger = project.AutoDeployTrigger;
+		existing.AutoDeployFrequency = project.AutoDeployFrequency;
+		existing.AutoDeployHour = project.AutoDeployHour;
+		existing.AutoDeployMinute = project.AutoDeployMinute;
+		existing.AutoDeployWeeklyDay = project.AutoDeployWeeklyDay;
+
+		if (!Branches(existing).Equals(branchesBefore))
+		{
+			existing.DeployError = null;
+			existing.DeployConflictJobId = null;
+		}
+
+		if (!AutoDeploy(existing).Equals(autoDeployBefore))
+		{
+			await StartAutoDeployAsync(existing, cancellationToken);
+		}
+	}
+
+	/// <summary>Counts auto-deploy from now: jobs that finished before it was set up set nothing off.</summary>
+	private async Task StartAutoDeployAsync(Project project, CancellationToken cancellationToken)
+	{
+		project.AutoDeployEnabled = project.AutoDeployEnabled && AutoDeploySchedule.HasReleaseBranches(project);
+		project.AutoDeployCheckedAtUtc = null;
+		project.AutoDeployNextRunAtUtc = null;
+		if (!project.AutoDeployEnabled)
+		{
+			return;
+		}
+
+		var now = DateTime.UtcNow;
+		project.AutoDeployCheckedAtUtc = now;
+		if (project.AutoDeployTrigger == AutoDeployTrigger.Schedule)
+		{
+			var timeZoneId = await _dbContext.AppSettings
+				.OrderBy(settings => settings.Id)
+				.Select(settings => settings.TimeZoneId)
+				.FirstOrDefaultAsync(cancellationToken);
+			project.AutoDeployNextRunAtUtc = AutoDeploySchedule.CalculateNextRunUtc(project, now, DateTimeHelper.ResolveTimeZone(timeZoneId));
+		}
+	}
+
 	private static void ValidateProject(Project project)
 	{
 		ValidationHelper.ValidateObject(project);
+		if (!Enum.IsDefined(project.AutoDeployTrigger) || !Enum.IsDefined(project.AutoDeployWeeklyDay) ||
+			!AutoDeploySchedule.Frequencies.Contains(project.AutoDeployFrequency))
+		{
+			throw new System.ComponentModel.DataAnnotations.ValidationException("Auto-deploy runs after jobs finish, or hourly, daily or weekly.");
+		}
+
 		if (!string.IsNullOrWhiteSpace(project.DevelopmentBranch) &&
 			string.Equals(project.DevelopmentBranch.Trim(), project.ReleaseBranch?.Trim(), StringComparison.Ordinal))
 		{

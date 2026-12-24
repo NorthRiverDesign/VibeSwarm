@@ -26,6 +26,23 @@ public enum AutoCommitMode
     CommitAndPush = 2
 }
 
+/// <summary>
+/// What sets off a project's automatic deploys.
+/// </summary>
+public enum AutoDeployTrigger
+{
+	/// <summary>
+	/// Deploys once a job has finished and the project has nothing left queued or running, so a
+	/// batch of jobs ships as one release.
+	/// </summary>
+	AfterJobs = 0,
+
+	/// <summary>
+	/// Deploys whatever is waiting at set times.
+	/// </summary>
+	Schedule = 1
+}
+
 public class Project
 {
 	public Guid Id { get; set; }
@@ -72,6 +89,44 @@ public class Project
 	/// </summary>
 	[StringLength(ValidationLimits.ProjectBranchMaxLength)]
 	public string? ReleaseBranch { get; set; }
+
+	/// <summary>
+	/// Whether VibeSwarm deploys this project by itself. Needs both branches above.
+	/// </summary>
+	public bool AutoDeployEnabled { get; set; }
+
+	public AutoDeployTrigger AutoDeployTrigger { get; set; } = AutoDeployTrigger.AfterJobs;
+
+	/// <summary>How often a <see cref="AutoDeployTrigger.Schedule"/> deploys: hourly, daily or weekly.</summary>
+	public JobScheduleFrequency AutoDeployFrequency { get; set; } = JobScheduleFrequency.Daily;
+
+	/// <summary>The hour a scheduled deploy runs, in the time zone set in Settings.</summary>
+	[Range(0, 23)]
+	public int AutoDeployHour { get; set; } = 2;
+
+	[Range(0, 59)]
+	public int AutoDeployMinute { get; set; }
+
+	public DayOfWeek AutoDeployWeeklyDay { get; set; } = DayOfWeek.Monday;
+
+	/// <summary>
+	/// When auto-deploy last acted on this project; jobs finishing after it set off the next
+	/// deploy. Kept by the server, like the three below: a project form never changes them.
+	/// </summary>
+	public DateTime? AutoDeployCheckedAtUtc { get; set; }
+
+	/// <summary>When the next scheduled deploy runs, or a failed automatic one is tried again.</summary>
+	public DateTime? AutoDeployNextRunAtUtc { get; set; }
+
+	/// <summary>Why the last deploy, automatic or not, didn't go out. Cleared by one that does.</summary>
+	[StringLength(ValidationLimits.ProjectDeployErrorMaxLength)]
+	public string? DeployError { get; set; }
+
+	/// <summary>
+	/// The job last queued to resolve conflicts between the branches, until a deploy goes through.
+	/// Auto-deploy queues no second one, so conflicts a provider can't resolve don't keep spending usage.
+	/// </summary>
+	public Guid? DeployConflictJobId { get; set; }
 
 	/// <summary>
 	/// Whether jobs on this project are worked by a team: the Lead plans each job before it

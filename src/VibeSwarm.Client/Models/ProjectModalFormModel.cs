@@ -37,6 +37,24 @@ public sealed class ProjectModalFormModel : IValidatableObject
 	[StringLength(ValidationLimits.ProjectBranchMaxLength)]
 	public string? ReleaseBranch { get; set; }
 
+	/// <summary>Whether VibeSwarm deploys by itself. Counts only while <see cref="HasReleaseBranches"/>.</summary>
+	public bool AutoDeployEnabled { get; set; }
+
+	public AutoDeployTrigger AutoDeployTrigger { get; set; } = AutoDeployTrigger.AfterJobs;
+
+	public JobScheduleFrequency AutoDeployFrequency { get; set; } = JobScheduleFrequency.Daily;
+
+	[Range(0, 23)]
+	public int AutoDeployHour { get; set; } = 2;
+
+	[Range(0, 59, ErrorMessage = "Minutes past the hour must be between 0 and 59.")]
+	public int AutoDeployMinute { get; set; }
+
+	public DayOfWeek AutoDeployWeeklyDay { get; set; } = DayOfWeek.Monday;
+
+	/// <summary>Whether both branches a deploy needs are set.</summary>
+	public bool HasReleaseBranches => !string.IsNullOrWhiteSpace(DevelopmentBranch) && !string.IsNullOrWhiteSpace(ReleaseBranch);
+
 	/// <summary>Whether jobs here are worked by the team: a Lead plans, the builder builds, a reviewer checks.</summary>
 	public bool TeamEnabled { get; set; }
 
@@ -162,6 +180,12 @@ public sealed class ProjectModalFormModel : IValidatableObject
 			DefaultTargetBranch = source.DefaultTargetBranch,
 			DevelopmentBranch = source.DevelopmentBranch,
 			ReleaseBranch = source.ReleaseBranch,
+			AutoDeployEnabled = source.AutoDeployEnabled,
+			AutoDeployTrigger = source.AutoDeployTrigger,
+			AutoDeployFrequency = source.AutoDeployFrequency,
+			AutoDeployHour = source.AutoDeployHour,
+			AutoDeployMinute = source.AutoDeployMinute,
+			AutoDeployWeeklyDay = source.AutoDeployWeeklyDay,
 			TeamEnabled = source.TeamEnabled,
 			TeamOverrides = source.TeamOverrides,
 			ReviewEnabled = source.ReviewEnabled,
@@ -214,6 +238,12 @@ public sealed class ProjectModalFormModel : IValidatableObject
 			DefaultTargetBranch = string.IsNullOrWhiteSpace(DefaultTargetBranch) ? null : DefaultTargetBranch.Trim(),
 			DevelopmentBranch = string.IsNullOrWhiteSpace(DevelopmentBranch) ? null : DevelopmentBranch.Trim(),
 			ReleaseBranch = string.IsNullOrWhiteSpace(ReleaseBranch) ? null : ReleaseBranch.Trim(),
+			AutoDeployEnabled = AutoDeployEnabled && HasReleaseBranches,
+			AutoDeployTrigger = AutoDeployTrigger,
+			AutoDeployFrequency = AutoDeployFrequency,
+			AutoDeployHour = AutoDeployHour,
+			AutoDeployMinute = AutoDeployMinute,
+			AutoDeployWeeklyDay = AutoDeployWeeklyDay,
 			TeamEnabled = TeamEnabled,
 			TeamOverrides = TeamOverrides,
 			ReviewEnabled = ReviewEnabled,
