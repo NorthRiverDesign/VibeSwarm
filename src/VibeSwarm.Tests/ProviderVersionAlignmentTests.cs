@@ -285,7 +285,7 @@ public sealed class ProviderVersionAlignmentTests
 	[InlineData(null, VersionSupportState.Unknown)]
 	[InlineData("1.9.9", VersionSupportState.Unsupported)]
 	[InlineData("2.1.108", VersionSupportState.Older)]
-	[InlineData("2.1.353", VersionSupportState.Verified)]
+	[InlineData("2.1.358", VersionSupportState.Verified)]
 	[InlineData("2.2.0", VersionSupportState.Newer)]
 	public void ProviderVersionReference_EvaluatesInstalledVersionAgainstTarget(string? version, VersionSupportState expected)
 	{
@@ -299,7 +299,7 @@ public sealed class ProviderVersionAlignmentTests
 	[InlineData("2.1.276 (Claude Code)", "2.1.276")]
 	[InlineData("GitHub Copilot CLI 1.0.86.", "1.0.86")]
 	[InlineData("GitHub Copilot CLI 1.0.129.\nRun 'copilot update' to check for updates.", "1.0.129")]
-	[InlineData("opencode v2.6.4", "2.6.4")]
+	[InlineData("opencode v2.6.7", "2.6.7")]
 	[InlineData("1.18.31", "1.18.31")]
 	[InlineData("v1.2.3-beta.1", "1.2.3")]
 	[InlineData("no digits here", null)]
@@ -326,7 +326,7 @@ public sealed class ProviderVersionAlignmentTests
 		var older = ProviderVersionReference.Describe(ProviderType.Claude, new Version(2, 1, 108));
 
 		Assert.Contains("2.1.108", older);
-		Assert.Contains("2.1.353", older);
+		Assert.Contains("2.1.358", older);
 	}
 
 	[Fact]

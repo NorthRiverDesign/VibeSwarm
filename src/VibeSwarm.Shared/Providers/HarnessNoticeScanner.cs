@@ -300,7 +300,7 @@ public sealed partial class HarnessNoticeScanner
 
 	/// <summary>
 	/// Wording CLIs use when a feature is going away: "is deprecated", "will be removed",
-	/// "turns off on", "no longer supported", "has closed", "sunset".
+	/// "turns off on", "no longer supported", "no longer consults", "has closed", "sunset".
 	/// </summary>
 	[GeneratedRegex(
 		@"\b(?:is|are|was|were|now|being|been|feature|option|flag|setting|command)\s+deprecated\b"
@@ -309,7 +309,7 @@ public sealed partial class HarnessNoticeScanner
 		+ @"|\b(?:is|are|being)\s+(?:retired|retiring|phased\s+out|going\s+away)\b"
 		+ @"|\bwill\s+(?:be\s+)?(?:removed|retired|discontinued|disabled|turned\s+off|shut\s+down|stop\s+working|no\s+longer\s+work)"
 		+ @"|\b(?:turns?|shuts?)\s+off\s+on\b"
-		+ @"|\bno\s+longer\s+(?:be\s+)?(?:supported|available|accepted|works?)\b"
+		+ @"|\bno\s+longer\s+(?:be\s+)?(?:supported|available|accepted|works?|consults?)\b"
 		+ @"|\b(?:has|have)\s+(?:closed|been\s+(?:removed|retired|discontinued|shut\s+down))\b"
 		+ @"|\bcloses\s+(?:by|on)\b"
 		+ @"|\bsunset(?:s|ting)?\b"

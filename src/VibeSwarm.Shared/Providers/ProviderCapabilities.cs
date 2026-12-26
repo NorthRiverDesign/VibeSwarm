@@ -188,6 +188,15 @@ public static class ProviderCapabilities
 		=> provider.Type == ProviderType.Claude && provider.ConnectionMode == ProviderConnectionMode.CLI;
 
 	/// <summary>
+	/// When runs stop asking for an advisor. Claude Code retires it on January 5, 2027: 2.1.358
+	/// drops the advisor tool during that day (UTC) whatever <c>--advisor</c> says.
+	/// </summary>
+	public static readonly DateTime AdvisorRetiredFromUtc = new(2027, 1, 6, 0, 0, 0, DateTimeKind.Utc);
+
+	/// <summary>Whether Claude Code has stopped consulting advisor models.</summary>
+	public static bool IsAdvisorRetired(DateTime utcNow) => utcNow >= AdvisorRetiredFromUtc;
+
+	/// <summary>
 	/// Trims an advisor setting. Blank (and any value on a provider without an advisor) means
 	/// "leave it to Claude Code's own setting", <see cref="AdvisorOff"/> turns it off, and anything
 	/// else is the advisor's model alias or ID.

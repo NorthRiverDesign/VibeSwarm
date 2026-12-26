@@ -19,14 +19,14 @@ public static partial class ProviderVersionReference
 	/// <summary>
 	/// Date the provider integrations were last checked against live CLI releases.
 	/// </summary>
-	public static readonly DateOnly LastReviewed = new(2026, 12, 19);
+	public static readonly DateOnly LastReviewed = new(2026, 12, 26);
 
 	private static readonly Dictionary<ProviderType, ProviderVersionTarget> Targets = new()
 	{
 		[ProviderType.Claude] = new ProviderVersionTarget(
 			ProviderType.Claude,
 			Executable: "claude",
-			VerifiedAgainst: new Version(2, 1, 353),
+			VerifiedAgainst: new Version(2, 1, 358),
 			MinimumSupported: new Version(2, 0, 0),
 			DocumentationUrl: "https://code.claude.com/docs/en/cli-reference",
 			Notes: "Usage limits arrive as 'rate_limit_event' stream-json messages carrying "
@@ -68,7 +68,13 @@ public static partial class ProviderVersionReference
 				+ "pass --allow-account-switch. 2.1.348's CLAUDE_CODE_RESTORE_CONFIG_FROM_BACKUP=1, which jobs set, makes "
 				+ "-p restore a damaged ~/.claude.json from its newest backup instead of exiting 1 ('Configuration error "
 				+ "... JSON Parse error'). Since 2.1.347 a set CLAUDE_CONFIG_DIR stops ~/.claude instructions loading "
-				+ "(jobs don't set it). 2.1.353 adds earlier_results to --output-format json; jobs use stream-json."),
+				+ "(jobs don't set it). 2.1.353 adds earlier_results to --output-format json; jobs use stream-json. "
+				+ "2.1.354 points opus and sonnet at claude-opus-5-6 and claude-sonnet-5-6 (same prices as 5.5), and both "
+				+ "start at medium effort when no --effort is passed; Opus 5.6 needs 30-day data retention. 2.1.358 launches "
+				+ "with every flag VibeSwarm passes, --from-pr and --init included (run against a local stand-in for the "
+				+ "Messages API). With the clock moved, it stops sending the advisor tool during January 5, 2027 (UTC): "
+				+ "--advisor still launches and prints 'Claude no longer consults your advisor model', so jobs drop the flag "
+				+ "from January 6. --bare runs can print a system/ui_invalidate event (no text; ignored)."),
 
 		[ProviderType.Copilot] = new ProviderVersionTarget(
 			ProviderType.Copilot,
@@ -118,7 +124,7 @@ public static partial class ProviderVersionReference
 		[ProviderType.OpenCode] = new ProviderVersionTarget(
 			ProviderType.OpenCode,
 			Executable: "opencode",
-			VerifiedAgainst: new Version(2, 6, 4),
+			VerifiedAgainst: new Version(2, 6, 7),
 			MinimumSupported: new Version(1, 0, 0),
 			DocumentationUrl: "https://opencode.ai/docs/cli",
 			Notes: "Bring-your-own-model harness with no first-party quota. Reasoning effort maps to "
@@ -146,6 +152,8 @@ public static partial class ProviderVersionReference
 				+ "step_start, text and step_finish (tokens), and an unroutable model the same provider.no-route error. "
 				+ "2.6.0's breaking changes are Desktop, Web UI and SDK only; it caps Claude models above 432k at 432,000 "
 				+ "tokens and lets subagents nest two deep. "
+				+ "2.6.7 launches with the same flags and keeps the events and the provider.no-route error; 'models "
+				+ "--standalone' still lists the models, and 'run' no longer hangs on queued prompts. "
 				+ "Neither has a 'session show' command. 1.x (latest 1.19.6, same run flags as 1.19.0) "
 				+ "stays supported. Metering depends entirely on the configured "
 				+ "model provider, so locally hosted open-source models are unmetered."),

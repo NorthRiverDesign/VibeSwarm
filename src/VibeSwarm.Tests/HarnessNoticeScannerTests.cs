@@ -88,6 +88,20 @@ public sealed class HarnessNoticeScannerTests
 	}
 
 	[Fact]
+	public void Claude_AdvisorNoticeAfterItsRetirement_IsCaught()
+	{
+		// Printed by Claude Code 2.1.358 with the clock moved past January 5, 2027.
+		var scanner = new HarnessNoticeScanner(ProviderType.Claude);
+
+		var notice = scanner.Scan(
+			"""{"type":"system","subtype":"informational","content":"Claude no longer consults your advisor model. Earlier sessions may keep using it until /clear or /compact.","level":"warning"}""",
+			isErrorOutput: false);
+
+		Assert.NotNull(notice);
+		Assert.Equal(ProviderNoticeKind.Deprecation, notice!.Kind);
+	}
+
+	[Fact]
 	public void Claude_NoticeInANewTopLevelEvent_IsCaught()
 	{
 		var scanner = new HarnessNoticeScanner(ProviderType.Claude);

@@ -1243,16 +1243,18 @@ public class OpenCodeProvider : CliProviderBase
             await EnsureCliAuthenticationReadyAsync(cancellationToken);
         }
 
+        // Shown only when 'opencode models' fails. Every ID is one OpenCode 2.6.7 lists, so a job
+        // that picks one of them can run.
         var defaultModels = new List<string>
         {
-            "anthropic/claude-opus-4-6-20260101",
-            "anthropic/claude-sonnet-4-6-20260201",
-            "anthropic/claude-sonnet-4-5-20250929",
-            "anthropic/claude-opus-4-20250514",
-            "openai/gpt-5.4",
-            "openai/gpt-5.2",
-            "openai/gpt-4o",
-            "openai/o1"
+            "anthropic/claude-opus-5-6",
+            "anthropic/claude-sonnet-5-6",
+            "anthropic/claude-haiku-5-5",
+            "anthropic/claude-fable-5-2",
+            "openai/gpt-6.3-astra",
+            "openai/gpt-6.2-sol",
+            "openai/gpt-6.1-terra",
+            "openai/gpt-6-luna"
         };
 
         var info = new ProviderInfo
@@ -1268,14 +1270,15 @@ public class OpenCodeProvider : CliProviderBase
                 Currency = "USD",
                 ModelMultipliers = new Dictionary<string, decimal>
                 {
-                    ["anthropic/claude-opus-4-6-20260101"] = 5.0m,
-                    ["anthropic/claude-sonnet-4-6-20260201"] = 1.0m,
-                    ["anthropic/claude-sonnet-4-5-20250929"] = 1.0m,
-                    ["anthropic/claude-opus-4-20250514"] = 5.0m,
-                    ["openai/gpt-5.4"] = 1.5m,
-                    ["openai/gpt-5.2"] = 1.5m,
-                    ["openai/gpt-4o"] = 0.83m,
-                    ["openai/o1"] = 5.0m
+                    // Multiples of Claude Sonnet 5.6's price, from models.dev.
+                    ["anthropic/claude-opus-5-6"] = 2.0m,
+                    ["anthropic/claude-sonnet-5-6"] = 1.0m,
+                    ["anthropic/claude-haiku-5-5"] = 0.05m,
+                    ["anthropic/claude-fable-5-2"] = 4.0m,
+                    ["openai/gpt-6.3-astra"] = 4.0m,
+                    ["openai/gpt-6.2-sol"] = 1.0m,
+                    ["openai/gpt-6.1-terra"] = 0.5m,
+                    ["openai/gpt-6-luna"] = 0.05m
                 }
             },
             AdditionalInfo = new Dictionary<string, object>

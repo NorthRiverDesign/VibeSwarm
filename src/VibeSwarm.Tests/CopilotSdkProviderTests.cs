@@ -71,6 +71,7 @@ public sealed class CopilotSdkProviderTests
 	{
 		var models = CopilotSdkProvider.GetFallbackAvailableModels();
 
+		Assert.Contains("claude-sonnet-5.6", models);
 		Assert.Contains("claude-sonnet-5.5", models);
 		Assert.Contains("gemini-4-hydrogen", models);
 		Assert.Contains("gpt-5.4-mini", models);

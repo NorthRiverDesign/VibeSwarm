@@ -18,8 +18,8 @@ VibeSwarm is an agentic CI/CD system for turning ideas into application code. It
 
 | Agent          | CLI Command | Verified against | Minimum | Install                                           |
 | -------------- | ----------- | ---------------- | ------- | ------------------------------------------------- |
-| Claude Code    | `claude`    | 2.1.353          | 2.0.0   | [claude.ai/code](https://claude.ai/code)          |
-| OpenCode       | `opencode`  | 2.6.4            | 1.0.0   | [opencode.ai](https://opencode.ai)                |
+| Claude Code    | `claude`    | 2.1.358          | 2.0.0   | [claude.ai/code](https://claude.ai/code)          |
+| OpenCode       | `opencode`  | 2.6.7            | 1.0.0   | [opencode.ai](https://opencode.ai)                |
 | GitHub Copilot | `copilot`   | 1.0.129          | 1.0.0   | [copilot CLI](https://docs.github.com/en/copilot) |
 
 Agents are **auto-detected** at startup. If a supported CLI tool is on your PATH, VibeSwarm registers it as a provider automatically.
@@ -28,7 +28,7 @@ Agents are **auto-detected** at startup. If a supported CLI tool is on your PATH
 
 These CLIs change fast. `ProviderVersionReference` (in `src/VibeSwarm.Shared/Providers/`) is the
 single source of truth for the release each integration was built and verified against — last
-reviewed **2026-12-19**. Newer CLI features are version-gated, so an older CLI keeps working
+reviewed **2026-12-26**. Newer CLI features are version-gated, so an older CLI keeps working
 with those features switched off rather than failing.
 
 At startup VibeSwarm compares each detected CLI against this reference and logs the result:
@@ -92,10 +92,16 @@ is refreshed shortly after each start, so new models appear without a manual ref
 
 A Claude Code provider can also name an **Advisor** (`--advisor`): a stronger model the agent
 consults at hard moments, billed at that model's rate. It applies to every run of the provider
-(jobs, planning, review and ideas). Running them on Sonnet with Opus or Fable as advisor keeps
-most of the work on the cheaper model. Claude Code skips an advisor weaker than the run's model,
+(jobs, planning, review and ideas). Claude Code skips an advisor weaker than the run's model,
 and skips Fable until it has been enabled once in an interactive session. Leave it unset to use
 Claude Code's own `advisorModel` setting, or pick Off to turn it off for that provider.
+
+Claude Code turns the advisor off on **January 5, 2027** and recommends one strong model instead.
+From January 6 (UTC) VibeSwarm stops passing `--advisor` and hides the setting.
+
+Opus 5.6 and Sonnet 5.6 run at medium effort unless the profile or provider sets a level. Opus 5.6
+also needs 30-day data retention: an organization with zero data retention should pick the pinned
+`claude-opus-5-5`.
 
 ### Project memory and session files
 
@@ -602,7 +608,7 @@ VibeSwarm/
 - **Blazor WebAssembly** - UI
 - **SignalR** - Real-time communication
 - **Entity Framework Core** - ORM (SQLite, MySQL)
-- **Provider CLIs** - Claude Code 2.1.276, OpenCode 1.18.31, GitHub Copilot 1.0.86
+- **Provider CLIs** - Claude Code, OpenCode, GitHub Copilot ([verified versions](#supported-agents))
 - **ASP.NET Core Identity** - Authentication
 
 ---

@@ -14,7 +14,7 @@ namespace VibeSwarm.Shared.Providers;
 public class ClaudeSdkProvider : SdkProviderBase
 {
 	private AnthropicClient? _client;
-	private const string DefaultModel = "claude-opus-5-5";
+	private const string DefaultModel = "claude-opus-5-6";
 	private const string ConnectionTestFallbackModel = "claude-haiku-4-5";
 	private const int MaxTokensPerTurn = 16000;
 	private const int DefaultMaxTurns = 200;
@@ -22,6 +22,8 @@ public class ClaudeSdkProvider : SdkProviderBase
 
 	private static readonly string[] AvailableModels =
 	[
+		"claude-opus-5-6",
+		"claude-sonnet-5-6",
 		"claude-opus-5-5",
 		"claude-sonnet-5-5",
 		"claude-fable-5-2",
@@ -68,7 +70,7 @@ public class ClaudeSdkProvider : SdkProviderBase
 	/// <summary>
 	/// Resolves the model string to use. Accepts full model IDs or short aliases.
 	/// </summary>
-	private static string ResolveModel(string? model)
+	internal static string ResolveModel(string? model)
 	{
 		if (string.IsNullOrEmpty(model)) return DefaultModel;
 
@@ -81,8 +83,8 @@ public class ClaudeSdkProvider : SdkProviderBase
 		// Map short aliases
 		return model.ToLowerInvariant() switch
 		{
-			"sonnet" => "claude-sonnet-5-5",
-			"opus" => "claude-opus-5-5",
+			"sonnet" => "claude-sonnet-5-6",
+			"opus" => "claude-opus-5-6",
 			"haiku" => "claude-haiku-5-5",
 			"fable" => "claude-fable-5-2",
 			_ => model
@@ -425,12 +427,14 @@ public class ClaudeSdkProvider : SdkProviderBase
 			},
 			Pricing = new PricingInfo
 			{
-				// Claude Sonnet 5.5 rates; the other models are multiples of them.
+				// Claude Sonnet 5.6 rates; the other models are multiples of them.
 				InputTokenPricePerMillion = 2.00m,
 				OutputTokenPricePerMillion = 10.00m,
 				Currency = "USD",
 				ModelMultipliers = new Dictionary<string, decimal>
 				{
+					["claude-opus-5-6"] = 2.0m,
+					["claude-sonnet-5-6"] = 1.0m,
 					["claude-opus-5-5"] = 2.0m,
 					["claude-sonnet-5-5"] = 1.0m,
 					["claude-fable-5-2"] = 4.0m,
@@ -568,7 +572,7 @@ public class ClaudeSdkProvider : SdkProviderBase
 		{
 			ConnectionTestFallbackModel,
 			DefaultModel,
-			"claude-sonnet-5-5"
+			"claude-sonnet-5-6"
 		};
 
 		return models.Distinct(StringComparer.OrdinalIgnoreCase);
