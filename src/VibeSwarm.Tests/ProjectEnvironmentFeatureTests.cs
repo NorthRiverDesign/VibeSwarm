@@ -968,6 +968,7 @@ public sealed class ProjectEnvironmentFeatureTests : IDisposable
 			// Browsers come from the shared cache the Settings installer fills, not a per-job download.
 			Assert.Equal(BrowserToolsLocator.GetPlaywrightBrowsersPath(), environment.GetProperty("PLAYWRIGHT_BROWSERS_PATH").GetString());
 			Assert.Equal(Path.Combine(resources.BrowserArtifactsDirectory!, "tmp"), environment.GetProperty("TMPDIR").GetString());
+			Assert.InRange(System.Text.Encoding.UTF8.GetByteCount(environment.GetProperty("TMPDIR").GetString()!), 1, OperatingSystem.IsWindows() ? int.MaxValue : McpConfigService.MaxBrowserTempPathBytes);
 			Assert.Equal(Path.Combine(resources.BrowserArtifactsDirectory!, "tmp"), environment.GetProperty("TMP").GetString());
 			Assert.Equal(Path.Combine(resources.BrowserArtifactsDirectory!, "tmp"), environment.GetProperty("TEMP").GetString());
 			Assert.Equal(Path.Combine(resources.BrowserArtifactsDirectory!, "cache"), environment.GetProperty("XDG_CACHE_HOME").GetString());
@@ -992,6 +993,27 @@ public sealed class ProjectEnvironmentFeatureTests : IDisposable
 				Directory.Delete(workingDirectory, recursive: true);
 			}
 		}
+	}
+
+	[Theory]
+	[InlineData("/tmp/", "/tmp")]
+	[InlineData("/var/tmp", "/var/tmp")]
+	[InlineData("/var/folders/zz/zyxvpxvq6csfxvn_n0000000000000/T/", "/tmp")]
+	[InlineData("/home/someone/.cache/a-long-custom-temporary-directory", "/tmp")]
+	public void GetBrowserArtifactsPath_LeavesRoomForTheBrowsersSockets(string temporaryRoot, string expectedRoot)
+	{
+		if (OperatingSystem.IsWindows())
+		{
+			return;
+		}
+
+		var path = McpConfigService.GetBrowserArtifactsPath(temporaryRoot);
+
+		Assert.Equal(expectedRoot, Path.GetDirectoryName(path));
+		// 103 bytes is macOS's limit, the shortest one.
+		var socketPath = Path.Combine(path, "tmp", "org.chromium.Chromium.XXXXXX", "SingletonSocket");
+		Assert.InRange(System.Text.Encoding.UTF8.GetByteCount(socketPath), 1, 103);
+		Assert.NotEqual(path, McpConfigService.GetBrowserArtifactsPath(temporaryRoot));
 	}
 
 	[Theory]
