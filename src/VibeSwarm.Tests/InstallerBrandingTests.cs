@@ -1,5 +1,7 @@
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Configuration;
 using VibeSwarm.Shared.Branding;
+using VibeSwarm.Web.Services;
 using VibeSwarm.Web.Services.Updates;
 
 namespace VibeSwarm.Tests;
@@ -59,6 +61,12 @@ public class InstallerBrandingTests
 	}
 
 	[Fact]
+	public void InstallScript_BacksUpTheDatabaseTheAppRecorded()
+	{
+		Assert.Contains($"\"$STATE/{InstallLayout.DatabaseFileName}\"", Read("install.sh"));
+	}
+
+	[Fact]
 	public void LauncherIsPublishedWithTheApp()
 	{
 		var project = Read("src", "VibeSwarm.Web", "VibeSwarm.Web.csproj");
@@ -73,6 +81,28 @@ public class InstallerBrandingTests
 		Assert.Contains("*.sh text eol=lf", Read(".gitattributes"));
 		Assert.DoesNotContain('\r', Read("install.sh"));
 		Assert.DoesNotContain('\r', Read("src", "VibeSwarm.Web", "Deploy", "launcher.sh"));
+	}
+
+	[Fact]
+	public void Certificate_StaysInTheDataFolderOfAnInstall()
+	{
+		var root = Directory.CreateTempSubdirectory("install-").FullName;
+		try
+		{
+			File.WriteAllText(Path.Combine(root, InstallLayout.LauncherFileName), string.Empty);
+			var app = Path.Combine(root, "versions", "1.0.0");
+			var installed = new ConfigurationBuilder()
+				.AddInMemoryCollection(new Dictionary<string, string?> { ["Updates:InstallRoot"] = root })
+				.Build();
+
+			var expected = OperatingSystem.IsWindows() ? app : Path.Combine(root, "data");
+			Assert.Equal(Path.Combine(expected, HttpsCertificate.FileName), HttpsCertificate.GetPath(installed, app));
+			Assert.Equal(Path.Combine(app, HttpsCertificate.FileName), HttpsCertificate.GetPath(new ConfigurationBuilder().Build(), app));
+		}
+		finally
+		{
+			Directory.Delete(root, recursive: true);
+		}
 	}
 
 	private static string FindRepositoryRoot()

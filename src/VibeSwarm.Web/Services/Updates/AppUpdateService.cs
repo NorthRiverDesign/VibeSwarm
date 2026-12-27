@@ -187,8 +187,9 @@ public sealed class AppUpdateService : BackgroundService, IAppUpdateService
 	}
 
 	/// <summary>
-	/// Runs once the app is serving: confirms a version the launcher is trying out, reads the last
-	/// update's outcome, resumes a queue the updater paused and removes old release folders.
+	/// Runs once the app is serving: confirms a version the launcher is trying out, records which
+	/// database is in use, reads the last update's outcome, resumes a queue the updater paused and
+	/// removes old release folders.
 	/// </summary>
 	internal async Task ReconcileAfterStartAsync(CancellationToken cancellationToken)
 	{
@@ -199,6 +200,7 @@ public sealed class AppUpdateService : BackgroundService, IAppUpdateService
 				ConfirmTrial(_layout);
 				LoadLastResult(_layout);
 				CleanUpOldReleases(_layout);
+				RecordDatabase(_layout);
 			}
 			catch (Exception ex)
 			{
@@ -236,6 +238,13 @@ public sealed class AppUpdateService : BackgroundService, IAppUpdateService
 		File.Delete(layout.TrialFile);
 		_logger.LogInformation("Update to {Version} confirmed: it started and is serving.", trialVersion);
 	}
+
+	/// <summary>
+	/// Tells install.sh which SQLite file to back up before an update (empty with MySQL). It can't
+	/// work that out itself: Settings > Database moves the database without touching .env.
+	/// </summary>
+	private void RecordDatabase(InstallLayout layout) =>
+		KeyValueFile.Write(layout.DatabaseFile, [new("SQLITE_PATH", ResolveSqlitePath())]);
 
 	private void LoadLastResult(InstallLayout layout)
 	{

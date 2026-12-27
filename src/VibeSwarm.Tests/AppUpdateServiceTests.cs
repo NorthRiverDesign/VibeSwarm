@@ -276,6 +276,9 @@ public sealed class AppUpdateServiceTests : IDisposable
 		Assert.Equal("1.1.0", result.ToVersion);
 		Assert.Equal(["1.0.0", "1.1.0"], Directory.EnumerateDirectories(Path.Combine(_root, "versions")).Select(Path.GetFileName).Order());
 		Assert.False(_queue.State.IsPaused);
+
+		// What install.sh hands the launcher to back up when it updates this copy.
+		Assert.Equal(_databasePath, KeyValueFile.Read(Path.Combine(_root, "state", InstallLayout.DatabaseFileName))["SQLITE_PATH"]);
 	}
 
 	[Fact]

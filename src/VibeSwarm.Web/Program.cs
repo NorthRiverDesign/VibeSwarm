@@ -40,16 +40,25 @@ if (envPath is not null)
     DotNetEnv.Env.Load(envPath);
 }
 
+// The encryption keys, the database chosen in Settings and the skills are kept here. A new Linux user
+// may not have the folder yet, and .NET then answers "" for it: the keys would land in the working
+// directory and be lost, with every saved credential, once something else created the folder.
+try
+{
+    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create);
+}
+catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+{
+    Console.WriteLine($"Couldn't create the user's data folder, so encryption keys are kept in the working directory: {ex.Message}");
+}
+
 var builder = WebApplication.CreateBuilder(args);
 var runtimeDatabaseConfigurationStore = new DatabaseRuntimeConfigurationStore();
 var runtimeDatabaseConfiguration = runtimeDatabaseConfigurationStore.Load();
 
-// Self-signed certificate for HTTPS, generated only when HTTPS is turned on in Settings. An install
-// made by install.sh keeps it in its data folder, so updates (a new app folder each) don't replace it.
-var installDataDirectory = InstallLayout.TryResolve(
-    builder.Configuration["Updates:InstallRoot"], AppContext.BaseDirectory, out _)?.DataDirectory;
-var certPath = Path.Combine(installDataDirectory ?? AppContext.BaseDirectory, "vibeswarm.pfx");
-var certPassword = "vibeswarm-dev-cert";
+// Self-signed certificate for HTTPS, generated only when HTTPS is turned on in Settings.
+var certPath = HttpsCertificate.GetPath(builder.Configuration, AppContext.BaseDirectory);
+var certPassword = HttpsCertificate.Password;
 
 // Configure Kestrel HTTPS defaults with the self-signed certificate.
 // Addresses come from ASPNETCORE_URLS and the Serve over HTTPS setting; they are bound after the

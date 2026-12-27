@@ -1,16 +1,26 @@
 name: Release
 
-# Push a tag such as v1.2.0 (or v1.3.0-beta.1 for a pre-release) to publish a release. Installs
-# made by install.sh find it from Settings > Updates and install it with one click.
+# Publishes a release, which installs made by install.sh find from Settings > Updates and install
+# with one click. Either run this from the Actions tab with a version (the tag is created once the
+# build and tests pass), or push a tag such as v1.2.0 (v1.3.0-beta.1 for a pre-release).
+# See docs/releasing.md.
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, such as 0.1.0 or 0.2.0-beta.1. Leave empty to only build a test package."
+        required: false
+        type: string
   push:
     tags:
       - "v*"
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
 
 env:
   # Keep in step with AppBranding.PackageId and install.sh's APP_ID.
@@ -23,27 +33,67 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # The release notes and the migration check compare with the release before this one.
+          fetch-depth: 0
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
-      - name: Version from tag
+      - name: Choose the version
         id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            version="${GITHUB_REF_NAME#v}"
-            if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-              echo "::error::Tag $GITHUB_REF_NAME isn't a version such as v1.2.0 or v1.3.0-beta.1"
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            tag="$GITHUB_REF_NAME"
+          elif [[ -n "$INPUT_VERSION" ]]; then
+            tag="v${INPUT_VERSION#v}"
+            if [[ "$GITHUB_REF_NAME" != "$DEFAULT_BRANCH" ]]; then
+              echo "::error::Releases are made from $DEFAULT_BRANCH, not $GITHUB_REF_NAME"
               exit 1
             fi
-            echo "version=$version" >> "$GITHUB_OUTPUT"
-            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+            if git rev-parse --quiet --verify "refs/tags/$tag" >/dev/null; then
+              echo "::error::$tag has already been released"
+              exit 1
+            fi
           else
-            # A manual run builds an unstamped package to try out; it is never offered as an update.
+            # Without a version this builds an unstamped package to try out and publishes nothing.
             echo "version=0.0.0-dev" >> "$GITHUB_OUTPUT"
             echo "tag=dev-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::$tag isn't a version such as v1.2.0 or v1.3.0-beta.1"
+            exit 1
+          fi
+
+          # The release before this one; a full release looks past its own pre-releases.
+          skip=(--exclude "$tag")
+          [[ "$tag" == *-* ]] || skip+=(--exclude 'v*-*')
+          previous="$(git describe --tags --abbrev=0 --match 'v*' "${skip[@]}" 2>/dev/null || true)"
+
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          echo "release=true" >> "$GITHUB_OUTPUT"
+
+      - name: Check released migrations are still here
+        if: steps.version.outputs.previous != ''
+        env:
+          PREVIOUS: ${{ steps.version.outputs.previous }}
+        run: |
+          # An install updates its database with the migrations it hasn't had yet. Removing or
+          # renaming one that shipped breaks that for everyone who already ran it.
+          missing="$(git diff --no-renames --diff-filter=D --name-only "$PREVIOUS" HEAD -- src/VibeSwarm.Web/Data/Migrations)"
+          if [[ -n "$missing" ]]; then
+            echo "::error::Migrations released in $PREVIOUS are missing: ${missing//$'\n'/, }"
+            exit 1
           fi
 
       - name: Restore
@@ -81,13 +131,25 @@ jobs:
             artifacts/*.zip
             artifacts/SHA256SUMS
 
+      - name: Write release notes
+        if: steps.version.outputs.release == 'true'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          PREVIOUS: ${{ steps.version.outputs.previous }}
+        run: |
+          bash .github/scripts/release-notes.sh "$TAG" "$PREVIOUS" > artifacts/notes.md
+          cat artifacts/notes.md
+
       - name: Publish GitHub release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: steps.version.outputs.release == 'true'
         uses: softprops/action-gh-release@v3
         with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          body_path: artifacts/notes.md
+          fail_on_unmatched_files: true
           files: |
             artifacts/*.tar.gz
             artifacts/*.zip
             artifacts/SHA256SUMS
-          prerelease: ${{ contains(github.ref_name, '-') }}
-          generate_release_notes: true
+          prerelease: ${{ contains(steps.version.outputs.tag, '-') }}

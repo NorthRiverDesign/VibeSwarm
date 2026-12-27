@@ -187,8 +187,8 @@ else
 	<CreateBranchModal @bind-IsVisible="_showCreateBranchModal" CurrentBranch="@_branchName"
 					   IsCreating="@_isCreatingBranch" ErrorMessage="@_createBranchError" OnCreate="CreateBranch" />
 
-	<MergeBranchDialog @bind-IsVisible="_showMergeBranchDialog" WorkingPath="@Job.Project?.WorkingPath"
-					   ProjectName="@Job.Project?.Name" PreferredTargetBranches="@([EffectiveTargetBranch, Job.Project?.ReleaseBranch])"
+	<MergeBranchDialog @bind-IsVisible="_showMergeBranchDialog" WorkingPath="@Job?.Project?.WorkingPath"
+					   ProjectName="@Job?.Project?.Name" PreferredTargetBranches="@([EffectiveTargetBranch, Job?.Project?.ReleaseBranch])"
 					   OnMerged="HandleBranchMerged" />
 
 	@* Retry Job Modal *@
