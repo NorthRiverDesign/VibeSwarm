@@ -25,7 +25,7 @@ else
     <WakeLockManager IsActive="@IsJobActive" />
 
     @* Page Header Section: back link and actions, title, status line *@
-    <JobHeaderSection Status="@Job.Status" JobTitle="@Job.Title" CancellationRequested="@Job.CancellationRequested"
+    <JobHeaderSection JobId="@Job.Id" Status="@Job.Status" JobTitle="@Job.Title" CancellationRequested="@Job.CancellationRequested"
                       BackHref="@BackHref" BackLabel="@BackLabel"
                       GitHubRepository="@Job.Project?.GitHubRepository" BranchName="@_branchName" ProjectId="@Job.ProjectId"
                       ProjectName="@(Job.Project?.Name ?? "Unknown")" ProviderName="@Job.Provider?.Name"

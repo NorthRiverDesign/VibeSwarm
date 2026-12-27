@@ -76,7 +76,9 @@ pauses work when a window is exhausted.
 
 On a Linux host the dashboard shows how busy the machine is, and what each running job and
 project uses of it: CPU, memory and network, refreshed every five seconds while the page is open.
-CPU is a share of all cores together, for the host and for jobs, so the two compare directly.
+CPU is a share of all cores together, for the host and for jobs, so the two compare directly. A
+running job's CPU and memory also show on its project's row in the projects list, and all its figures
+at the top of its own page.
 
 A job's figures cover its CLI and everything the CLI started, found by the `VIBESWARM_JOB_ID`
 variable each CLI run gets. A build server that stays in the background counts for the job that
