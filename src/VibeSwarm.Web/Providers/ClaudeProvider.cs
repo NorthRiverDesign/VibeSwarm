@@ -70,6 +70,9 @@ public class ClaudeProvider : CliProviderBase
     /// <summary>The provider's advisor model for <c>--advisor</c>; null when it is left to Claude Code or off.</summary>
     private readonly string? _advisorModel;
 
+    /// <summary>Clock for the advisor's retirement date. Internal for unit testing.</summary>
+    internal Func<DateTime> UtcNow { get; set; } = () => DateTime.UtcNow;
+
     /// <summary>Shortest prompt that still produces a completed turn, so the probe costs as little as possible.</summary>
     private const string UsageProbePrompt = "hi";
 
@@ -551,8 +554,11 @@ public class ClaudeProvider : CliProviderBase
         }
 
         // Advisor model for the server-side advisor tool. The CLI skips an advisor weaker than
-        // the job's model and logs it, so a mismatched pair never fails a run.
-        if (!string.IsNullOrEmpty(_advisorModel) && SupportsCliVersion(AdvisorVersion))
+        // the job's model and logs it, so a mismatched pair never fails a run. Once the advisor is
+        // retired the hidden flag does nothing, and a CLI that drops it would refuse to launch.
+        if (!string.IsNullOrEmpty(_advisorModel)
+            && SupportsCliVersion(AdvisorVersion)
+            && !ProviderCapabilities.IsAdvisorRetired(UtcNow()))
         {
             args.Add("--advisor");
             args.Add(_advisorModel);
@@ -1148,6 +1154,8 @@ public class ClaudeProvider : CliProviderBase
                 "haiku",
                 "fable",
                 "claude-fable-5-2",
+                "claude-opus-5-6",
+                "claude-sonnet-5-6",
                 "claude-opus-5-5",
                 "claude-sonnet-5-5",
                 "claude-haiku-5-5",
@@ -1162,7 +1170,7 @@ public class ClaudeProvider : CliProviderBase
             },
             Pricing = new PricingInfo
             {
-                // Claude Sonnet 5.5 rates; the other models are multiples of them.
+                // Claude Sonnet 5.6 rates; the other models are multiples of them.
                 InputTokenPricePerMillion = 2.00m,
                 OutputTokenPricePerMillion = 10.00m,
                 Currency = "USD",
@@ -1173,6 +1181,8 @@ public class ClaudeProvider : CliProviderBase
                     ["haiku"] = 0.05m,
                     ["fable"] = 4.0m,
                     ["claude-fable-5-2"] = 4.0m,
+                    ["claude-opus-5-6"] = 2.0m,
+                    ["claude-sonnet-5-6"] = 1.0m,
                     ["claude-opus-5-5"] = 2.0m,
                     ["claude-sonnet-5-5"] = 1.0m,
                     ["claude-haiku-5-5"] = 0.05m,

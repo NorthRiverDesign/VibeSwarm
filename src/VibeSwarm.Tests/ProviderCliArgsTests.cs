@@ -691,6 +691,7 @@ public sealed class ProviderCliArgsTests
         config.AdvisorModel = " opus ";
         var provider = new ClaudeProvider(config);
         provider.CachedCliVersion = new Version(2, 1, 232);
+        provider.UtcNow = () => new DateTime(2027, 1, 5, 12, 0, 0, DateTimeKind.Utc);
 
         var args = provider.BuildCliArgs("test", null);
 
@@ -707,6 +708,21 @@ public sealed class ProviderCliArgsTests
         config.AdvisorModel = "opus";
         var provider = new ClaudeProvider(config);
         provider.CachedCliVersion = new Version(2, 1, 231);
+
+        var args = provider.BuildCliArgs("test", null);
+
+        Assert.DoesNotContain("--advisor", args);
+    }
+
+    [Fact]
+    public void Claude_WithAdvisorModel_AfterClaudeCodeRetiresIt_OmitsAdvisorFlag()
+    {
+        // Claude Code 2.1.358 stops sending the advisor tool during January 5, 2027 (UTC).
+        var config = CreateConfig(ProviderType.Claude);
+        config.AdvisorModel = "opus";
+        var provider = new ClaudeProvider(config);
+        provider.CachedCliVersion = new Version(2, 1, 358);
+        provider.UtcNow = () => new DateTime(2027, 1, 6, 0, 0, 0, DateTimeKind.Utc);
 
         var args = provider.BuildCliArgs("test", null);
 
@@ -750,10 +766,20 @@ public sealed class ProviderCliArgsTests
 
         Assert.Contains("fable", info.AvailableModels);
         Assert.Contains("claude-fable-5-2", info.AvailableModels);
+        Assert.Contains("claude-opus-5-6", info.AvailableModels);
+        Assert.Contains("claude-sonnet-5-6", info.AvailableModels);
         Assert.Contains("claude-opus-5-5", info.AvailableModels);
         Assert.Contains("claude-sonnet-5-5", info.AvailableModels);
         Assert.All(info.AvailableModels, model => Assert.True(info.Pricing!.ModelMultipliers!.ContainsKey(model), model));
     }
+
+    [Theory]
+    [InlineData(null, "claude-opus-5-6")]
+    [InlineData("opus", "claude-opus-5-6")]
+    [InlineData("sonnet", "claude-sonnet-5-6")]
+    [InlineData("anthropic/claude-opus-5-5", "claude-opus-5-5")]
+    public void ClaudeSdk_ResolvesAliasesToTheNewestModelAndKeepsPinnedIds(string? model, string expected)
+        => Assert.Equal(expected, ClaudeSdkProvider.ResolveModel(model));
 
     // ─── Copilot Provider ──────────────────────────────────────────────
 

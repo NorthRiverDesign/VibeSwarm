@@ -19,10 +19,11 @@ public class CopilotSdkProvider : SdkProviderBase
 	/// </summary>
 	private const string DefaultByokModel = "gpt-4o";
 	private UsageLimits? _lastObservedUsageLimits;
-	// Listed by Copilot CLI 1.0.117's model list, then earlier models not known to be retired.
+	// Listed by Copilot CLI 1.0.129's model list, then earlier models not known to be retired.
 	private static readonly string[] FallbackAvailableModels =
 	[
 		"auto",
+		"claude-sonnet-5.6",
 		"claude-sonnet-5.5",
 		"claude-sonnet-5",
 		"claude-haiku-5.5",
@@ -31,12 +32,15 @@ public class CopilotSdkProvider : SdkProviderBase
 		"gpt-6-luna",
 		"gpt-5.6-luna",
 		"gpt-5.3-codex",
+		"mai-code-2.1",
 		"mai-code-2",
 		"mai-code-2-flash",
-		"mai-code-1.1-flash",
+		"gemini-helium",
 		"gemini-4-hydrogen",
-		"gemini-3.8-flash",
 		"grok-4.7",
+		"kimi-k3.1-pro",
+		"mai-code-1.1-flash",
+		"gemini-3.8-flash",
 		"grok-4.6",
 		"kimi-k3",
 		"claude-opus-4.7",

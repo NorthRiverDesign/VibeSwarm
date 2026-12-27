@@ -174,9 +174,9 @@
 					</HelpText>
 				</Field>
 
-				@if (ProviderCapabilities.SupportsAdvisor(Provider))
+				@if (ProviderCapabilities.SupportsAdvisor(Provider) && !ProviderCapabilities.IsAdvisorRetired(DateTime.UtcNow))
 				{
-					<Field Label="Advisor" For="modal-advisorModel" Help="A stronger model the agent asks for a second opinion at hard moments, billed at that model's rate. It applies to every run of this provider: jobs, planning, review and ideas. Run them on Sonnet with Opus or Fable as advisor to keep most of the work cheap. It's skipped when the run's model is the stronger one, and Fable is skipped until it's enabled once in an interactive Claude Code session.">
+					<Field Label="Advisor" For="modal-advisorModel" Help="Claude Code turns the advisor off on January 5, 2027, and recommends one strong model instead. Until then, a stronger model the agent asks for a second opinion at hard moments, billed at that model's rate, on every run of this provider. It's skipped when the run's model is the stronger one, and Fable is skipped until it's enabled once in an interactive Claude Code session.">
 						<SelectInput id="modal-advisorModel" @bind-Value="Provider.AdvisorModel">
 							<option value="">Use Claude Code's setting</option>
 							<option value="@ProviderCapabilities.AdvisorOff">Off</option>
