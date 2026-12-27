@@ -1,0 +1,78 @@
+@inject IServiceProvider Services
+@implements IDisposable
+
+@* Invisible component that reads what the host and its running jobs use, every five seconds while
+   IsActive is true. A failed reading and going inactive both report null: old figures would pass
+   for live ones. *@
+
+@code {
+	private static readonly TimeSpan Interval = TimeSpan.FromSeconds(5);
+
+	[Parameter]
+	public bool IsActive { get; set; }
+
+	[Parameter, EditorRequired]
+	public EventCallback<SystemMetrics?> OnMeasured { get; set; }
+
+	private CancellationTokenSource? _polling;
+
+	protected override async Task OnAfterRenderAsync(bool firstRender)
+	{
+		if (IsActive == (_polling is not null))
+		{
+			return;
+		}
+
+		if (IsActive)
+		{
+			_polling = new CancellationTokenSource();
+			_ = PollAsync(_polling.Token);
+			return;
+		}
+
+		Stop();
+		await OnMeasured.InvokeAsync(null);
+	}
+
+	private async Task PollAsync(CancellationToken cancellationToken)
+	{
+		if (Services.GetService<ISystemMetricsService>() is not { } metricsService)
+		{
+			return;
+		}
+
+		try
+		{
+			using var timer = new PeriodicTimer(Interval);
+			SystemMetrics? metrics;
+			do
+			{
+				try
+				{
+					metrics = await metricsService.GetAsync(cancellationToken);
+				}
+				catch (Exception) when (!cancellationToken.IsCancellationRequested)
+				{
+					metrics = null;
+				}
+
+				cancellationToken.ThrowIfCancellationRequested();
+				await OnMeasured.InvokeAsync(metrics);
+			}
+			while (metrics?.IsSupported != false && await timer.WaitForNextTickAsync(cancellationToken));
+		}
+		catch (OperationCanceledException)
+		{
+			// Went inactive or left the page
+		}
+	}
+
+	private void Stop()
+	{
+		_polling?.Cancel();
+		_polling?.Dispose();
+		_polling = null;
+	}
+
+	public void Dispose() => Stop();
+}

@@ -1,4 +1,5 @@
 using System.Security.Cryptography.X509Certificates;
+using VibeSwarm.Web.Services;
 
 namespace VibeSwarm.Web.Endpoints;
 
@@ -10,9 +11,9 @@ public static class CertificateEndpoints
 		return endpoints;
 	}
 
-	private static IResult HandleCertificateDownload(ILogger<Program> logger)
+	private static IResult HandleCertificateDownload(IConfiguration configuration, ILogger<Program> logger)
 	{
-		var certPath = Path.Combine(AppContext.BaseDirectory, "vibeswarm.pfx");
+		var certPath = HttpsCertificate.GetPath(configuration, AppContext.BaseDirectory);
 
 		if (!File.Exists(certPath))
 		{
@@ -20,7 +21,7 @@ public static class CertificateEndpoints
 			return Results.NotFound("Certificate not found.");
 		}
 
-		var pfx = X509CertificateLoader.LoadPkcs12FromFile(certPath, "vibeswarm-dev-cert");
+		var pfx = X509CertificateLoader.LoadPkcs12FromFile(certPath, HttpsCertificate.Password);
 
 		// Export as DER-encoded certificate (public key only, no private key).
 		// This is the format iOS expects for profile installation.

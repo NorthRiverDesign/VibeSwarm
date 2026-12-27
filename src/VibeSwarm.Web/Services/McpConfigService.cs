@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
@@ -98,6 +99,10 @@ public class McpConfigService : IMcpConfigService
 private const string PlaywrightServerName = "playwright";
 private const string ProjectMcpConfigFileName = ".mcp.json";
 private static readonly string[] PlaywrightCommandArgs = ["-y", "@playwright/mcp@latest"];
+
+	// Unix socket paths stop at 103 bytes on macOS and 107 on Linux, and Chromium aborts at launch over that.
+	// It adds 45 of its own to TMPDIR (/org.chromium.Chromium.XXXXXX/SingletonSocket); the rest is headroom.
+	internal const int MaxBrowserTempPathBytes = 48;
 
 	private readonly ILogger<McpConfigService> _logger;
 	private static readonly List<string> _tempConfigFiles = new();
@@ -333,12 +338,26 @@ return HasEnabledWebEnvironment(project) || projectMcpConfig?.McpServers.Count >
 
 	private static string CreateBrowserArtifactsDirectory()
 	{
-		var directoryPath = Path.Combine(Path.GetTempPath(), "vibeswarm", "browser-artifacts", Guid.NewGuid().ToString("N"));
+		var directoryPath = GetBrowserArtifactsPath(Path.GetTempPath());
 		Directory.CreateDirectory(directoryPath);
 		Directory.CreateDirectory(Path.Combine(directoryPath, "tmp"));
 		Directory.CreateDirectory(Path.Combine(directoryPath, "cache"));
 		Directory.CreateDirectory(Path.Combine(directoryPath, "output"));
 		return directoryPath;
+	}
+
+	/// <summary>
+	/// A new per-job directory for the browser's files, short enough for the sockets Chromium and Playwright
+	/// open under its <c>tmp</c>. A temp root that is itself too long (macOS's per-user one, or a custom
+	/// <c>TMPDIR</c>) gives way to <c>/tmp</c>.
+	/// </summary>
+	internal static string GetBrowserArtifactsPath(string temporaryRoot)
+	{
+		var directoryName = $"vibeswarm-browser-{Guid.NewGuid().ToString("N")[..12]}";
+		var directoryPath = Path.Combine(temporaryRoot, directoryName);
+		return OperatingSystem.IsWindows() || Encoding.UTF8.GetByteCount(Path.Combine(directoryPath, "tmp")) <= MaxBrowserTempPathBytes
+			? directoryPath
+			: Path.Combine("/tmp", directoryName);
 	}
 
 	private static Dictionary<string, string>? CreatePlaywrightEnvironmentVariables(Project? project, string? browserArtifactsDirectory)

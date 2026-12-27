@@ -1,5 +1,6 @@
 @* One project in the projects list: its mark, its name and one line saying what it is doing
-   (while a job runs, the Activity view's headline: "Running tests…").
+   (while a job runs, the Activity view's headline: "Running tests…"), with the running job's
+   CPU and memory below it.
    The row is a link to the project page. With OnSync or OnMerge set, a git or GitHub project also
    gets a ⋯ menu beside the link (never inside it, so opening the menu doesn't navigate).
    Badges mark a checkout behind origin and changes waiting to deploy to the release branch. *@
@@ -92,6 +93,10 @@ else
 					<span class="text-truncate">@(Project.GitHubRepository ?? Project.WorkingPath)</span>
 				}
 			</Inline>
+			@if (RunningJob is { } measuredJob && SystemMetrics?.GetJobUsage(measuredJob.Id) is { } usage)
+			{
+				<ResourceUsageLine Usage="@usage" ShowNetwork="false" />
+			}
 		</span>
 		@* One tight cluster, so the row's wide gap doesn't squeeze the name on a phone. *@
 		@if (IsBehindOrigin || CanDeploy || Stats.UnprocessedIdeas > 0)
@@ -126,6 +131,9 @@ else
 	[Parameter] public required ProjectJobStats Stats { get; set; }
 	[Parameter] public JobSummary? LatestJob { get; set; }
 	[Parameter] public List<JobSummary> ActiveJobs { get; set; } = [];
+
+	/// <summary>The latest reading of the host, for the running job's usage; null until measured.</summary>
+	[Parameter] public SystemMetrics? SystemMetrics { get; set; }
 
 	/// <summary>The checkout's branch; set only for git repositories, which can sync with origin.</summary>
 	[Parameter] public string? CurrentBranch { get; set; }

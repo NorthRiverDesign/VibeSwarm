@@ -561,9 +561,6 @@ public partial class ProjectDetail
 			_appResumeService.Resumed -= OnAppResumedAsync;
 		}
 
-		_expandCts?.Cancel();
-		_expandCts?.Dispose();
-
 		_signalRCts?.Cancel();
 		_signalRCts?.Dispose();
 

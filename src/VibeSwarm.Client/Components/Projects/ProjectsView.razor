@@ -7,6 +7,9 @@
 @* Projects list: a large title, one search field, and one row per project. Everything a project
    can do lives on its own page, so the list stays a list. *@
 
+<SystemMetricsPoller IsActive="@ActiveJobs.Any(job => job.Status is JobStatus.Started or JobStatus.Planning or JobStatus.Processing)"
+					 OnMeasured="@(metrics => _systemMetrics = metrics)" />
+
 <Stack Gap="Space.Medium">
 	<Inline Gap="Space.Small">
 		<h1 class="mb-0 me-auto">Projects</h1>
@@ -98,7 +101,7 @@
 					{
 						var project = projectInfo.Project;
 						<ProjectListItem @key="project.Id" Project="@project" Stats="@projectInfo.Stats" LatestJob="@projectInfo.LatestJob"
-										 ActiveJobs="@ActiveJobs.Where(job => job.ProjectId == project.Id).ToList()"
+										 ActiveJobs="@ActiveJobs.Where(job => job.ProjectId == project.Id).ToList()" SystemMetrics="@_systemMetrics"
 										 CurrentBranch="@projectInfo.CurrentBranch" OnSync="() => SyncProjectAsync(projectInfo)"
 										 OnMerge="() => ShowMergeDialog(project)"
 										 IsSyncing="@_syncingProjectIds.Contains(project.Id)" SyncBlocked="@IsCheckoutInUse(projectInfo, ActiveJobs)"
@@ -165,6 +168,7 @@
 	private bool _isDeletingFolder;
 	private string? _deleteFolderError;
 	private List<JobSummary> ActiveJobs { get; set; } = new();
+	private SystemMetrics? _systemMetrics;
 	private bool IsLoading { get; set; } = true;
 	private bool HasLoadedProjectsInitially { get; set; }
 	private System.Threading.Timer? _refreshTimer;

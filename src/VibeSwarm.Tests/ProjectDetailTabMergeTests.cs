@@ -312,7 +312,7 @@ public sealed class ProjectDetailTabMergeTests
 	}
 
 	[Fact]
-	public void ProjectDetail_BranchSwitch_WithUncommittedChanges_OpensTheDialogAndSwitchesOnlyWhenConfirmed()
+	public async Task ProjectDetail_BranchSwitch_WithUncommittedChanges_OpensTheDialogAndSwitchesOnlyWhenConfirmed()
 	{
 		var versionControl = CreateBranchVersionControl();
 		versionControl.HasUncommittedChanges = true;
@@ -331,9 +331,9 @@ public sealed class ProjectDetailTabMergeTests
 		});
 		Assert.Empty(versionControl.CheckedOutBranches);
 
-		cut.InvokeAsync(() => cut.Find("dialog").QuerySelectorAll("button")
+		await cut.InvokeAsync(() => cut.Find("dialog").QuerySelectorAll("button")
 			.Single(button => button.TextContent.Contains("Switch Branch", StringComparison.Ordinal))
-			.Click()).GetAwaiter().GetResult();
+			.Click());
 
 		cut.WaitForAssertion(() => Assert.Equal(["feature"], versionControl.CheckedOutBranches));
 	}

@@ -420,7 +420,6 @@ else
     private bool _isTogglingIdeasProcessing { get; set; }
     private bool HasDefaultProvider => GetAllowedJobProviders().Any();
     private HashSet<Guid> ProcessingIdeaIds { get; set; } = new();
-    private CancellationTokenSource? _expandCts;
 
     // Inference state for suggesting ideas
     private List<InferenceProvider> _availableInferenceProviders { get; set; } = new();

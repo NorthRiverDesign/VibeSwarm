@@ -7,7 +7,8 @@ namespace VibeSwarm.Web.Services.Updates;
 /// current -&gt; versions/1.4.0
 /// versions/1.4.0/      one folder per release, never changed after it is staged
 /// data/                working directory: .env, the SQLite database, the HTTPS certificate
-/// state/               pending.env, trial.env and last-update.env, shared with the launcher
+/// state/               pending.env, trial.env and last-update.env, shared with the launcher, and
+///                      database.env, which tells install.sh what to back up
 /// backups/             the SQLite database as it was before each update
 /// </code>
 /// </summary>
@@ -17,6 +18,7 @@ public sealed class InstallLayout
 	public const string PendingFileName = "pending.env";
 	public const string TrialFileName = "trial.env";
 	public const string LastUpdateFileName = "last-update.env";
+	public const string DatabaseFileName = "database.env";
 
 	/// <summary>The exit code that asks the launcher to restart the app (after staging an update).</summary>
 	public const int RestartExitCode = 75;
@@ -39,6 +41,7 @@ public sealed class InstallLayout
 	public string PendingFile => Path.Combine(StateDirectory, PendingFileName);
 	public string TrialFile => Path.Combine(StateDirectory, TrialFileName);
 	public string LastUpdateFile => Path.Combine(StateDirectory, LastUpdateFileName);
+	public string DatabaseFile => Path.Combine(StateDirectory, DatabaseFileName);
 
 	public string GetVersionDirectory(string version) => Path.Combine(VersionsDirectory, version);
 

@@ -265,8 +265,11 @@ PORT="$(sed -n 's/^ASPNETCORE_URLS=.*http:\/\/[^:;]*:\([0-9][0-9]*\).*/\1/p' "$D
 PORT="${PORT:-5000}"
 
 # SQLite database the launcher backs up before switching versions (none when MySQL is configured).
+# The app records the one it opened, since Settings > Database can change it without data/.env.
 SQLITE_PATH=""
-if ! grep -qiE '^DATABASE_PROVIDER=(mysql|mariadb)' "$DATA/.env"; then
+if [ -f "$STATE/database.env" ]; then
+	SQLITE_PATH="$(sed -n 's/^SQLITE_PATH=//p' "$STATE/database.env" | head -n 1)"
+elif ! grep -qiE '^DATABASE_PROVIDER=(mysql|mariadb)' "$DATA/.env"; then
 	SQLITE_PATH="$DATA/vibeswarm.db"
 fi
 
