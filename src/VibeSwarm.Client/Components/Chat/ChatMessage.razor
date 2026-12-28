@@ -211,14 +211,14 @@
 			return "Thinking";
 
 		if (IsCombinedToolActivity)
-			return "Tool Activity";
+			return "Tool activity";
 
 		return Role switch
 		{
 			MessageRole.User => UserLabel,
 			MessageRole.Assistant => ProviderLabel,
-			MessageRole.ToolUse => "Tool Call",
-			MessageRole.ToolResult => "Tool Result",
+			MessageRole.ToolUse => "Tool call",
+			MessageRole.ToolResult => "Tool result",
 			MessageRole.System => Source switch
 			{
 				MessageSource.Provider => ProviderLabel,

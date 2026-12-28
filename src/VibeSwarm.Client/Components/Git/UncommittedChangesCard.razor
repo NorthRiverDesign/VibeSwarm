@@ -1,25 +1,15 @@
 @* Uncommitted changes card for failed/cancelled jobs that may have made partial changes *@
 
-<Card Class="@($"mb-5 lg:mb-7 {(HasChanges ? "border-warning" : "")}")">
-	<CardHeader Class="@(HasChanges ? "bg-warning bg-30" : "bg-1")">
-		<Inline Gap="Space.Small" Justify="Justify.Between" Wrap="true">
-			<Inline Gap="Space.Small">
-				<Icon Name="folder-symlink" Class="me-1 opacity-75" />
-				<strong>Working Directory Changes</strong>
-				@if (HasChanges && DiffFiles.Count > 0)
-				{
-					<Badge Tone="Tone.Warning">@DiffFiles.Count file(s)</Badge>
-				}
-			</Inline>
-			@if (!IsChecking)
+<Card Class="mb-5 lg:mb-7">
+	<PanelHeader Icon="folder-symlink" Title="Uncommitted changes" Count="@(HasChanges && DiffFiles.Count > 0 ? DiffFiles.Count : null)">
+		<Actions>
+			@if (!IsChecking && (HasChecked || !string.IsNullOrEmpty(ErrorMessage)))
 			{
-				<Button Icon="arrow-repeat" Size="ButtonSize.Small" OnClick="OnRefresh"
-					title="Check for changes in working directory">
-					<span class="d-none sm:d-inline">Refresh</span>
-				</Button>
+				<Button Icon="arrow-clockwise" Text="Check again" Variant="ButtonVariant.Link" Size="ButtonSize.Small" OnClick="OnRefresh"
+						title="Check for changes in the working directory" />
 			}
-		</Inline>
-	</CardHeader>
+		</Actions>
+	</PanelHeader>
 	<CardBody>
 		@if (IsChecking)
 		{
@@ -34,31 +24,26 @@
 		}
 		else if (!HasChecked)
 		{
-			<div class="text-center py-5">
-				<Toned As="p" Tone="Tone.Muted" Class="mb-5">
-					<Icon Name="exclamation-circle" Class="me-3" />
-					This job @(JobFailed ? "failed" : "was cancelled") but the CLI agent may have made changes to the
-					working directory.
-				</Toned>
-				<Button Icon="search" Text="Check for Changes" Tone="Tone.Primary" OnClick="OnCheck" />
-			</div>
+			<Stack Gap="Space.Medium" Align="Align.Start">
+				<Note As="p" Class="mb-0">
+					This job @(JobFailed ? "failed" : "was cancelled"), but its agent may have left changes in the working directory.
+				</Note>
+				<Button Icon="search" Text="Check for changes" Size="ButtonSize.Small" OnClick="OnCheck" />
+			</Stack>
 		}
 		else if (!HasChanges)
 		{
-			<div class="text-center py-5 fg-1">
-				<Icon Name="check-circle" Tone="Tone.Success" Class="me-3" />
-				No uncommitted changes found in the working directory.
-			</div>
+			<Inline Gap="Space.Small">
+				<StatusMark Icon="check" Tone="Tone.Success" Small="true" />
+				<Note>None. The working directory is clean.</Note>
+			</Inline>
 		}
 		else
 		{
 			@* Show uncommitted changes with options to commit or discard *@
-			<Alert Tone="Tone.Warning" Class="mb-5">
-					<strong>Uncommitted changes detected!</strong>
-					<span class="d-block sm:d-inline mt-1 sm:mt-0 sm:ms-1">
-						The CLI agent made changes before the job @(JobFailed ? "failed" : "was cancelled").
-					</span>
-			</Alert>
+			<Note As="p" Tone="Tone.Attention" Class="mb-5">
+				The agent changed these files before the job @(JobFailed ? "failed" : "was cancelled"). Keep them or discard them.
+			</Note>
 
 			@* Diff viewer for uncommitted changes *@
 			<div class="mb-5">
@@ -70,12 +55,10 @@
 				<DiffFileList Files="DiffFiles" @bind-Expanded="_expandedFiles" Framed="true" MaxHeight="350px" DiffMaxHeight="250px" />
 			</div>
 
-			<hr class="my-5" />
-
 			@* Commit section for uncommitted changes *@
 			<div class="mb-5">
 				<FieldLabel For="uncommittedCommitMsg" Class="fw-medium small">
-					<Icon Name="chat-square-text" Class="me-1" />Commit Message (to keep changes)
+					Commit message, to keep them
 				</FieldLabel>
 				<TextAreaInput Mono="true" id="uncommittedCommitMsg" @bind-Value="CommitMessage"
 					Immediate="true" rows="4" placeholder="Enter commit message to keep these changes..."
@@ -94,7 +77,7 @@
 						<Inline Gap="Space.Small" Align="Align.Stretch">
 							<Button Text="Cancel" Size="ButtonSize.Small"
 								OnClick="() => _showDiscardConfirmation = false" Disabled="@IsDiscarding" />
-							<Button Text="Yes, Discard All" IsLoading="IsDiscarding" Tone="Tone.Danger" Size="ButtonSize.Small" OnClick="ConfirmDiscard" />
+							<Button Text="Discard all" IsLoading="IsDiscarding" Tone="Tone.Danger" Size="ButtonSize.Small" OnClick="ConfirmDiscard" />
 						</Inline>
 					</Inline>
 				</Alert>
@@ -102,11 +85,11 @@
 
 			@* Action buttons *@
 			<Inline Gap="Space.Small" Align="Align.Stretch" Wrap="true">
-				<Button Icon="check-circle" Text="Keep Changes" IsLoading="IsCommitting" LoadingText="Committing..." Tone="Tone.Success" OnClick="OnCommit"
+				<Button Icon="check-circle" Text="Keep changes" IsLoading="IsCommitting" LoadingText="Committing..." Tone="Tone.Primary" OnClick="OnCommit"
 					Disabled="@(IsCommitting || IsDiscarding || string.IsNullOrWhiteSpace(CommitMessage))" />
-				<Button Icon="trash" Tone="Tone.Danger" OnClick="() => _showDiscardConfirmation = true"
+				<Button Icon="trash" Tone="Tone.Danger" Variant="ButtonVariant.Outline" OnClick="() => _showDiscardConfirmation = true"
 					Disabled="@(IsCommitting || IsDiscarding || _showDiscardConfirmation)">
-					<span>Discard Changes</span>
+					<span>Discard changes</span>
 				</Button>
 			</Inline>
 		}

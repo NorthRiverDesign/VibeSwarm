@@ -59,7 +59,7 @@
 			   OnSaved="HandleProviderSaved" OnCancelled="HandleModalCancelled" OnClosed="HandleProviderModalClosed" />
 
 @* Delete Confirmation Modal *@
-<ConfirmationModal @bind-IsVisible="ShowDeleteModal" Title="Delete Provider"
+<ConfirmationModal @bind-IsVisible="ShowDeleteModal" Title="Delete provider"
 				   Message="@($"Are you sure you want to delete {ProviderToDelete?.Name}?")" SubMessage="This action cannot be undone."
 				   ConfirmText="Delete" IsProcessing="@IsDeleting" OnConfirm="ConfirmDelete" OnCancel="CancelDelete" />
 
@@ -365,7 +365,7 @@
 			var result = await ProviderService.TestConnectionWithDetailsAsync(provider.Id);
 			TestResults[provider.Id] = result;
 
-			// A login made on the host since the page loaded should clear "Auth Needed" here too.
+			// A login made on the host since the page loaded should clear "Auth needed" here too.
 			CommonProviderStatuses = (await CommonProviderSetupService.GetStatusesAsync()).ToList();
 		}
 		catch (Exception ex)
@@ -450,16 +450,16 @@
 			var result = await CommonProviderSetupService.InstallAsync(providerType);
 			if (result.Success)
 			{
-				NotificationService.ShowSuccess(result.Message, "Provider Installed");
+				NotificationService.ShowSuccess(result.Message, "Provider installed");
 			}
 			else
 			{
-				NotificationService.ShowError(result.ErrorMessage ?? $"Failed to install {providerType}.", "Install Failed");
+				NotificationService.ShowError(result.ErrorMessage ?? $"Failed to install {providerType}.", "Install failed");
 			}
 		}
 		catch (Exception ex)
 		{
-			NotificationService.ShowError($"Error installing {providerType}: {ex.Message}", "Install Failed");
+			NotificationService.ShowError($"Error installing {providerType}: {ex.Message}", "Install failed");
 		}
 		finally
 		{
@@ -477,7 +477,7 @@
 			var result = await CommonProviderSetupService.SaveAuthenticationAsync(request);
 			if (result.Success)
 			{
-				NotificationService.ShowSuccess(result.Message, "Authentication Saved");
+				NotificationService.ShowSuccess(result.Message, "Authentication saved");
 				await LoadPageData();
 
 				if (result.Status?.ProviderId is Guid providerId)
@@ -495,12 +495,12 @@
 			}
 			else
 			{
-				NotificationService.ShowError(result.ErrorMessage ?? $"Failed to save authentication for {request.ProviderType}.", "Authentication Failed");
+				NotificationService.ShowError(result.ErrorMessage ?? $"Failed to save authentication for {request.ProviderType}.", "Authentication failed");
 			}
 		}
 		catch (Exception ex)
 		{
-			NotificationService.ShowError($"Error saving authentication for {request.ProviderType}: {ex.Message}", "Authentication Failed");
+			NotificationService.ShowError($"Error saving authentication for {request.ProviderType}: {ex.Message}", "Authentication failed");
 		}
 		finally
 		{
@@ -512,7 +512,7 @@
 	private async Task HandleProviderSignedInAsync(ProviderSignInSession session)
 	{
 		_signedInFromQuery = true;
-		NotificationService.ShowSuccess(session.Message ?? "Signed in.", "Signed In");
+		NotificationService.ShowSuccess(session.Message ?? "Signed in.", "Signed in");
 		try
 		{
 			// A fresh check, past the cached statuses, so the row stops asking to sign in.

@@ -4,7 +4,7 @@
 
 <ExpandableRow IsExpanded="IsExpanded" OnToggled="ToggleExpanded">
 	<Row>
-		<Icon Name="@GetProviderTypeIcon(Status.ProviderType)" Tone="@(IsReady ? Tone.Primary : Tone.Warning)" Class="flex-shrink-0" />
+		<ProviderMark Type="Status.ProviderType" IsOff="@(!Status.IsInstalled)" Class="flex-shrink-0" />
 		<span class="flex-grow-1 min-w-0 text-start">
 			<span class="d-block fw-medium text-truncate">On this host</span>
 			@if (!IsExpanded && GetAttentionLine() is { } attention)
@@ -213,12 +213,4 @@
 		await OnSaveAuthentication.InvokeAsync(_request);
 		HideKeyForm();
 	}
-
-	private static string GetProviderTypeIcon(ProviderType type) => type switch
-	{
-		ProviderType.OpenCode => "code-slash",
-		ProviderType.Claude => "robot",
-		ProviderType.Copilot => "github",
-		_ => "cpu"
-	};
 }

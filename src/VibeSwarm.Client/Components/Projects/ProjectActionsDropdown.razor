@@ -16,12 +16,12 @@
 	<Menu>
 		@if (!string.IsNullOrEmpty(DetailsHref))
 		{
-				<MenuItem Icon="eye" Text="View Details" Href="@DetailsHref" />
+				<MenuItem Icon="eye" Text="View details" Href="@DetailsHref" />
 		}
 		@if (OnEdit.HasDelegate)
 		{
 				<MenuItem OnClick="OnEdit">
-					<Icon Name="pencil" Tone="Tone.Primary" />Edit Project
+					<Icon Name="pencil" Tone="Tone.Primary" />Edit project
 				</MenuItem>
 		}
 		@if (OnToggleActive.HasDelegate)
@@ -61,7 +61,7 @@
 			<MenuHeader>Git</MenuHeader>
 			@if (!string.IsNullOrEmpty(GitHubRepository))
 			{
-					<MenuItem Icon="github" Href="@($"https://github.com/{GitHubRepository}")" target="_blank">View Repository
+					<MenuItem Icon="github" Href="@($"https://github.com/{GitHubRepository}")" target="_blank">View repository
 						<Note As="div" Truncate="true" Mono="true" style="max-width: 200px;">@GitHubRepository</Note>
 					</MenuItem>
 			}
@@ -82,7 +82,7 @@
 		@if (ShowCreateBranchAction)
 		{
 				<MenuItem OnClick="OnCreateBranch" Disabled="@AreGitActionsBusy">
-					<Icon Name="plus-lg" Tone="Tone.Primary" />New Branch
+					<Icon Name="plus-lg" Tone="Tone.Primary" />New branch
 				</MenuItem>
 		}
 		@if (ShowMergeBranchAction)
@@ -115,7 +115,7 @@
 			}
 			@if (ShowRefreshAction)
 			{
-					<MenuItem Icon="arrow-clockwise" IconSpin="IsRefreshing" Text="Refresh Branches" OnClick="OnRefresh" Disabled="@AreGitActionsBusy" />
+					<MenuItem Icon="arrow-clockwise" IconSpin="IsRefreshing" Text="Refresh branches" OnClick="OnRefresh" Disabled="@AreGitActionsBusy" />
 			}
 		}
 		@if (ShowDeleteAction)
@@ -153,7 +153,7 @@
 	public bool IsStartingIdeaQueue { get; set; }
 
 	[Parameter]
-	public string StartIdeaQueueLabel { get; set; } = "Start Idea Queue";
+	public string StartIdeaQueueLabel { get; set; } = "Start idea queue";
 
 	[Parameter]
 	public string? StartIdeaQueueTooltip { get; set; }

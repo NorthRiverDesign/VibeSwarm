@@ -40,7 +40,7 @@
 {
     <Alert Tone="BannerTone" Icon="@BannerIcon" Class="gap-5 mb-5">
             <div class="fw-semibold">@BannerHeadline</div>
-            <Note As="div" Tone="Tone.Default">@BannerBody</Note>
+            <Note As="div" Tone="Tone.Default" Break="true" Class="white-space-pre-wrap overflow-y-auto max-height-50dvh">@BannerBody</Note>
             @if (SignInHref is { } signInHref)
             {
                 <div class="pt-3">
@@ -189,8 +189,8 @@
         JobStatus.Completed when !string.IsNullOrEmpty(Job.GitCommitHash) => "Changes committed locally. Push to share.",
         JobStatus.Completed => "Run completed successfully.",
         JobStatus.Failed => Job.ErrorMessage ?? "Run failed mid-execution. Working tree may be uncommitted — see Changes tab.",
-        JobStatus.Cancelled => "Run was cancelled.",
-        JobStatus.Stalled => "Run stopped responding.",
+        JobStatus.Cancelled => Job.ErrorMessage ?? "Run was cancelled.",
+        JobStatus.Stalled => Job.ErrorMessage ?? "Run stopped responding.",
         JobStatus.Paused => Job.PendingInteractionPrompt ?? "Agent is waiting for a response.",
         _ => Job?.CurrentActivity ?? "Working…"
     };

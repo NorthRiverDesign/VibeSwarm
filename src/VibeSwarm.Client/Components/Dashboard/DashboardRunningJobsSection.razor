@@ -9,7 +9,7 @@
 		@foreach (var item in Items)
 		{
 			<ListItem Href="@($"/jobs/view/{item.Job.Id}")">
-				<Spinner Tone="Tone.Primary" Mark="true" aria-hidden="true" />
+				<ProjectMark Name="@item.Project.Name" Status="Tone.Success" Live="true" CssClass="flex-shrink-0" />
 				<span class="flex-grow-1 min-w-0">
 					<span class="d-block fw-medium text-truncate">@item.Job.DisplayTitle</span>
 					<Note Truncate="true" Class="d-block">@item.Project.Name · @GetStartedDisplay(item.Job)</Note>

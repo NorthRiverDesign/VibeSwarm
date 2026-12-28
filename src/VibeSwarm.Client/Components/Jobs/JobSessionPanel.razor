@@ -111,7 +111,7 @@
                                         <MenuItem OnClick="ToggleToolFilters">
                                             <Icon Name="@(AreToolMessagesHidden ? "square" : "check-square-fill")" Tone="@(AreToolMessagesHidden ? Tone.Default : Tone.Primary)" />
                                             <Icon Name="tools" Class="opacity-75" />
-                                            Tool Activity
+                                            Tool activity
                                         </MenuItem>
                                         <MenuItem OnClick="@(() => ToggleRoleFilter(MessageRole.System))">
                                             <Icon Name="@(_hiddenRoles.Contains(MessageRole.System) ? "square" : "check-square-fill")" Tone="@(_hiddenRoles.Contains(MessageRole.System) ? Tone.Default : Tone.Primary)" />
@@ -126,7 +126,7 @@
                                     @if (_hiddenRoles.Any())
                                     {
                                         <MenuDivider />
-                                            <MenuItem Icon="arrow-counterclockwise" Text="Show All" Class="fg-primary"
+                                            <MenuItem Icon="arrow-counterclockwise" Text="Show all" Class="fg-primary"
                                                     OnClick="ClearFilters" />
                                     }
                                 </Menu>
@@ -235,7 +235,7 @@
                     {
                         @if (entry.IsToolGroup)
                         {
-                            <Stack Class="chat-message chat-message-tooluse" data-tool-group="true" title="@($"Tool Calls · {GetEntryTimestampText(entry)}")">
+                            <Stack Class="chat-message chat-message-tooluse" data-tool-group="true" title="@($"Tool calls · {GetEntryTimestampText(entry)}")">
                                 <div class="max-w-100 text-break">
                                     <details class="chat-tool-group">
                                         <summary class="d-flex align-items-center gap-3 small fg-1 cursor-pointer user-select-none">
@@ -1847,12 +1847,12 @@
     </FooterContent>
 </ModalDialog>
 
-<ModalDialog IsVisible="_showGoalPromptModal" Title="Full Goal Prompt" Icon="bullseye" Size="ModalDialog.ModalSize.Large" OnClose="CloseGoalPromptModal">
+<ModalDialog IsVisible="_showGoalPromptModal" Title="Full goal prompt" Icon="bullseye" Size="ModalDialog.ModalSize.Large" OnClose="CloseGoalPromptModal">
     <ChildContent>
         <pre class="bg-2 border rounded p-5 overflow-auto lh-md m-0 text-break white-space-pre-wrap max-height-50dvh">@GoalPrompt</pre>
     </ChildContent>
     <FooterContent>
-        <Button Icon="clipboard" Text="Copy to Clipboard" OnClick="CopyGoalPrompt" />
+        <Button Icon="clipboard" Text="Copy to clipboard" OnClick="CopyGoalPrompt" />
         <Button Text="Close" OnClick="CloseGoalPromptModal" />
     </FooterContent>
 </ModalDialog>

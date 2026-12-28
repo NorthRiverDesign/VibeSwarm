@@ -21,7 +21,7 @@ public sealed class DashboardProviderRowTests
 		var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
 		{
 			[nameof(DashboardProviderRow.Name)] = "Claude",
-			[nameof(DashboardProviderRow.ProviderType)] = "Claude",
+			[nameof(DashboardProviderRow.ProviderType)] = ProviderType.Claude,
 			[nameof(DashboardProviderRow.ConnectionMode)] = "CLI",
 			[nameof(DashboardProviderRow.IsEnabled)] = true,
 			[nameof(DashboardProviderRow.UsageSummary)] = new ProviderUsageSummary

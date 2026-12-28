@@ -1,5 +1,5 @@
 
-<ModalDialog IsVisible="IsVisible" IsVisibleChanged="HandleVisibleChanged" Title="Add User" Icon="person-plus"
+<ModalDialog IsVisible="IsVisible" IsVisibleChanged="HandleVisibleChanged" Title="Add user" Icon="person-plus"
 			 Size="ModalDialog.ModalSize.Default" OnClose="HandleClose">
 	<ChildContent>
 		<EditForm Model="Model" OnValidSubmit="OnSubmit">
@@ -31,7 +31,7 @@
 
 			<Inline Gap="Space.Small" Align="Align.Stretch" Justify="Justify.End">
 				<Button Text="Cancel" OnClick="CloseAsync" />
-				<Button Type="submit" Tone="Tone.Primary" Text="Add User"
+				<Button Type="submit" Tone="Tone.Primary" Text="Add user"
 							  IsLoading="@IsSubmitting" />
 			</Inline>
 		</EditForm>

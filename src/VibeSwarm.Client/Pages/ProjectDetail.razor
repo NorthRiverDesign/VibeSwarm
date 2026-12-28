@@ -22,8 +22,8 @@
 else if (Project == null)
 {
     <Breadcrumb
-    Items="@(new List<Breadcrumb.BreadcrumbItem> { new("Projects", "/projects", "folder"), new("Not Found") })" />
-    <Alert Tone="Tone.Warning" Message="Project not found." />
+    Items="@(new List<Breadcrumb.BreadcrumbItem> { new("Projects", "/projects", "folder"), new("Not found") })" />
+    <EmptyState Icon="folder-x" Title="Project not found" Message="It may have been deleted, or belong to someone else." />
 }
 else
 {

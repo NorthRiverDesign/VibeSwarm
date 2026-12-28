@@ -66,7 +66,7 @@ else if (_changesTabDiffFiles != null && _changesTabDiffFiles.Any())
                     <CardFooter Class="bg-transparent d-flex justify-content-end gap-3">
                         <Button Text="Commit only" IsLoading="@(_isCommitting && _isCommitOnly)" LoadingText="Committing..." Size="ButtonSize.Small" OnClick="CommitOnly"
                                 Disabled="@(_isCommitting || _isDiscarding || string.IsNullOrWhiteSpace(_commitMessage))" />
-                        <Button Icon="cloud-arrow-up" Text="Commit & Push" IsLoading="@(_isCommitting && !_isCommitOnly)" LoadingText="Pushing..." Tone="Tone.Primary" Size="ButtonSize.Small" OnClick="CommitAndPush"
+                        <Button Icon="cloud-arrow-up" Text="Commit & push" IsLoading="@(_isCommitting && !_isCommitOnly)" LoadingText="Pushing..." Tone="Tone.Primary" Size="ButtonSize.Small" OnClick="CommitAndPush"
                                 Disabled="@(_isCommitting || _isDiscarding || string.IsNullOrWhiteSpace(_commitMessage))" />
                     </CardFooter>
                 </Composer>

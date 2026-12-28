@@ -39,14 +39,14 @@
 
 			@if (HasUncommittedChanges)
 			{
-				<Toned Tone="Tone.Faint" aria-hidden="true">·</Toned>
+				<Toned Tone="Tone.Faint" Class="d-none sm:d-inline" aria-hidden="true">·</Toned>
 				<Button Text="@UncommittedChangesLabel" Variant="ButtonVariant.Link" Tone="Tone.Warning" Size="ButtonSize.Small"
 						OnClick="OnUncommittedChangesClick" title="Review uncommitted changes" />
 			}
 
 			@if (RemoteSyncStatus?.IsBehind == true)
 			{
-				<Toned Tone="Tone.Faint" aria-hidden="true">·</Toned>
+				<Toned Tone="Tone.Faint" Class="d-none sm:d-inline" aria-hidden="true">·</Toned>
 				<span class="d-inline-flex align-items-center gap-3">
 					<Toned Tone="Tone.Warning" title="@BehindOriginTitle">@BehindOriginLabel</Toned>
 					<Button Variant="ButtonVariant.Outline" Tone="Tone.Warning" Size="ButtonSize.Small" Shape="ButtonShape.Pill"

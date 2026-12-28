@@ -187,7 +187,7 @@
 						  IsProcessing="@IsProcessingAction" OnConfirm="ConfirmMoveIdea" OnCancel="CloseModals" />
 
 	@* Start All Confirmation Modal *@
-	<ModalDialog @bind-IsVisible="_showStartAllModal" Title="Start All Ideas" Icon="play-fill"
+	<ModalDialog @bind-IsVisible="_showStartAllModal" Title="Start all ideas" Icon="play-fill"
 				 Size="ModalDialog.ModalSize.Small">
 		<ChildContent>
 			<p>
@@ -219,7 +219,7 @@
 					{
 						<Spinner Class="me-1" />
 					}
-					<Icon Name="play-fill" />Start All
+					<Icon Name="play-fill" />Start all
 				</Button>
 			</FooterContent>
 		</ModalDialog>
@@ -423,7 +423,7 @@
 		{
 			if (!string.IsNullOrWhiteSpace(AddIdeaValidationMessage))
 			{
-				NotificationService.ShowWarning(AddIdeaValidationMessage, "Idea Validation");
+				NotificationService.ShowWarning(AddIdeaValidationMessage, "Idea validation");
 			}
 			return;
 		}
@@ -1017,7 +1017,7 @@
 		{
 			NotificationService.ShowWarning(
 				"No enabled suggestion sources are available. Add one under Settings → Providers or Settings → Inference before suggesting ideas.",
-				"Suggestion Source Required");
+				"Suggestion source required");
 			return;
 		}
 
@@ -1093,7 +1093,7 @@
 				_suggestUseInference
 					? "Choose an inference provider before generating ideas."
 					: "Choose a provider before generating ideas.",
-				"Provider Required");
+				"Provider required");
 			return;
 		}
 
@@ -1127,21 +1127,21 @@
 					: string.Empty;
 				NotificationService.ShowSuccess(
 					$"{result.Ideas.Count} idea{(result.Ideas.Count == 1 ? "" : "s")} added{modelHint}{durationHint}.",
-					"Suggestions Ready");
+					"Suggestions ready");
 			}
 			else
 			{
 				var title = result.Stage switch
 				{
-					SuggestIdeasStage.NotConfigured => _suggestUseInference ? "Inference Not Configured" : "Provider Not Configured",
-					SuggestIdeasStage.ProviderNotFound => "Provider Unavailable",
-					SuggestIdeasStage.ModelNotFound => "Model Unavailable",
-					SuggestIdeasStage.ProviderUnreachable => "Provider Unreachable",
-					SuggestIdeasStage.NoModel => "No Model Assigned",
-					SuggestIdeasStage.RepoMapFailed => "Directory Scan Failed",
-					SuggestIdeasStage.GenerateFailed => _suggestUseInference ? "Inference Failed" : "Provider Failed",
-					SuggestIdeasStage.ParseFailed => "Unexpected Response",
-					_ => "Suggestion Failed"
+					SuggestIdeasStage.NotConfigured => _suggestUseInference ? "Inference not configured" : "Provider not configured",
+					SuggestIdeasStage.ProviderNotFound => "Provider unavailable",
+					SuggestIdeasStage.ModelNotFound => "Model unavailable",
+					SuggestIdeasStage.ProviderUnreachable => "Provider unreachable",
+					SuggestIdeasStage.NoModel => "No model assigned",
+					SuggestIdeasStage.RepoMapFailed => "Directory scan failed",
+					SuggestIdeasStage.GenerateFailed => _suggestUseInference ? "Inference failed" : "Provider failed",
+					SuggestIdeasStage.ParseFailed => "Unexpected response",
+					_ => "Suggestion failed"
 				};
 				NotificationService.ShowWarning(result.Message, title);
 			}

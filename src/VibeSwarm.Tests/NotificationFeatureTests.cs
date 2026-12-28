@@ -20,8 +20,8 @@ public sealed class NotificationFeatureTests
 		notificationService.ShowJobCompleted(jobId, success: true, projectName: "Demo Project");
 
 		var notification = Assert.Single(notificationService.Notifications);
-		Assert.Equal("Job Completed", notification.Title);
-		Assert.Equal("View Job", notification.ActionLabel);
+		Assert.Equal("Job completed", notification.Title);
+		Assert.Equal("View job", notification.ActionLabel);
 		Assert.Equal($"/jobs/view/{jobId}", notification.ActionUrl);
 		Assert.True(notification.HasAction);
 	}
@@ -94,7 +94,7 @@ public sealed class NotificationFeatureTests
 
 		var cut = context.Render<ToastContainer>();
 		var viewJobButton = cut.FindAll("button")
-			.Single(button => button.TextContent.Contains("View Job", StringComparison.Ordinal));
+			.Single(button => button.TextContent.Contains("View job", StringComparison.Ordinal));
 
 		viewJobButton.Click();
 
@@ -148,12 +148,12 @@ public sealed class NotificationFeatureTests
 	{
 		var notificationService = new NotificationService();
 
-		notificationService.AddHistory("Job moved to planning.", "Job Planning", NotificationType.Info, "View Job", "/jobs/view/123");
+		notificationService.AddHistory("Job moved to planning.", "Job planning", NotificationType.Info, "View job", "/jobs/view/123");
 
 		Assert.Empty(notificationService.Notifications);
 		var notification = Assert.Single(notificationService.NotificationHistory);
-		Assert.Equal("Job Planning", notification.Title);
-		Assert.Equal("View Job", notification.ActionLabel);
+		Assert.Equal("Job planning", notification.Title);
+		Assert.Equal("View job", notification.ActionLabel);
 		Assert.Equal("/jobs/view/123", notification.ActionUrl);
 		Assert.Equal(1, notificationService.UnreadCount);
 	}

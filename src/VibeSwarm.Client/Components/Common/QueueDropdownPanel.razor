@@ -182,10 +182,9 @@
 									var isQueued = idea.IsProjectProcessing || idea.HasQueuedJob;
 									<ListRow @key="idea.IdeaId"
 											 Href="@($"/projects/{idea.ProjectId}")"
-											 Icon="@(isQueued ? "hourglass-split" : "lightbulb")"
-											 IconTone="@(isQueued ? Tone.Warning : Tone.Faint)"
 											 Title="@idea.Description"
 											 Subtitle="@GetProjectLabel(idea.ProjectName)">
+										<Leading><ProjectMark Name="@idea.ProjectName" /></Leading>
 										<Trailing>
 											<Note Class="flex-shrink-0">@(isQueued ? "Queued" : "Pending")</Note>
 										</Trailing>

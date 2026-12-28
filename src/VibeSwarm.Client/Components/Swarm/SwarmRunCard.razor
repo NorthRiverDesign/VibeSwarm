@@ -36,9 +36,12 @@
 
 	@foreach (var project in Run.Projects.OrderBy(p => p.ProjectName))
 	{
-		<ListRow @key="project.Id" Icon="@(project.IsDone ? "check-circle" : "folder")" IconTone="@(project.IsDone ? Tone.Success : Tone.Primary)"
-				 Title="@(project.ProjectName ?? "Project")" Href="@($"/projects/{project.ProjectId}")"
-				 Subtitle="@DescribeProject(project)" />
+		<ListRow @key="project.Id" Title="@(project.ProjectName ?? "Project")" Href="@($"/projects/{project.ProjectId}")"
+				 Subtitle="@DescribeProject(project)">
+			<Leading>
+				<ProjectMark Name="@project.ProjectName" Status="@(project.IsDone ? Tone.Success : null)" />
+			</Leading>
+		</ListRow>
 	}
 
 	@foreach (var agent in WorkingAgents)

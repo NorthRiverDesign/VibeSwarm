@@ -1,11 +1,29 @@
-@* Gradient square with project initials, in a colour the name picks for good. Size via Size="sm|md|lg" maps to .app-mark-* classes. *@
+@* Gradient square with project initials, in a colour the name picks for good, so a project looks the same on every
+   page. Size via Size="sm|md|lg" maps to .app-mark-* classes. Status puts a dot on its corner; the words for it
+   belong in the row beside it. *@
 
-<span class="@Ui.Classes("app-project-mark", SizeClass, HueClass, CssClass)" title="@Name">@Initials</span>
+@if (Status is { } status)
+{
+	<span class="@Ui.Classes("vs-marked", CssClass)">
+		<span class="@Ui.Classes("app-project-mark", SizeClass, HueClass)" title="@Name">@Initials</span>
+		<span class="@Ui.Classes("vs-marked-dot", Live ? "vs-marked-live" : null, Ui.Fill(status))"></span>
+	</span>
+}
+else
+{
+	<span class="@Ui.Classes("app-project-mark", SizeClass, HueClass, CssClass)" title="@Name">@Initials</span>
+}
 
 @code {
 	[Parameter] public string? Name { get; set; }
 	[Parameter] public string Size { get; set; } = "md"; // sm | md | lg
 	[Parameter] public string? CssClass { get; set; }
+
+	/// <summary>Colours a dot on the mark's corner: how the project is doing.</summary>
+	[Parameter] public Tone? Status { get; set; }
+
+	/// <summary>Lets the dot pulse, while something runs.</summary>
+	[Parameter] public bool Live { get; set; }
 
 	private string SizeClass => Size switch
 	{

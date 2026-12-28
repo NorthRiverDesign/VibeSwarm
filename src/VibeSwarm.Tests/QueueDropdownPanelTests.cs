@@ -247,7 +247,7 @@ public sealed class QueueDropdownPanelTests
 	}
 
 	[Fact]
-	public void QueueDropdownPanel_ShowsStatusIcons_ForUpcomingIdeas()
+	public void QueueDropdownPanel_ShowsTheProjectAndState_OfUpcomingIdeas()
 	{
 		using var context = CreateContext(new FakeIdeaService(
 			new GlobalQueueSnapshot
@@ -280,9 +280,9 @@ public sealed class QueueDropdownPanelTests
 		var rows = cut.FindAll("a.list-group-item[href^='/projects/']");
 		Assert.Equal(2, rows.Count);
 		Assert.Empty(cut.FindAll(".list-group-item .badge"));
-		Assert.NotNull(rows[0].QuerySelector(".bi-hourglass-split"));
+		Assert.Equal("AL", rows[0].QuerySelector(".app-project-mark")?.TextContent);
 		Assert.Contains("Queued", rows[0].TextContent);
-		Assert.NotNull(rows[1].QuerySelector(".bi-lightbulb"));
+		Assert.Equal("BE", rows[1].QuerySelector(".app-project-mark")?.TextContent);
 		Assert.Contains("Pending", rows[1].TextContent);
 	}
 

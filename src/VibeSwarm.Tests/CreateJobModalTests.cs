@@ -45,7 +45,7 @@ public sealed class CreateJobModalTests
 			.Add(component => component.Branches, new List<GitBranchInfo>())
 			.Add(component => component.TemplateLibrary, [template]));
 
-		Assert.Contains("Template Library", cut.Markup);
+		Assert.Contains("Template library", cut.Markup);
 		Assert.Contains("Start from scratch...", cut.Markup);
 		Assert.Contains("Fix bug", cut.Markup);
 		Assert.Contains("Save as Template", cut.Markup);

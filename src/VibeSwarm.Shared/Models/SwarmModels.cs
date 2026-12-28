@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using VibeSwarm.Shared.Data;
+using VibeSwarm.Shared.Providers;
 
 namespace VibeSwarm.Shared.Models;
 
@@ -121,6 +122,7 @@ public sealed class SwarmUsageLine
 {
 	public Guid ProviderId { get; set; }
 	public string ProviderName { get; set; } = string.Empty;
+	public ProviderType ProviderType { get; set; }
 	public int PercentUsed { get; set; }
 	public string WindowLabel { get; set; } = string.Empty;
 	public DateTime? ResetsAt { get; set; }

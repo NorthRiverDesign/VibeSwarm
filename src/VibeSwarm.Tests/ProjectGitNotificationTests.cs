@@ -67,7 +67,7 @@ public sealed class ProjectGitNotificationTests
 
 		cut.Find("#changesTabCommitMessage").Input("Update flash alerts to toast notifications");
 		cut.FindAll("button")
-			.Single(button => button.TextContent.Contains("Commit & Push", StringComparison.Ordinal))
+			.Single(button => button.TextContent.Contains("Commit & push", StringComparison.Ordinal))
 			.Click();
 
 		cut.WaitForAssertion(() =>
@@ -126,7 +126,7 @@ public sealed class ProjectGitNotificationTests
 
 		cut.Find("#changesTabCommitMessage").Input("Update flash alerts to toast notifications");
 		cut.FindAll("button")
-			.Single(button => button.TextContent.Contains("Commit & Push", StringComparison.Ordinal))
+			.Single(button => button.TextContent.Contains("Commit & push", StringComparison.Ordinal))
 			.Click();
 
 		cut.WaitForAssertion(() =>

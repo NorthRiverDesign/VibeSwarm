@@ -503,11 +503,14 @@
         </script>
 
         <script>
-            window.scrollToEnd = function (element) {
-                if (element) {
-                    element.scrollLeft = element.scrollWidth;
+            // A touch belongs to the element it started on, so a finger sliding over a chart would only
+            // ever tell the first column. Letting go of it here lets each column hear the finger arrive.
+            document.addEventListener('pointerdown', function (event) {
+                if (event.pointerType === 'touch' && event.target.closest && event.target.closest('.vs-chart-slot')
+                    && event.target.hasPointerCapture(event.pointerId)) {
+                    event.target.releasePointerCapture(event.pointerId);
                 }
-            };
+            });
         </script>
 
         <script>

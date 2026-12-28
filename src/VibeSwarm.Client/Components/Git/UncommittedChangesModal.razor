@@ -1,7 +1,7 @@
 @* Uncommitted changes management modal component *@
 @using System.Net
 
-<ModalDialog IsVisible="IsVisible" IsVisibleChanged="HandleModalVisibilityChanged" Title="Uncommitted Changes"
+<ModalDialog IsVisible="IsVisible" IsVisibleChanged="HandleModalVisibilityChanged" Title="Uncommitted changes"
              Icon="file-diff" Size="ModalDialog.ModalSize.ExtraLarge" OnClose="HandleClose">
     <ChildContent>
         @if (IsLoading)
@@ -61,7 +61,7 @@
             <div class="mb-5">
                 <Inline Justify="Justify.Between" Class="mb-3">
                     <FieldLabel For="uncommittedCommitMessage" Class="fw-medium mb-0">
-                        <Icon Name="chat-square-text" Class="me-1" />Commit Message
+                        <Icon Name="chat-square-text" Class="me-1" />Commit message
                     </FieldLabel>
                     @if (PendingJobs != null && PendingJobs.Any() && string.IsNullOrWhiteSpace(_commitMessage))
                     {
@@ -87,7 +87,7 @@
                     </div>
                     @if (ShowPushRetry)
                     {
-                        <Button Icon="arrow-repeat" Text="Retry Push" Tone="Tone.Danger" Size="ButtonSize.Small" Class="flex-shrink-0" OnClick="HandleRetryPush"
+                        <Button Icon="arrow-repeat" Text="Retry push" Tone="Tone.Danger" Size="ButtonSize.Small" Class="flex-shrink-0" OnClick="HandleRetryPush"
                                 Disabled="@IsCommitting" />
                     }
                 </Alert>
@@ -104,7 +104,7 @@
                         </div>
                         <Inline Gap="Space.Small" Align="Align.Stretch">
                             <Button Text="Cancel" Size="ButtonSize.Small" OnClick="HandleCancelDiscard" />
-                            <Button Text="Yes, Discard All" IsLoading="IsDiscarding" Tone="Tone.Danger" Size="ButtonSize.Small" OnClick="HandleConfirmDiscard" />
+                            <Button Text="Yes, discard all" IsLoading="IsDiscarding" Tone="Tone.Danger" Size="ButtonSize.Small" OnClick="HandleConfirmDiscard" />
                         </Inline>
                     </Inline>
                 </Alert>
@@ -121,14 +121,14 @@
             <Stack Gap="Space.Small" Justify="Justify.Between" Class="sm:flex-row w-100">
                 <Button Icon="trash" Tone="Tone.Danger" OnClick="HandleShowDiscard"
                         Disabled="@(IsCommitting || IsDiscarding)">
-                    <span>Discard All</span>
+                    <span>Discard all</span>
                 </Button>
                 <Inline Gap="Space.Small" Align="Align.Stretch">
                     <Button Text="Close" OnClick="HandleClose"
                             Disabled="@(IsCommitting || IsDiscarding)" />
                     <Button Icon="check-circle" Text="Commit" IsLoading="@(IsCommitting && _isCommitOnly)" LoadingText="Committing..." OnClick="HandleCommitOnly"
                             Disabled="@(IsCommitting || IsDiscarding || string.IsNullOrWhiteSpace(_commitMessage))" />
-                    <Button Icon="cloud-arrow-up" Text="Commit & Push" IsLoading="@(IsCommitting && !_isCommitOnly)" LoadingText="@(string.IsNullOrEmpty(CommitProgress) ? "Committing..." : CommitProgress)" Tone="Tone.Primary" OnClick="HandleCommitAndPush"
+                    <Button Icon="cloud-arrow-up" Text="Commit & push" IsLoading="@(IsCommitting && !_isCommitOnly)" LoadingText="@(string.IsNullOrEmpty(CommitProgress) ? "Committing..." : CommitProgress)" Tone="Tone.Primary" OnClick="HandleCommitAndPush"
                             Disabled="@(IsCommitting || IsDiscarding || string.IsNullOrWhiteSpace(_commitMessage))" />
                 </Inline>
             </Stack>
@@ -201,7 +201,7 @@
 
     private static string TruncateTitle(string? text, int maxLength)
     {
-        if (string.IsNullOrEmpty(text)) return "Unnamed Job";
+        if (string.IsNullOrEmpty(text)) return "Unnamed job";
         return text.Length <= maxLength ? text : text[..(maxLength - 3)] + "...";
     }
 

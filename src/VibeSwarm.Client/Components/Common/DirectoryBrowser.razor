@@ -1,6 +1,6 @@
 @inject IFileSystemService FileSystemService
 
-<ModalDialog IsVisible="_isVisible" Title="Select Directory" Icon="folder2-open" Size="ModalDialog.ModalSize.Large"
+<ModalDialog IsVisible="_isVisible" Title="Select directory" Icon="folder2-open" Size="ModalDialog.ModalSize.Large"
 			 BodyClass="p-0" OnClose="Close">
 	<ChildContent>
 		@* Path input and navigation *@
@@ -119,7 +119,7 @@
 			}
 			else
 			{
-				<Button Icon="folder-plus" Text="Create Directory" Tone="Tone.Success" Size="ButtonSize.Small" OnClick="ShowCreateDirectoryInput"
+				<Button Icon="folder-plus" Text="Create directory" Tone="Tone.Success" Size="ButtonSize.Small" OnClick="ShowCreateDirectoryInput"
 						Disabled="@(_isCreatingDirectory || string.IsNullOrEmpty(_directoryResult?.CurrentPath))" />
 			}
 		</div>

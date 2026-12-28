@@ -1,7 +1,7 @@
 @using VibeSwarm.Shared.Validation
 @inject IServiceProvider Services
 
-<ModalDialog IsVisible="IsVisible" IsVisibleChanged="HandleVisibilityChanged" Title="Suggest Ideas" Icon="stars"
+<ModalDialog IsVisible="IsVisible" IsVisibleChanged="HandleVisibilityChanged" Title="Suggest ideas" Icon="stars"
 			 Size="ModalDialog.ModalSize.Small" OnClose="HandleCancel">
 	<ChildContent>
 		<Toned As="p" Tone="Tone.Muted" Class="mb-5">
@@ -19,7 +19,7 @@
 						   SelectedProfileId="SelectedProfile?.Id" OnSelected="HandleProfileSelected" />
 
 			<div class="mb-5">
-				<FieldLabel For="suggestIdeasCount" Class="fw-medium">Ideas to Generate</FieldLabel>
+				<FieldLabel For="suggestIdeasCount" Class="fw-medium">Ideas to generate</FieldLabel>
 				<SelectInput id="suggestIdeasCount" @bind-Value="IdeaCountValue">
 					@for (var count = SuggestIdeasRequest.MinIdeaCount; count <= SuggestIdeasRequest.MaxIdeaCount; count++)
 					{
@@ -49,7 +49,7 @@
 			{
 				<Spinner Class="me-1" />
 			}
-			<Icon Name="stars" />Generate Ideas
+			<Icon Name="stars" />Generate ideas
 		</Button>
 	</FooterContent>
 </ModalDialog>

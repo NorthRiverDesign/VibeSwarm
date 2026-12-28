@@ -72,12 +72,12 @@ public class NotificationService
 		if (success)
 		{
 			var message = projectName != null ? $"Job in '{projectName}' completed successfully" : "Job completed successfully";
-			Show(message, "Job Completed", NotificationType.Success, 5000, "View Job", targetUrl);
+			Show(message, "Job completed", NotificationType.Success, 5000, "View job", targetUrl);
 		}
 		else
 		{
 			var message = errorMessage ?? (projectName != null ? $"Job in '{projectName}' failed" : "Job failed");
-			Show(message, "Job Failed", NotificationType.Error, 8000, "View Job", targetUrl);
+			Show(message, "Job failed", NotificationType.Error, 8000, "View job", targetUrl);
 		}
 	}
 

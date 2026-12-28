@@ -122,7 +122,7 @@ public sealed class JobHeaderSectionTests
 			.Add(header => header.OnRunNext, () => runNextClicks++)
 			.Add(header => header.CreatedAt, DateTime.UtcNow));
 
-		var status = cut.Find("summary > span");
+		var status = cut.Find("summary .vs-status-line > span");
 		Assert.Contains("Queued, not started", status.TextContent);
 		Assert.Contains("fg-warning", status.ClassName);
 		Assert.Empty(cut.FindAll(".live-dot"));

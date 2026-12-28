@@ -548,7 +548,7 @@ public sealed class DashboardPageTests
 
 		// The first visit has nothing to show until the projects arrive.
 		var first = context.Render<DashboardView>();
-		Assert.NotEmpty(first.FindComponents<LoadingSpinner>());
+		Assert.NotEmpty(first.FindComponents<SkeletonRows>());
 		projectService.Gate.SetResult();
 		first.WaitForAssertion(() => Assert.Contains("Alpha", first.Markup));
 		// Leaving the page disposes it, as navigating away does.
@@ -559,7 +559,7 @@ public sealed class DashboardPageTests
 
 		// Back on the page: the last visit shows straight away while the reload is held.
 		var second = context.Render<DashboardView>();
-		Assert.Empty(second.FindComponents<LoadingSpinner>());
+		Assert.Empty(second.FindComponents<SkeletonRows>());
 		Assert.Contains("Alpha", second.Markup);
 
 		projectService.Gate.SetResult();
@@ -587,7 +587,7 @@ public sealed class DashboardPageTests
 		var second = context.Render<DashboardView>();
 		second.WaitForAssertion(() => Assert.Equal(1, projectService.Failures));
 		Assert.Contains("Alpha", second.Markup);
-		Assert.Empty(second.FindComponents<LoadingSpinner>());
+		Assert.Empty(second.FindComponents<SkeletonRows>());
 	}
 
 	private static BunitContext CreateInteractiveContext(IReadOnlyList<Provider> providers, UsageRefreshHandler handler,

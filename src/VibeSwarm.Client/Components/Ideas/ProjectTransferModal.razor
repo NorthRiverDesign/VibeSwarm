@@ -11,7 +11,7 @@
 			</div>
 		</div>
 		<div class="mb-5">
-			<FieldLabel Class="fw-semibold">Target Project</FieldLabel>
+			<FieldLabel Class="fw-semibold">Target project</FieldLabel>
 			<SelectInput @bind-Value="SelectedProjectId">
 				<option value="">Select a project...</option>
 				@foreach (var project in AvailableProjects.Where(p => p.Id != ExcludeProjectId))
@@ -67,7 +67,7 @@
 	private string ModalTitle => IsMove ? "Move Idea to Project" : "Copy Idea to Project";
 	private string ModalIcon => IsMove ? "box-arrow-right" : "copy";
 	private string ActionVerb => IsMove ? "move" : "copy";
-	private string ButtonText => IsMove ? "Move Idea" : "Copy Idea";
+	private string ButtonText => IsMove ? "Move idea" : "Copy idea";
 
 	protected override void OnParametersSet()
 	{

@@ -30,11 +30,10 @@
 else
 {
 	<Stack Gap="Space.Large">
-		<Note As="p" Class="d-flex flex-wrap align-items-center gap-3 mb-0" data-testid="swarm-status">
+		<StatusLine data-testid="swarm-status">
 			@if (AgentsWorking > 0)
 			{
-				<span class="live-dot"></span>
-				<Toned Tone="Tone.Success" Strong="true">@Plural(AgentsWorking, "agent") working</Toned>
+				<Toned Tone="Tone.Success" Strong="true"><span class="live-dot me-3"></span>@Plural(AgentsWorking, "agent") working</Toned>
 			}
 			else
 			{
@@ -42,10 +41,9 @@ else
 			}
 			@foreach (var part in GetStatusParts())
 			{
-				<Toned Tone="Tone.Faint" aria-hidden="true">·</Toned>
 				<Toned Tone="part.Tone">@part.Text</Toned>
 			}
-		</Note>
+		</StatusLine>
 
 		@if (_overview.ActiveRuns.Count > 0)
 		{
@@ -86,14 +84,12 @@ else
 				<GroupedList>
 					@foreach (var (project, advice) in SortedProjects)
 					{
-						<ListRow @key="project.ProjectId" Icon="@GetIcon(advice.Kind)" IconTone="GetTone(advice.Kind)" Title="@project.Name"
+						<ListRow @key="project.ProjectId" Title="@project.Name"
 								 Subtitle="@(advice.NeedsAttention ? null : advice.Text)" AttentionLine="@(advice.NeedsAttention ? advice.Text : null)">
-							<Trailing>
-								@if (project.SwarmRunId.HasValue)
-								{
-									<span class="live-dot flex-shrink-0" aria-label="Swarming"></span>
-								}
-							</Trailing>
+							<Leading>
+								<ProjectMark Name="@project.Name" Status="@GetDot(advice.Kind)"
+											 Live="@(advice.Kind is FleetAdviceKind.Swarming or FleetAdviceKind.Busy)" />
+							</Leading>
 							<ChildContent>
 								<FleetProjectDetail Project="project" OnSwarm="id => OpenLaunch(id)" OnChanged="RefreshAsync" />
 							</ChildContent>
@@ -349,25 +345,14 @@ else
 		return string.Join(" · ", parts);
 	}
 
-	private static string GetIcon(FleetAdviceKind kind) => kind switch
-	{
-		FleetAdviceKind.NeedsAnswer => "chat-dots",
-		FleetAdviceKind.LastJobFailed => "exclamation-triangle",
-		FleetAdviceKind.Suggestions => "lightbulb",
-		FleetAdviceKind.Swarming => "hexagon-fill",
-		FleetAdviceKind.Busy => "play-circle",
-		FleetAdviceKind.IdeasReady => "lightbulb",
-		FleetAdviceKind.AskLead => "compass",
-		_ => "check-circle"
-	};
-
-	private static Tone GetTone(FleetAdviceKind kind) => kind switch
+	/// <summary>The dot on a project's mark. The line beside it says the same in words, so a project with nothing going on has none.</summary>
+	private static Tone? GetDot(FleetAdviceKind kind) => kind switch
 	{
 		FleetAdviceKind.NeedsAnswer or FleetAdviceKind.Suggestions => Tone.Attention,
 		FleetAdviceKind.LastJobFailed => Tone.Danger,
-		FleetAdviceKind.Swarming or FleetAdviceKind.IdeasReady => Tone.Primary,
-		FleetAdviceKind.Busy => Tone.Success,
-		_ => Tone.Faint
+		FleetAdviceKind.Swarming or FleetAdviceKind.Busy => Tone.Success,
+		FleetAdviceKind.IdeasReady => Tone.Primary,
+		_ => null
 	};
 
 	private void OpenLaunch(Guid? projectId, SwarmRun? again = null)

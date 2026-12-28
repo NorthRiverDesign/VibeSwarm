@@ -17,7 +17,8 @@
 			@foreach (var line in Lines)
 			{
 				<ListItem @key="line.ProviderId" Layout="ListItemLayout.Stack" Gap="Space.Small" data-provider="@line.ProviderName">
-					<Inline Gap="Space.Small" Align="Align.Baseline" Class="min-w-0">
+					<Inline Gap="Space.Small" Class="min-w-0">
+						<ProviderMark Type="line.ProviderType" Small="true" />
 						<span class="fw-medium text-truncate me-auto">@line.ProviderName</span>
 						<Note Class="flex-shrink-0">@line.WindowLabel</Note>
 						<Toned Tone="UsageMeter.GetTextTone(line.PercentUsed)" Strong="true" Class="tabular-nums flex-shrink-0">@line.PercentUsed%</Toned>

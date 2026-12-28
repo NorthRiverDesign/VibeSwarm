@@ -4,7 +4,7 @@
 
 A **profile** names one provider, one model and one reasoning level, such as *Deep thinker* or
 *Quick fixer*. Wherever VibeSwarm asks who should run something (a job, a retry, a template, a
-schedule, auto-pilot, Start All, a role on the team) it asks for a profile rather than for a
+schedule, auto-pilot, Start all, a role on the team) it asks for a profile rather than for a
 provider and a model. Every provider has a
 default profile that follows its own default model and reasoning. Add more on the **Profiles**
 page, or pick **New profile…** from any profile list. Open a profile there and press **Make
@@ -31,7 +31,7 @@ Reviewer also takes an inference profile, such as Grok, which sees only the chan
 the repository.
 
 Two more project settings take an inference profile, or leave the work to the coding provider:
-who suggests ideas, and who writes commit messages. A schedule, auto-pilot and Start All run on
+who suggests ideas, and who writes commit messages. A schedule, auto-pilot and Start all run on
 the project's Build profile unless you pick another for them.
 
 A job runs on its project's Build profile unless you pick another when you create it. A job

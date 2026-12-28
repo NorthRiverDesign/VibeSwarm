@@ -54,12 +54,12 @@
 					Message="Jobs are created when you run AI agent tasks on your projects.">
 			@if (_selectedProjectId.HasValue)
 			{
-				<Button Icon="plus-lg" Text="Create Job" Size="ButtonSize.Small"
+				<Button Icon="plus-lg" Text="Create job" Size="ButtonSize.Small"
 							  Tone="Tone.Primary" OnClick="ShowCreateJobModal" />
 			}
 			else
 			{
-				<Button Icon="folder" Text="Go to Projects" Size="ButtonSize.Small"
+				<Button Icon="folder" Text="Go to projects" Size="ButtonSize.Small"
 							  Tone="Tone.Primary"
 							  OnClick="@(() => NavigationManager.NavigateTo("/projects"))" />
 			}

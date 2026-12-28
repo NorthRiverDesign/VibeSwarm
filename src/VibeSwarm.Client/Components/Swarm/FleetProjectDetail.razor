@@ -4,24 +4,22 @@
 @* An open fleet row: the project's facts, the Lead's suggestions to approve or turn down in place,
    then what to do next. *@
 
-<Stack As="ul" Gap="Space.ExtraSmall" Class="list-unstyled small mb-0">
-	<li><Toned Tone="Tone.Muted">Ideas ready:</Toned> @Project.ReadyIdeas</li>
+<FactList>
+	<Fact Label="Ideas ready">@Project.ReadyIdeas</Fact>
 	@if (Project.RunningJobs + Project.QueuedJobs > 0)
 	{
-		<li><Toned Tone="Tone.Muted">Jobs:</Toned> @Project.RunningJobs running, @Project.QueuedJobs queued</li>
+		<Fact Label="Jobs">@Project.RunningJobs running, @Project.QueuedJobs queued</Fact>
 	}
 	@if (Project.LastJobId is Guid lastJobId)
 	{
-		<li class="text-truncate">
-			<Toned Tone="Tone.Muted">Last job:</Toned>
+		<Fact Label="Last job">
 			<a href="@($"/jobs/view/{lastJobId}")">@(Project.LastJobTitle ?? "Untitled")</a>
 			<Toned Tone="Tone.Muted">· @DescribeLastJob()</Toned>
-		</li>
+		</Fact>
 	}
 	@if (Project.LeadConfigured)
 	{
-		<li class="text-break">
-			<Toned Tone="Tone.Muted">Lead:</Toned>
+		<Fact Label="Lead">
 			@if (Project.LeadReviewRunning)
 			{
 				<span>reviewing now</span>
@@ -34,9 +32,9 @@
 			{
 				<span>hasn't reviewed this project yet</span>
 			}
-		</li>
+		</Fact>
 	}
-</Stack>
+</FactList>
 
 @if (Project.Suggestions > 0)
 {
@@ -65,13 +63,13 @@
 <Inline Gap="Space.Small" Wrap="true">
 	@if (!Project.SwarmRunId.HasValue)
 	{
-		<Button Icon="hexagon" Text="Swarm this project" Tone="Tone.Primary" Disabled="@(!CanSwarm)" OnClick="() => OnSwarm.InvokeAsync(Project.ProjectId)" />
+		<Button Icon="hexagon" Text="Swarm this project" Tone="Tone.Primary" Size="ButtonSize.Small" Disabled="@(!CanSwarm)" OnClick="() => OnSwarm.InvokeAsync(Project.ProjectId)" />
 	}
 	@if (Project.LeadConfigured && !Project.LeadReviewRunning)
 	{
-		<Button Icon="compass" Text="Ask the Lead" Variant="ButtonVariant.Outline" Disabled="@_busy" OnClick="AskLeadAsync" />
+		<Button Icon="compass" Text="Ask the Lead" Size="ButtonSize.Small" Disabled="@_busy" OnClick="AskLeadAsync" />
 	}
-	<Button Text="Open project" Variant="ButtonVariant.Ghost" Href="@($"/projects/{Project.ProjectId}")" />
+	<Button Text="Open project" Size="ButtonSize.Small" Href="@($"/projects/{Project.ProjectId}")" />
 </Inline>
 @if (BlockedReason is { } reason)
 {

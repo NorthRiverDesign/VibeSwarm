@@ -38,9 +38,9 @@
    12. PWA Standalone Mode
    13. Design System — minimal Bootstrap extensions
    14. Touch Targets
-   15. Dashboard (command-centre grid, sparkline, chart bars), Swarm meters
+   15. Dashboard (command-centre grid, tiles, chart), Swarm meters
    16. Surfaces (what each Bootstrap component looks like at its height)
-   17. Primitives of our own (icon tile, status mark, segmented tabs, swarm loader, working text)
+   17. Primitives of our own (icon tile, status mark, marks, sparkline, segmented tabs, swarm loader)
 
 ============================================ */
 
@@ -224,9 +224,9 @@
 	   4.5:1, against the page, panels and the meter track, so these sit between the
 	   bright bases and the darker text colours. */
 	--vs-data-primary: light-dark(#4a6ad9, #6484fb);
-	--vs-data-success: light-dark(#278f63, #37c08a);
+	--vs-data-success: light-dark(#1c8f6e, #4bc680);
 	--vs-data-warning: light-dark(#a67214, #e8b558);
-	--vs-data-danger: light-dark(#d14848, #ef6a6a);
+	--vs-data-danger: light-dark(#cf4232, #ec5d4b);
 	--vs-data-info: light-dark(#26848f, #5ec6d3);
 	--vs-data-violet: light-dark(#8b55d6, #b48cf2);
 
@@ -1771,17 +1771,37 @@ h2.text-eyebrow {
 	}
 }
 
-/* Bars in a number tile: one per bucket, completed below failed. */
+/* The small graphic in a number tile. All four kinds share a height, so the notes below them line up. */
 .dashboard-spark {
 	height: 1.75rem;
 	gap: 2px;
 }
-.dashboard-spark > span {
+/* Bars, one per bucket: completed below failed. */
+.dashboard-spark-bar {
 	flex: 1 1 0;
+	gap: 1px;
 	min-width: 0;
+}
+.dashboard-spark-bar > span {
+	border-radius: 1.5px;
+	transition: height var(--vs-duration-slow) var(--vs-ease-out);
 }
 .dashboard-spark-empty {
 	height: 2px;
+}
+/* A page, and whatever replaces its placeholders, fades in rather than snapping. */
+.main-content > * {
+	animation: vs-fade var(--vs-duration-base) var(--vs-ease-out);
+}
+@keyframes vs-fade {
+	from {
+		opacity: 0;
+	}
+}
+
+/* A figure that has just changed. */
+.vs-figure {
+	animation: job-activity-rise var(--vs-duration-slow) var(--vs-ease-out);
 }
 
 /* A chart legend's colour key. */
@@ -1792,36 +1812,185 @@ h2.text-eyebrow {
 	flex: none;
 }
 
-/* A project's last job: filled when one ran, an empty ring when none has. */
-.dashboard-dot {
-	width: 8px;
-	height: 8px;
-	border-radius: 50%;
-	background: var(--bs-fg-2);
+/* ── The chart ── Axis, plot and labels share one grid, so every column sits over its name. */
+.vs-chart {
+	--vs-chart-height: 12.25rem;
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	column-gap: 0.5rem;
+	row-gap: 0.5rem;
+	transition: opacity var(--vs-duration-slow) var(--vs-ease-out);
+}
+.vs-chart-stale {
+	opacity: 0.55;
+}
+.vs-chart-empty {
+	min-height: 14rem;
+}
+.vs-chart-axis,
+.vs-chart-labels {
+	font-size: var(--vs-text-caption);
+	line-height: 1;
+	color: var(--bs-fg-2);
+	font-variant-numeric: tabular-nums;
+}
+/* Pulled out by half a line, so each number is centred on its rule. */
+.vs-chart-axis {
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	align-items: flex-end;
+	margin-block: -0.5em;
+}
+.vs-chart-axis > span {
+	animation: vs-fade var(--vs-duration-slow) var(--vs-ease-out);
+}
+.vs-chart-plot,
+.vs-chart-labels {
+	display: grid;
+	grid-template-columns: repeat(var(--vs-chart-count), minmax(0, 1fr));
+}
+.vs-chart-plot {
+	position: relative;
+	height: var(--vs-chart-height);
+}
+.vs-chart-labels {
+	grid-column: 2;
+	min-height: 1em;
+}
+/* A name may be wider than its column; the ones next to it are blank. */
+.vs-chart-labels > span {
+	display: flex;
+	justify-content: center;
+	white-space: nowrap;
+}
+.vs-chart-grid {
+	position: absolute;
+	inset-inline: 0;
+	height: 1px;
+	background: var(--vs-line);
+}
+/* The column is the target, not the bar: a short bar is as easy to pick as a tall one. */
+.vs-chart-slot {
+	position: relative;
+	display: flex;
+	flex-direction: column-reverse;
+	align-items: center;
+	gap: 2px;
+	min-width: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	touch-action: pan-y;
+}
+.vs-chart-slot::before {
+	content: "";
+	position: absolute;
+	inset: 0 1px;
+	border-radius: 0.375rem;
+	background: var(--bs-bg-2);
+	opacity: 0;
+	transition: opacity var(--vs-duration-fast) var(--vs-ease-out);
+}
+.vs-chart-slot.is-active::before {
+	opacity: 1;
+}
+.vs-chart-slot:focus-visible {
+	outline: 0;
+}
+.vs-chart-slot:focus-visible::before {
+	box-shadow: 0 0 0 2px var(--bs-focus-ring-color);
+}
+.vs-chart-bar {
+	position: relative;
 	flex: none;
+	width: min(62%, 1.5rem);
+	background: var(--vs-chart-primary);
+	animation: vs-chart-grow var(--vs-chart-duration) var(--vs-ease-out) backwards;
+	animation-delay: var(--vs-chart-delay);
+	transition:
+		height var(--vs-chart-duration) var(--vs-ease-out) var(--vs-chart-delay),
+		background-color var(--vs-duration-slow) var(--vs-ease-out),
+		opacity var(--vs-duration-base) var(--vs-ease-out);
+	--vs-chart-duration: calc(var(--vs-duration-slow) * 1.8);
+	--vs-chart-delay: calc(var(--vs-duration-slow) * var(--vs-chart-index) / var(--vs-chart-count) * 0.7);
 }
-.dashboard-dot-empty {
-	background: transparent;
-	box-shadow: inset 0 0 0 1.5px var(--bs-fg-2);
+.vs-chart-bar-secondary {
+	background: var(--vs-chart-secondary);
 }
-
-/* Chart bars are HTML inside each bar's button, so they keep their width however far
-   the chart stretches; the SVG behind them only draws the grid. */
-.dashboard-chart-bar {
-	width: min(60%, 2.5rem);
-	border-radius: 0.25rem;
-	flex: none;
+/* Rounded at the end the value reaches, square where it stands. */
+.vs-chart-bar-end {
+	border-start-start-radius: 4px;
+	border-start-end-radius: 4px;
 }
-.dashboard-chart-slot[aria-pressed="true"] .dashboard-chart-bar {
-	outline: 2px solid var(--bs-fg-body);
-	outline-offset: 1px;
+/* The column being read stands out by the others stepping back. */
+.vs-chart-plot:has(> .is-active) > .vs-chart-slot:not(.is-active) > .vs-chart-bar {
+	opacity: 0.4;
 }
-@media (hover: hover) {
-	.dashboard-chart-slot:hover .dashboard-chart-bar {
-		filter: brightness(1.08);
+.vs-chart-reference {
+	position: absolute;
+	inset-inline: 0;
+	border-block-start: 1.5px dashed var(--bs-border-emphasized);
+	pointer-events: none;
+	transition: bottom var(--vs-duration-slow) var(--vs-ease-out);
+	animation: vs-fade var(--vs-duration-slow) var(--vs-ease-out);
+}
+.vs-chart-reference > span {
+	position: absolute;
+	inset-inline-start: 0;
+	inset-block-end: 3px;
+	padding: 0.125rem 0.375rem;
+	border-radius: 0.375rem;
+	background: color-mix(in oklab, var(--vs-surface) 85%, transparent);
+	font-size: var(--vs-text-caption);
+	line-height: 1.2;
+	color: var(--bs-fg-1);
+	transition: opacity var(--vs-duration-base) var(--vs-ease-out);
+}
+.vs-chart-plot:has(> .is-active) > .vs-chart-reference > span {
+	opacity: 0;
+}
+/* The readout: one card that glides from column to column and stays inside the plot. */
+.vs-chart-tip {
+	--vs-chart-tip-width: 10.5rem;
+	position: absolute;
+	z-index: 2;
+	inset-inline-start: clamp(0rem, var(--vs-chart-x) - var(--vs-chart-tip-width) / 2, 100% - var(--vs-chart-tip-width));
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+	width: var(--vs-chart-tip-width);
+	padding: 0.5rem 0.75rem;
+	border-radius: 0.75rem;
+	background: var(--vs-surface-overlay);
+	box-shadow: var(--vs-shadow-overlay);
+	font-size: var(--vs-text-small);
+	line-height: 1.35;
+	white-space: nowrap;
+	pointer-events: none;
+	transition:
+		inset-inline-start var(--vs-duration-base) var(--vs-ease-out),
+		bottom var(--vs-duration-base) var(--vs-ease-out);
+	animation: job-activity-rise var(--vs-duration-base) var(--vs-ease-out);
+}
+.vs-chart-key::before {
+	content: "";
+	display: inline-block;
+	width: 0.625rem;
+	height: 0.1875rem;
+	margin-inline-end: 0.5rem;
+	border-radius: 1px;
+	vertical-align: 0.25em;
+	background: var(--vs-chart-primary);
+}
+.vs-chart-key-secondary::before {
+	background: var(--vs-chart-secondary);
+}
+@keyframes vs-chart-grow {
+	from {
+		height: 0;
 	}
 }
-
 /* Scheduler calendar: a day lights up under the finger and stays tinted while it's the one
    listed below the grid. The dot row keeps its height on empty days so the weeks line up. */
 .schedule-calendar-day {
@@ -1949,9 +2118,12 @@ h2.text-eyebrow {
 	--bs-input-group-addon-border-color: var(--vs-ring-field);
 	--bs-input-group-addon-bg: var(--bs-bg-1);
 }
-.check,
-.radio {
-	--bs-control-border-color: var(--bs-border-emphasized);
+/* An empty box is all border, so it has to be seen: 3:1 on every surface. */
+.check:not(.is-valid, .is-invalid) {
+	--bs-check-border-color: var(--bs-fg-3);
+}
+.radio:not(.is-valid, .is-invalid) {
+	--bs-radio-border-color: var(--bs-fg-3);
 }
 .progress {
 	--bs-progress-bg: var(--bs-bg-2);
@@ -2114,9 +2286,13 @@ h2.text-eyebrow {
 	width: 2rem;
 	height: 2rem;
 	border-radius: 0.5625rem;
-	background: var(--bs-bg-1);
-	box-shadow: inset 0 0 0 1px var(--vs-ring);
+	background: color-mix(in oklab, currentColor 11%, var(--vs-surface));
+	box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 14%, transparent);
 	line-height: 1;
+}
+/* Whatever else leads a row takes the tile's width, so the titles under one another line up. */
+.vs-row-lead {
+	min-width: 2rem;
 }
 .vs-tile-lg {
 	width: 3rem;
@@ -2148,6 +2324,140 @@ h2.text-eyebrow {
 	color: var(--bs-fg-2);
 	background: transparent;
 	box-shadow: inset 0 0 0 1.5px var(--bs-border-emphasized);
+}
+
+/* ── Marks: a project's or provider's square ── A status dot is set into the corner, with a ring
+   of the surface around it. A tone without a fill of its own is grey. */
+.vs-marked {
+	position: relative;
+	display: inline-flex;
+	flex: none;
+}
+.vs-marked-dot {
+	position: absolute;
+	inset-block-end: -3px;
+	inset-inline-end: -3px;
+	width: 0.625rem;
+	height: 0.625rem;
+	border-radius: 50%;
+	box-shadow: 0 0 0 2px var(--vs-surface);
+}
+.vs-marked-dot:not([class*="bg-"]) {
+	background: var(--bs-fg-3);
+}
+.vs-marked-live::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	background: inherit;
+	animation: vs-ripple 1.8s var(--vs-ease-out) infinite;
+}
+@keyframes vs-ripple {
+	from {
+		opacity: 0.6;
+	}
+	to {
+		opacity: 0;
+		transform: scale(2.6);
+	}
+}
+.vs-mark-off {
+	--vs-mark-from: var(--bs-bg-3);
+	--vs-mark-to: var(--bs-bg-3);
+	color: var(--bs-fg-2);
+}
+/* A glyph in a mark, against the initials the size was set for. */
+.app-project-mark > .bi {
+	font-size: 1.25em;
+	line-height: 1;
+}
+.vs-mark-stack > .app-project-mark {
+	outline: 2px solid var(--vs-surface);
+	animation: job-activity-rise var(--vs-duration-slow) var(--vs-ease-out);
+}
+.vs-mark-stack > .app-project-mark + .app-project-mark {
+	margin-inline-start: -0.25rem;
+}
+
+/* ── StatusLine: facts with a dot between them ── Each brings its dot along on its left, and
+   the line is cut just short of the ones at its start, so a wrapped row never opens with a dot. */
+.vs-status-line {
+	margin-inline-start: -1.25rem;
+	clip-path: inset(-0.25rem -0.25rem -0.25rem 1rem);
+}
+.vs-status-line > * {
+	position: relative;
+	padding-inline-start: 1.25rem;
+}
+.vs-status-line > *::before {
+	content: "·";
+	content: "·" / "";
+	position: absolute;
+	inset-inline-start: 0.5rem;
+	font-weight: 400;
+	color: var(--bs-fg-3);
+}
+
+/* A card that is a link comes up to meet the pointer. */
+.vs-lift {
+	color: inherit;
+	transition:
+		transform var(--vs-duration-base) var(--vs-ease-out),
+		box-shadow var(--vs-duration-base) var(--vs-ease-out);
+}
+.vs-lift:active {
+	transform: scale(0.985);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+	.vs-lift:hover {
+		transform: translateY(-2px);
+		box-shadow: var(--vs-shadow-overlay);
+	}
+}
+
+/* ── Sparkline: the last few readings ── The new reading slides in from the right. */
+.vs-sparkline {
+	position: relative;
+	display: block;
+	border-block-end: 1px solid var(--vs-line);
+}
+.vs-sparkline > svg {
+	display: block;
+	width: calc(100% - 3px);
+	height: 100%;
+	overflow: visible;
+	clip-path: inset(-4px 0);
+}
+.vs-sparkline > svg > g {
+	animation: vs-sparkline-step var(--vs-duration-slow) linear;
+}
+.vs-sparkline-line {
+	fill: none;
+	stroke: var(--vs-sparkline-color);
+	stroke-width: 1.5px;
+	stroke-linejoin: round;
+	vector-effect: non-scaling-stroke;
+}
+.vs-sparkline-area {
+	fill: var(--vs-sparkline-color);
+	opacity: 0.14;
+}
+.vs-sparkline-dot {
+	position: absolute;
+	inset-inline-end: 0;
+	width: 6px;
+	height: 6px;
+	margin-block-end: -3px;
+	border-radius: 50%;
+	background: var(--vs-sparkline-color);
+	box-shadow: 0 0 0 2px var(--vs-surface);
+	transition: bottom var(--vs-duration-slow) linear;
+}
+@keyframes vs-sparkline-step {
+	from {
+		transform: translateX(1px);
+	}
 }
 
 /* An empty state is a place kept for something, so it is outlined rather than filled. */
@@ -2265,6 +2575,10 @@ h2.text-eyebrow {
 }
 
 @media (prefers-reduced-motion: reduce) {
+	.vs-marked-live::after {
+		animation: none;
+		opacity: 0;
+	}
 	.vs-swarm > path {
 		animation: none;
 		opacity: 0.7;

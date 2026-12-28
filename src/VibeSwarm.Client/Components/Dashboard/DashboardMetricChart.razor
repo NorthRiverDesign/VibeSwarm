@@ -1,163 +1,97 @@
-@inject IJSRuntime JS
+@using System.Globalization
 
-@* Framed, the chart is a card with its own title. Unframed, it is just the plot, for a panel
-   that titles it (the dashboard's analytics panel switches one chart between metrics). *@
-<div class="@(Framed ? "card h-100" : null)">
-	<div class="@(Framed ? "card-body d-flex flex-column p-5" : "d-flex flex-column")">
-		@if (Framed)
-		{
-			<Inline Gap="Space.Medium" Align="Align.Start" Justify="Justify.Between" Class="mb-3 sm:mb-5">
-				<div>
-					<h3 class="mb-1">@Title</h3>
-					<Note As="p" Class="mb-0">@Subtitle</Note>
+@* Columns over time, one or two series each. Everything is sized in percent, so any range fits its
+   panel without scrolling. The bars outlive a change of data: hand the same chart another metric and
+   they ease to the new heights, while a new number of columns grows in from the axis.
+   A mouse, a finger or the arrow keys pick a column, and one readout glides between them. *@
+
+@if (!HasData)
+{
+	@* A plain line rather than an EmptyState box, which would nest a second box in the card. *@
+	<Stack Gap="Space.ExtraSmall" Align="Align.Center" Justify="Justify.Center" Class="vs-chart-empty text-center">
+		<Icon Name="@EmptyIcon" Tone="Tone.Faint" />
+		<span class="fw-medium">@EmptyTitle</span>
+		<Note>@EmptyMessage</Note>
+	</Stack>
+}
+else
+{
+	<div class="@Ui.Classes("vs-chart", IsStale ? "vs-chart-stale" : null)" role="group" aria-label="@Title"
+		 style="--vs-chart-primary: @BarColor; --vs-chart-secondary: @SecondaryBarColor; --vs-chart-count: @Points.Count;">
+		<div class="vs-chart-axis" aria-hidden="true">
+			@foreach (var tick in Ticks)
+			{
+				<span @key="tick">@tick</span>
+			}
+		</div>
+
+		<div @key="Points.Count" class="vs-chart-plot" @onpointerleave="ClearHover">
+			@for (var line = 0; line < TickCount; line++)
+			{
+				<span class="vs-chart-grid" style="bottom: @Percent(line / (TickCount - 1.0))"></span>
+			}
+
+			@for (var index = 0; index < Points.Count; index++)
+			{
+				var slot = index;
+				var point = Points[index];
+
+				<button type="button" @ref="_slots[slot]" class="@Ui.Classes("vs-chart-slot", slot == ActiveIndex ? "is-active" : null)"
+						style="--vs-chart-index: @slot;" tabindex="@(slot == TabStop ? "0" : "-1")"
+						aria-label="@($"{point.Heading ?? point.Label}: {GetValueLabel(point)}")" aria-pressed="@(slot == _pinned ? "true" : "false")"
+						@onpointerenter="args => Enter(slot, args)" @onclick="() => Toggle(slot)"
+						@onfocus="() => _hovered = slot" @onblur="ClearHover" @onkeydown="args => MoveAsync(slot, args)">
+					<span class="@Ui.Classes("vs-chart-bar", point.SecondaryValue <= 0 ? "vs-chart-bar-end" : null)"
+						  style="height: @BarHeight(point.Value)"></span>
+					<span class="vs-chart-bar vs-chart-bar-secondary vs-chart-bar-end" style="height: @BarHeight(point.SecondaryValue)"></span>
+				</button>
+			}
+
+			@if (ReferenceValue is { } reference && reference > 0 && reference <= AxisMaximum)
+			{
+				<span class="vs-chart-reference" style="bottom: @Percent(reference / AxisMaximum)"><span>@ReferenceLabel</span></span>
+			}
+
+			@if (ActiveIndex is { } active)
+			{
+				var point = Points[active];
+
+				<div class="vs-chart-tip" aria-hidden="true"
+					 style="--vs-chart-x: @Percent((active + 0.5) / Points.Count); bottom: calc(@Percent(point.Total / AxisMaximum) + 0.625rem);">
+					<span class="fg-1">@(point.Heading ?? point.Label)</span>
+					@if (point.Total <= 0)
+					{
+						<span>@NothingText</span>
+					}
+					else
+					{
+						<span class="vs-chart-key"><strong>@(point.ValueText ?? point.Value.ToString("0.##", CultureInfo.CurrentCulture))</strong> @PrimaryName</span>
+					}
+					@if (point.Total > 0 && !string.IsNullOrEmpty(SecondaryName))
+					{
+						<span class="vs-chart-key vs-chart-key-secondary"><strong>@(point.SecondaryValueText ?? point.SecondaryValue.ToString("0.##", CultureInfo.CurrentCulture))</strong> @SecondaryName</span>
+					}
 				</div>
-				@if (!string.IsNullOrWhiteSpace(Summary))
-				{
-					<Note Class="text-end">@Summary</Note>
-				}
-			</Inline>
-		}
+			}
+		</div>
 
-		@if (!HasData)
-		{
-			@* A plain line rather than an EmptyState box, which would nest a second box in the card. *@
-			<Stack Gap="Space.ExtraSmall" Align="Align.Center" Justify="Justify.Center" Class="flex-grow-1 text-center py-7">
-				<Icon Name="@EmptyIcon" Tone="Tone.Faint" />
-				<span class="fw-medium">@EmptyTitle</span>
-				<Note>@EmptyMessage</Note>
-			</Stack>
-		}
-		else
-		{
-			<div class="w-100">
-				@if (HighlightedPoint is not null)
-				{
-					<Inline Gap="Space.Small" Justify="Justify.Between" Wrap="true" Class="mb-3 sm:mb-5 px-3 py-3 rounded bg-2 small">
-						<Inline Gap="Space.Small" Wrap="true" Class="min-w-0">
-							<Badge Class="bg-body fg-body">@HighlightedPoint.Label</Badge>
-							<span class="fw-semibold text-break">@GetPointValueLabel(HighlightedPoint)</span>
-						</Inline>
-						@if (SelectedPoint is not null)
-						{
-							<Toned Tone="Tone.Muted">Selected</Toned>
-						}
-						else
-						{
-							<Toned Tone="Tone.Muted">Latest</Toned>
-						}
-					</Inline>
-				}
-
-				<Inline Gap="Space.ExtraSmall" Align="Align.Start" Class="sm:gap-3">
-					<div class="position-relative flex-shrink-0 pe-1"
-						 style="width:@FormatPixels(YAxisLabelWidth); min-width:@FormatPixels(YAxisLabelWidth); height:@FormatPixels(ChartHeight);">
-						@foreach (var axisTick in YAxisTicks)
-						{
-							<div class="position-absolute end-0 translate-middle-y fg-1 text-end text-xs"
-								 style="top:@FormatPixels(axisTick.Y);">
-								@axisTick.Label
-							</div>
-						}
-					</div>
-
-					<div @ref="_scrollContainer"
-						 class="flex-grow-1 overflow-auto overscroll-contain pb-1 touch-manipulation">
-						<Stack style="@($"width:{ScrollContentWidth};")">
-							<div class="position-relative w-100" style="height:@FormatPixels(ChartHeight);">
-								<svg class="d-block w-100" height="@ChartHeight" viewBox="0 0 @ChartWidth @ChartHeight"
-									 preserveAspectRatio="none" role="img" aria-label="@Title">
-									<title>@Title</title>
-
-									@foreach (var axisTick in YAxisTicks)
-									{
-										<line x1="0" y1="@axisTick.Y" x2="@ChartWidth" y2="@axisTick.Y"
-											  stroke="var(--bs-border-color)" stroke-width="1" opacity="0.5" />
-									}
-
-									<line x1="0" y1="@ChartPaddingTop" x2="0" y2="@BaselineY"
-										  stroke="var(--bs-border-color)" stroke-width="1.25" />
-
-									<line x1="0" y1="@BaselineY" x2="@ChartWidth" y2="@BaselineY"
-										  stroke="var(--bs-border-color)" stroke-width="1.25" />
-								</svg>
-
-								@for (var index = 0; index < Points.Count; index++)
-								{
-									var pointIndex = index;
-									var point = Points[index];
-									var isSelected = SelectedPointIndex == pointIndex;
-									var slotStartX = GetSlotStartX(pointIndex);
-									var tooltip = GetPointTooltip(point);
-
-									var primaryHeight = GetBarHeight(point.Value);
-									var secondaryHeight = GetBarHeight(point.SecondaryValue);
-
-									<button type="button"
-											class="dashboard-chart-slot position-absolute p-0 border-0 bg-transparent cursor-pointer touch-manipulation d-flex flex-column-reverse align-items-center"
-											style="left:@FormatPercent(slotStartX / ChartWidth); top:@FormatPixels(ChartPaddingTop); width:@FormatPercent(SlotWidth / ChartWidth); height:@FormatPixels(PlotHeight);"
-											title="@tooltip" aria-label="@tooltip" aria-pressed="@(isSelected ? "true" : "false")"
-											@onclick="() => TogglePointSelection(pointIndex)">
-										@if (point.Total <= 0)
-										{
-											<span class="dashboard-chart-bar bg-3" style="height:2px;"></span>
-										}
-										else
-										{
-											@if (primaryHeight > 0)
-											{
-												<span class="dashboard-chart-bar" style="height:@FormatPixels(primaryHeight); background:@BarColor;"></span>
-											}
-											@if (secondaryHeight > 0)
-											{
-												<span class="dashboard-chart-bar" style="height:@FormatPixels(secondaryHeight); background:@SecondaryBarColor;"></span>
-											}
-										}
-									</button>
-								}
-							</div>
-
-							<div class="d-grid align-items-start pt-1" style="grid-template-columns:@XAxisGridColumns;">
-								@for (var index = 0; index < Points.Count; index++)
-								{
-									var point = Points[index];
-									<div class="fg-1 text-center px-1 text-xs"
-										 style="min-width:0;">
-										@foreach (var segment in GetLabelSegments(point.Label))
-										{
-											<span class="d-block text-truncate" title="@point.Label">@segment</span>
-										}
-									</div>
-								}
-							</div>
-						</Stack>
-					</div>
-				</Inline>
-			</div>
-		}
+		<div class="vs-chart-labels" aria-hidden="true">
+			@for (var index = 0; index < Points.Count; index++)
+			{
+				@* Counted back from the newest column, which always keeps its name. *@
+				<span class="@(index == ActiveIndex ? "fg-body fw-medium" : null)">@((Points.Count - 1 - index) % LabelStep == 0 ? Points[index].Label : null)</span>
+			}
+		</div>
 	</div>
-</div>
+}
 
 @code {
-	private const int ChartHeight = 196;
-	private const int MinimumChartWidth = 320;
-	private const int MinimumSlotWidth = 48;
-	private const int MinimumYAxisLabelWidth = 24;
-	private const int MaximumYAxisLabelWidth = 48;
-	private const int ChartPaddingTop = 12;
-	private const int ChartPaddingBottom = 12;
-	private const int AxisTickCount = 4;
+	private const int TickCount = 4;
+	private const int MostLabels = 7;
 
+	/// <summary>What the chart shows, for screen readers; the panel around it titles it for the eye.</summary>
 	[Parameter]
 	public string Title { get; set; } = string.Empty;
-
-	[Parameter]
-	public string Subtitle { get; set; } = string.Empty;
-
-	[Parameter]
-	public string Icon { get; set; } = "bar-chart";
-
-	[Parameter]
-	public string Summary { get; set; } = string.Empty;
 
 	[Parameter]
 	public string EmptyTitle { get; set; } = "No data yet";
@@ -168,15 +102,24 @@
 	[Parameter]
 	public string EmptyIcon { get; set; } = "bar-chart";
 
+	/// <summary>Follows each value in the readout: "3 <b>completed</b>".</summary>
+	[Parameter]
+	public string PrimaryName { get; set; } = string.Empty;
+
+	/// <summary>The readout of a column with nothing in it.</summary>
+	[Parameter]
+	public string NothingText { get; set; } = "Nothing";
+
+	/// <summary>Names <see cref="DashboardChartPoint.SecondaryValue"/>. Leave unset for a chart of one series.</summary>
+	[Parameter]
+	public string? SecondaryName { get; set; }
+
 	[Parameter]
 	public string BarColor { get; set; } = "var(--vs-data-primary)";
 
 	/// <summary>Colour of each point's <see cref="DashboardChartPoint.SecondaryValue"/>, stacked on top.</summary>
 	[Parameter]
 	public string SecondaryBarColor { get; set; } = "var(--vs-data-danger)";
-
-	[Parameter]
-	public bool Framed { get; set; } = true;
 
 	[Parameter]
 	public IReadOnlyList<DashboardChartPoint> Points { get; set; } = [];
@@ -187,180 +130,143 @@
 	[Parameter]
 	public bool UseIntegerYAxisTicks { get; set; }
 
+	/// <summary>
+	/// Steps the axis may go up in, smallest first, for a unit that isn't round in tens: 900
+	/// seconds reads as 15m, 1,000 as 16m 40s.
+	/// </summary>
+	[Parameter]
+	public IReadOnlyList<double>? YAxisSteps { get; set; }
+
+	/// <summary>A level drawn across the plot, such as the range's average.</summary>
+	[Parameter]
+	public double? ReferenceValue { get; set; }
+
+	/// <summary>Names the level and gives its number: "Average 32m".</summary>
+	[Parameter]
+	public string? ReferenceLabel { get; set; }
+
+	/// <summary>Dims the chart while newer figures load, instead of taking it away.</summary>
+	[Parameter]
+	public bool IsStale { get; set; }
+
+	private ElementReference[] _slots = [];
+	private int? _hovered;
+	private int? _pinned;
+	private bool _pinnedByTouch;
+	private string? _columns;
+
 	private bool HasData => Points.Any(point => point.Total > 0);
-	private DashboardChartPoint? SelectedPoint => SelectedPointIndex.HasValue && SelectedPointIndex.Value < Points.Count
-		? Points[SelectedPointIndex.Value]
-		: null;
-	private DashboardChartPoint? HighlightedPoint => ResolveHighlightedPoint();
-	private double BaselineY => ChartHeight - ChartPaddingBottom;
-	private double PlotHeight => ChartHeight - ChartPaddingTop - ChartPaddingBottom;
-	private double ChartWidth => Math.Max(Points.Count * MinimumSlotWidth, MinimumChartWidth);
-	private string ScrollContentWidth => $"max(100%, {FormatPixels(ChartWidth)})";
-	private string XAxisGridColumns => $"repeat({Points.Count}, minmax({MinimumSlotWidth}px, 1fr))";
-	private double SlotWidth => Points.Count == 0 ? ChartWidth : ChartWidth / Points.Count;
-	private double MaxValue => Points.Count == 0 ? 0 : Points.Max(point => point.Total);
-	private double ChartMaxValue => ResolveChartMaxValue(MaxValue);
-	private double AxisStepValue => ChartMaxValue / (AxisTickCount - 1);
-	private double YAxisLabelWidth => ResolveYAxisLabelWidth();
-	private int? SelectedPointIndex { get; set; }
-	private ElementReference _scrollContainer;
-	private int _lastScrolledPointCount = -1;
-	private IReadOnlyList<AxisTick> YAxisTicks => Enumerable.Range(0, AxisTickCount)
-		.Select(index =>
+	private int? ActiveIndex => _hovered ?? _pinned;
+	// One stop in the tab order, however many columns; the arrow keys move between them.
+	private int TabStop => ActiveIndex ?? Points.Count - 1;
+	private int LabelStep => (int)Math.Ceiling(Points.Count / (double)MostLabels);
+	private double AxisMaximum { get; set; } = 1;
+	private IReadOnlyList<string> Ticks { get; set; } = [];
+
+	protected override void OnParametersSet()
+	{
+		AxisMaximum = ResolveAxisMaximum(Points.Count == 0 ? 0 : Points.Max(point => point.Total));
+		Ticks = Enumerable.Range(0, TickCount)
+			.Select(index => FormatAxisLabel(AxisMaximum * (TickCount - 1 - index) / (TickCount - 1)))
+			.ToList();
+
+		if (_slots.Length != Points.Count)
 		{
-			var tickValue = ChartMaxValue - (AxisStepValue * index);
-			var tickY = ChartPaddingTop + ((PlotHeight / (AxisTickCount - 1)) * index);
-
-			return new AxisTick(tickValue, tickY, FormatAxisLabel(tickValue));
-		})
-		.ToList();
-
-	private double GetBarHeight(double value)
-	{
-		return value <= 0 ? 0 : Math.Max((value / ChartMaxValue) * PlotHeight, 2);
-	}
-
-	private double GetSlotStartX(int index)
-	{
-		return index * SlotWidth;
-	}
-
-	private string GetPointTooltip(DashboardChartPoint point)
-	{
-		return $"{point.Label}: {GetPointValueLabel(point)}";
-	}
-
-	private string GetPointValueLabel(DashboardChartPoint point)
-	{
-		return string.IsNullOrWhiteSpace(point.ValueLabel)
-			? point.Value.ToString("0.##")
-			: point.ValueLabel;
-	}
-
-	private DashboardChartPoint? ResolveHighlightedPoint()
-	{
-		if (SelectedPoint is not null)
-		{
-			return SelectedPoint;
+			_slots = new ElementReference[Points.Count];
 		}
 
-		var latestPoint = Points.LastOrDefault(point => point.Total > 0) ?? Points.LastOrDefault();
-		return latestPoint;
+		// Another range: the column picked before is a different day now.
+		var columns = $"{Points.Count}|{Points.FirstOrDefault()?.Label}|{Points.LastOrDefault()?.Label}";
+		if (_columns != columns)
+		{
+			_columns = columns;
+			_hovered = null;
+			_pinned = null;
+		}
 	}
 
-	private static IReadOnlyList<string> GetLabelSegments(string label)
+	private void Enter(int index, PointerEventArgs args)
 	{
-		if (string.IsNullOrWhiteSpace(label))
+		if (args.PointerType != "touch")
 		{
-			return [string.Empty];
+			_hovered = index;
+			return;
 		}
 
-		var lastSpaceIndex = label.LastIndexOf(' ');
-		if (lastSpaceIndex <= 0 || lastSpaceIndex >= label.Length - 1)
-		{
-			return [label];
-		}
-
-		return
-		[
-			label[..lastSpaceIndex],
-			label[(lastSpaceIndex + 1)..]
-		];
+		// A finger has no hover to leave behind, so sliding over the columns pins the one it is on.
+		_pinnedByTouch = _pinned != index;
+		_pinned = index;
 	}
 
-	private string FormatAxisLabel(double value)
+	private void Toggle(int index)
 	{
-		if (YAxisLabelFormatter is not null)
+		// The tap that just pinned this column also ends in a click.
+		if (_pinnedByTouch)
 		{
-			return YAxisLabelFormatter(value);
+			_pinnedByTouch = false;
+			return;
 		}
 
-		return value.ToString("0.##");
+		_pinned = _pinned == index ? null : index;
 	}
 
-	private double ResolveYAxisLabelWidth()
+	private void ClearHover() => _hovered = null;
+
+	private async Task MoveAsync(int index, KeyboardEventArgs args)
 	{
-		if (YAxisTicks.Count == 0)
+		var target = args.Key switch
 		{
-			return MinimumYAxisLabelWidth;
-		}
+			"ArrowLeft" => index - 1,
+			"ArrowRight" => index + 1,
+			"Home" => 0,
+			"End" => Points.Count - 1,
+			_ => -1
+		};
 
-		var widestLabel = YAxisTicks.Max(axisTick => EstimateAxisLabelWidth(axisTick.Label));
-		return Math.Clamp(widestLabel, MinimumYAxisLabelWidth, MaximumYAxisLabelWidth);
-	}
-
-	private static double EstimateAxisLabelWidth(string label)
-	{
-		if (string.IsNullOrWhiteSpace(label))
+		if (target >= 0 && target < Points.Count && target != index)
 		{
-			return MinimumYAxisLabelWidth;
+			await _slots[target].FocusAsync(preventScroll: true);
 		}
-
-		return (label.Length * 6.2) + 10;
 	}
 
-	private double ResolveChartMaxValue(double maxValue)
+	private static string GetValueLabel(DashboardChartPoint point) => string.IsNullOrWhiteSpace(point.ValueLabel)
+		? point.ValueText ?? point.Value.ToString("0.##", CultureInfo.CurrentCulture)
+		: point.ValueLabel;
+
+	// Two pixels at least, so one job beside forty still shows.
+	private string BarHeight(double value) => value <= 0 ? "0" : $"max(2px, {Percent(value / AxisMaximum)})";
+
+	private string FormatAxisLabel(double value) => YAxisLabelFormatter is null
+		? value.ToString("0.##", CultureInfo.CurrentCulture)
+		: YAxisLabelFormatter(value);
+
+	private double ResolveAxisMaximum(double maximum)
 	{
-		if (maxValue <= 0)
+		if (maximum <= 0)
 		{
 			return 1;
 		}
 
-		if (UseIntegerYAxisTicks)
+		var rawStep = maximum / (TickCount - 1);
+		if (YAxisSteps?.FirstOrDefault(step => step >= rawStep) is double listed && listed > 0)
 		{
-			var integerStep = Math.Max(1, (int)Math.Ceiling(maxValue / (AxisTickCount - 1)));
-			return integerStep * (AxisTickCount - 1);
+			return listed * (TickCount - 1);
 		}
 
-		var rawStep = maxValue / (AxisTickCount - 1);
-		var niceStep = ResolveNiceStep(rawStep);
-
-		return Math.Max(niceStep * (AxisTickCount - 1), 1);
+		return UseIntegerYAxisTicks
+			? Math.Max(1, Math.Ceiling(rawStep)) * (TickCount - 1)
+			: Math.Max(ResolveNiceStep(rawStep) * (TickCount - 1), 1);
 	}
 
 	private static double ResolveNiceStep(double rawStep)
 	{
-		if (rawStep <= 0)
-		{
-			return 1;
-		}
+		var magnitude = Math.Pow(10, Math.Floor(Math.Log10(rawStep)));
+		double[] candidates = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 7.5, 8, 10];
+		var step = candidates.FirstOrDefault(candidate => rawStep / magnitude <= candidate);
 
-		var exponent = Math.Floor(Math.Log10(rawStep));
-		var magnitude = Math.Pow(10, exponent);
-		var normalizedStep = rawStep / magnitude;
-
-		double[] stepCandidates = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 7.5, 8, 10];
-		var roundedStep = stepCandidates.FirstOrDefault(step => normalizedStep <= step);
-
-		return (roundedStep == 0 ? 10 : roundedStep) * magnitude;
+		return (step == 0 ? 10 : step) * magnitude;
 	}
 
-	private void TogglePointSelection(int index)
-	{
-		SelectedPointIndex = SelectedPointIndex == index ? null : index;
-	}
-
-	protected override async Task OnAfterRenderAsync(bool firstRender)
-	{
-		if (HasData && Points.Count != _lastScrolledPointCount)
-		{
-			_lastScrolledPointCount = Points.Count;
-			try
-			{
-				await JS.InvokeVoidAsync("scrollToEnd", _scrollContainer);
-			}
-			catch
-			{
-				// Ignore interop errors during prerendering
-			}
-		}
-	}
-
-	private static string FormatPixels(double value) =>
-		$"{value.ToString(System.Globalization.CultureInfo.InvariantCulture)}px";
-
-	private static string FormatPercent(double value) =>
-		$"{(value * 100.0).ToString("F4", System.Globalization.CultureInfo.InvariantCulture)}%";
-
-	private readonly record struct AxisTick(double Value, double Y, string Label);
+	private static string Percent(double share) =>
+		(share * 100).ToString("0.###", CultureInfo.InvariantCulture) + "%";
 }

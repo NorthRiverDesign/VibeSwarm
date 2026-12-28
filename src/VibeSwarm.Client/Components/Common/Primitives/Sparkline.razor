@@ -1,0 +1,55 @@
+@using System.Globalization
+
+@* The last few readings of something live, newest at the right edge. Each new one pushes the line along. *@
+
+<span class="@Ui.Classes("vs-sparkline", Class)" style="@($"--vs-sparkline-color: {Color};")" aria-hidden="true">
+	@if (Values.Count > 1)
+	{
+		<svg viewBox="@($"0 0 {Capacity - 1} 100")" preserveAspectRatio="none">
+			<g @key="_version">
+				<path class="vs-sparkline-area" d="@($"{Line} L{Capacity - 1} 100 L{Start} 100 Z")" />
+				<path class="vs-sparkline-line" d="@Line" />
+			</g>
+		</svg>
+	}
+	@if (Values.Count > 0)
+	{
+		<span class="vs-sparkline-dot" style="@($"bottom: {Format(Clamp(Values[^1]))}%")"></span>
+	}
+</span>
+
+@code {
+	/// <summary>Readings from 0 to 100, oldest first. Pass a new list for each new reading.</summary>
+	[Parameter, EditorRequired]
+	public IReadOnlyList<double> Values { get; set; } = [];
+
+	/// <summary>How many readings span the full width.</summary>
+	[Parameter]
+	public int Capacity { get; set; } = 40;
+
+	[Parameter]
+	public string Color { get; set; } = "var(--vs-data-primary)";
+
+	[Parameter]
+	public string? Class { get; set; }
+
+	private int _version;
+	private IReadOnlyList<double>? _drawn;
+
+	private int Start => Capacity - Values.Count;
+
+	private string Line => string.Join(' ', Values.Select((value, index) => $"{(index == 0 ? 'M' : 'L')}{Start + index} {Format(100 - Clamp(value))}"));
+
+	protected override void OnParametersSet()
+	{
+		if (!ReferenceEquals(_drawn, Values))
+		{
+			_drawn = Values;
+			_version++;
+		}
+	}
+
+	private static double Clamp(double value) => Math.Clamp(value, 0, 100);
+
+	private static string Format(double value) => value.ToString("0.#", CultureInfo.InvariantCulture);
+}

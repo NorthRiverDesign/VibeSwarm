@@ -1,6 +1,6 @@
 @* Branch switch dialog, opened only when a switch needs the user to decide: uncommitted changes, a job using the checkout or a failed check *@
 
-<ModalDialog IsVisible="IsVisible" IsVisibleChanged="HandleModalVisibilityChanged" Title="Switch Branch"
+<ModalDialog IsVisible="IsVisible" IsVisibleChanged="HandleModalVisibilityChanged" Title="Switch branch"
     Icon="arrow-left-right" Size="ModalDialog.ModalSize.Default">
     <ChildContent>
         <p class="mb-5">
@@ -35,7 +35,7 @@
             @if (_commitBeforeSwitch)
             {
                 <div class="mb-5">
-                    <FieldLabel For="commitMessage" Class="small fw-medium">Commit Message</FieldLabel>
+                    <FieldLabel For="commitMessage" Class="small fw-medium">Commit message</FieldLabel>
                     <TextInput id="commitMessage" @bind-Value="_commitMessage" Immediate="true"
                         placeholder="e.g., WIP: Save changes before branch switch" disabled="@IsSwitching" />
                 </div>
@@ -64,7 +64,7 @@
             else
             {
                 <Icon Name="arrow-left-right" />
-                <span>Switch Branch</span>
+                <span>Switch branch</span>
             }
         </Button>
     </FooterContent>

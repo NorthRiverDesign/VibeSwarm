@@ -1,10 +1,17 @@
 @* One number in the dashboard's top strip: a label, the figure, an optional small graphic
-   (a sparkline or a meter) and one quiet line of context. *@
+   (marks, a sparkline or a meter) and one quiet line of context. With Href the whole tile is a link. *@
 
-<Card Class="h-100 p-5 gap-3 min-w-0">
-	<span class="text-eyebrow text-truncate">@Label</span>
+<Card As="@(Href is null ? null : "a")" Class="@Ui.Classes("h-100 p-5 gap-3 min-w-0", Href is null ? null : "vs-lift text-decoration-none")" href="@Href">
+	<Inline As="span" Gap="Space.Small" Class="min-w-0">
+		<span class="text-eyebrow text-truncate me-auto">@Label</span>
+		@if (!string.IsNullOrEmpty(Icon))
+		{
+			<Icon Name="@Icon" Tone="IconTone" Class="flex-shrink-0" aria-hidden="true" />
+		}
+	</Inline>
 	<Inline As="span" Gap="Space.Small" Align="Align.Baseline" Class="min-w-0">
-		<Toned Tone="ValueTone" Class="text-title fw-bold tabular-nums">@Value</Toned>
+		@* A changed figure rises into place. One that is measured every few seconds would never sit still. *@
+		<Toned @key="@(IsLive ? string.Empty : Value)" Tone="ValueTone" Class="@Ui.Classes("text-title fw-bold", IsLive ? "tabular-nums" : "vs-figure")">@Value</Toned>
 		@if (!string.IsNullOrWhiteSpace(Unit))
 		{
 			<Note Tone="Tone.Faint" Truncate="true">@Unit</Note>
@@ -26,7 +33,21 @@
 	public string Label { get; set; } = string.Empty;
 
 	[Parameter]
+	public string? Icon { get; set; }
+
+	[Parameter]
+	public Tone IconTone { get; set; } = Tone.Faint;
+
+	/// <summary>Where the tile leads, for more on its number.</summary>
+	[Parameter]
+	public string? Href { get; set; }
+
+	[Parameter]
 	public string Value { get; set; } = string.Empty;
+
+	/// <summary>The value is measured over and over, so it changes in place.</summary>
+	[Parameter]
+	public bool IsLive { get; set; }
 
 	[Parameter]
 	public Tone ValueTone { get; set; }

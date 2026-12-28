@@ -2,7 +2,7 @@
 @* Merge current branch into another branch modal *@
 
 <ModalDialog IsVisible="IsVisible" IsVisibleChanged="HandleModalVisibilityChanged"
-	Title="@(string.IsNullOrWhiteSpace(ProjectName) ? "Merge Branch" : $"Merge Branch · {ProjectName}")"
+	Title="@(string.IsNullOrWhiteSpace(ProjectName) ? "Merge branch" : $"Merge branch · {ProjectName}")"
 	Icon="arrow-left-right" Size="ModalDialog.ModalSize.Default">
 	<ChildContent>
 		@if (IsLoadingBranches)
@@ -36,7 +36,7 @@
 			</p>
 
 			<div class="mb-5">
-				<FieldLabel For="mergeTargetBranch" Class="small fw-medium">Target Branch</FieldLabel>
+				<FieldLabel For="mergeTargetBranch" Class="small fw-medium">Target branch</FieldLabel>
 				<select id="mergeTargetBranch" class="@Css.Control" value="@SelectedTargetBranch"
 					@onchange="HandleTargetBranchChanged" disabled="@(IsCheckingPreview || IsOperationInProgress)">
 					@foreach (var branch in TargetBranches)
@@ -74,7 +74,7 @@
 			@if (CreatePullRequest)
 			{
 				<div class="mb-5">
-					<FieldLabel For="prTitle" Class="small fw-medium">Pull Request Title</FieldLabel>
+					<FieldLabel For="prTitle" Class="small fw-medium">Pull request title</FieldLabel>
 					<input id="prTitle" type="text" class="@Css.Control" value="@PullRequestTitle"
 						@oninput="HandlePrTitleChanged" disabled="@IsOperationInProgress"
 						placeholder="@($"Merge {CurrentBranch} into {SelectedTargetBranch}")" />
@@ -103,7 +103,7 @@
 						}
 				</Alert>
 
-				<GitDiffViewer DiffFiles="@ConflictDiffFiles" Title="Conflicted Files" Icon="exclamation-triangle"
+				<GitDiffViewer DiffFiles="@ConflictDiffFiles" Title="Conflicted files" Icon="exclamation-triangle"
 					ShowVerificationStatus="false">
 					<FileFooterTemplate Context="diffFile">
 						<Stack Gap="Space.Small">
@@ -144,7 +144,7 @@
 		<Button Text="Cancel" OnClick="HandleCancel" Disabled="@IsOperationInProgress" />
 		@if (CreatePullRequest)
 		{
-			<Button Icon="github" Text="Create Pull Request" IsLoading="IsCreatingPullRequest" LoadingText="Creating PR..." Tone="Tone.Primary" OnClick="HandleCreatePullRequest"
+			<Button Icon="github" Text="Create pull request" IsLoading="IsCreatingPullRequest" LoadingText="Creating PR..." Tone="Tone.Primary" OnClick="HandleCreatePullRequest"
 				Disabled="@(IsOperationInProgress || IsCheckingPreview || IsAlreadyUpToDate || string.IsNullOrWhiteSpace(CurrentBranch) || TargetBranches.Count == 0 || string.IsNullOrWhiteSpace(SelectedTargetBranch) || !string.IsNullOrWhiteSpace(PreviewError))" />
 		}
 		else
@@ -174,7 +174,7 @@
 				else
 				{
 					<Icon Name="arrow-left-right" />
-					<span>Merge Locally</span>
+					<span>Merge locally</span>
 				}
 			</Button>
 		}

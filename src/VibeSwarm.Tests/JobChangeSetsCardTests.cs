@@ -38,15 +38,20 @@ public sealed class JobChangeSetsCardTests
 		var cut = context.Render<JobChangeSetsCard>(parameters => parameters
 			.Add(component => component.ChangeSets, new List<JobChangeSet> { saved, delivered }));
 
-		var runs = cut.FindAll("details");
-		Assert.Equal(2, runs.Count);
-		Assert.Contains("Work saved", runs[0].TextContent);
-		Assert.DoesNotContain("Work saved", runs[1].TextContent);
+		var rows = cut.FindAll("button[aria-expanded]");
+		Assert.Equal(2, rows.Count);
 
-		var file = Assert.Single(runs[0].QuerySelectorAll("li"));
+		rows[1].Click();
+		Assert.Contains("abc1234", cut.Markup);
+		Assert.DoesNotContain("Saved, so later runs", cut.Markup);
+		Assert.Empty(cut.FindAll("li"));
+
+		cut.FindAll("button[aria-expanded]")[0].Click();
+		Assert.Contains("Saved, so later runs", cut.Markup);
+
+		var file = Assert.Single(cut.FindAll("li"));
 		Assert.Contains("src/App.cs", file.TextContent);
 		Assert.Contains("+2", file.TextContent);
 		Assert.Contains("1", file.QuerySelector(".fg-danger")!.TextContent);
-		Assert.Empty(runs[1].QuerySelectorAll("li"));
 	}
 }

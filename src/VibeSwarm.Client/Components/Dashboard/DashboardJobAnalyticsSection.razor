@@ -17,12 +17,12 @@
 
 	@if (IsLoading)
 	{
-		<LoadingSpinner />
+		<Card Class="p-5"><SkeletonLoader Lines="5" LineHeight="36" /></Card>
 	}
 	else if (!string.IsNullOrWhiteSpace(LoadError))
 	{
 		<EmptyState Icon="exclamation-triangle" Title="Unable to load analytics" Message="@LoadError">
-			<Button Icon="arrow-clockwise" Text="Try Again" Tone="Tone.Primary" Size="ButtonSize.Small" OnClick="OnRetry" />
+			<Button Icon="arrow-clockwise" Text="Try again" Tone="Tone.Primary" Size="ButtonSize.Small" OnClick="OnRetry" />
 		</EmptyState>
 	}
 	else if (Metrics.TotalCompletedJobs + Metrics.TotalFailedJobs == 0)
@@ -48,7 +48,7 @@
 						{
 							<Tab Active="@(SelectedMetric == metric)"
 										aria-pressed="@(SelectedMetric == metric ? "true" : "false")"
-										OnClick="() => SelectedMetric = metric">
+										OnClick="() => SelectMetric(metric)">
 									@GetMetricLabel(metric)
 								</Tab>
 						}
@@ -64,37 +64,20 @@
 								<span>Average <strong class="fg-body tabular-nums">@(Metrics.AverageDurationSeconds.HasValue ? TokenHelper.FormatDuration(Metrics.AverageDurationSeconds) : "none yet")</strong></span>
 								break;
 							default:
-								<Inline As="span" Gap="Space.Small"><span class="dashboard-swatch bg-data-warning"></span>In <strong class="fg-body tabular-nums">@FormatTokens(Metrics.TotalInputTokens)</strong></Inline>
+								<Inline As="span" Gap="Space.Small"><span class="dashboard-swatch bg-data-info"></span>In <strong class="fg-body tabular-nums">@FormatTokens(Metrics.TotalInputTokens)</strong></Inline>
 								<Inline As="span" Gap="Space.Small"><span class="dashboard-swatch bg-data-violet"></span>Out <strong class="fg-body tabular-nums">@FormatTokens(Metrics.TotalOutputTokens)</strong></Inline>
 								break;
 						}
 					</Inline>
 				</Inline>
 
-				@switch (SelectedMetric)
-				{
-					case ChartMetric.Jobs:
-						<DashboardMetricChart @key="SelectedMetric" Framed="false" Title="Jobs finished"
-											  Points="@GetJobChartPoints()" BarColor="var(--vs-data-success)"
-											  SecondaryBarColor="var(--vs-data-danger)" UseIntegerYAxisTicks="true"
-											  YAxisLabelFormatter="FormatCountAxisLabel" />
-						break;
-					case ChartMetric.Duration:
-						<DashboardMetricChart @key="SelectedMetric" Framed="false" Title="Average job duration"
-											  EmptyIcon="stopwatch" EmptyTitle="No duration data yet"
-											  EmptyMessage="Average duration appears after jobs complete with timing information."
-											  Points="@GetDurationChartPoints()" BarColor="var(--vs-data-info)"
-											  YAxisLabelFormatter="FormatDurationAxisLabel" />
-						break;
-					default:
-						<DashboardMetricChart @key="SelectedMetric" Framed="false" Title="Tokens"
-											  EmptyIcon="arrow-down-circle" EmptyTitle="No token data yet"
-											  EmptyMessage="Token usage appears once jobs with token tracking complete."
-											  Points="@GetTokenChartPoints()" BarColor="var(--vs-data-warning)"
-											  SecondaryBarColor="var(--vs-data-violet)"
-											  YAxisLabelFormatter="FormatTokenAxisLabel" />
-						break;
-				}
+				@* One chart for all three, so its bars move from one to the next. *@
+				<DashboardMetricChart Title="@Chart.Title" Points="@Chart.Points" IsStale="@IsRefreshing"
+									  BarColor="@Chart.Color" PrimaryName="@Chart.Name"
+									  SecondaryBarColor="@Chart.SecondaryColor" SecondaryName="@Chart.SecondaryName" NothingText="@(SelectedMetric == ChartMetric.Tokens ? "No tokens" : "No jobs finished")"
+									  ReferenceValue="@Chart.Average" ReferenceLabel="@Chart.AverageLabel"
+									  UseIntegerYAxisTicks="@(SelectedMetric == ChartMetric.Jobs)" YAxisLabelFormatter="@Chart.FormatAxis" YAxisSteps="@Chart.AxisSteps"
+									  EmptyIcon="@Chart.EmptyIcon" EmptyTitle="@Chart.EmptyTitle" EmptyMessage="@Chart.EmptyMessage" />
 			</ListItem>
 		</GroupedList>
 	}
@@ -109,6 +92,10 @@
 	}
 
 	private static readonly int[] RangeOptions = [1, 7, 30, 90];
+	/// <summary>Seconds that read as whole minutes and hours on the axis.</summary>
+	private static readonly double[] DurationSteps =
+		[5, 10, 15, 30, 60, 120, 300, 600, 900, 1200, 1800, 2700, 3600, 5400, 7200, 10800, 14400, 21600, 43200, 86400];
+
 	private static readonly ChartMetric[] ChartMetrics = [ChartMetric.Jobs, ChartMetric.Duration, ChartMetric.Tokens];
 
 	[Parameter]
@@ -133,6 +120,49 @@
 	public EventCallback OnRetry { get; set; }
 
 	private ChartMetric SelectedMetric { get; set; } = ChartMetric.Jobs;
+
+	private sealed record ChartView(
+		string Title, IReadOnlyList<DashboardChartPoint> Points, string Color, string Name, Func<double, string> FormatAxis,
+		string EmptyIcon, string EmptyTitle, string EmptyMessage)
+	{
+		public string SecondaryColor { get; init; } = "var(--vs-data-danger)";
+		public string? SecondaryName { get; init; }
+		public IReadOnlyList<double>? AxisSteps { get; init; }
+		public double? Average { get; init; }
+		public string? AverageLabel { get; init; }
+	}
+
+	private ChartView Chart { get; set; } = default!;
+
+	protected override void OnParametersSet() => Chart = BuildChart();
+
+	private void SelectMetric(ChartMetric metric)
+	{
+		SelectedMetric = metric;
+		Chart = BuildChart();
+	}
+
+	private ChartView BuildChart() => SelectedMetric switch
+	{
+		ChartMetric.Jobs => new ChartView("Jobs finished", GetJobChartPoints(), "var(--vs-data-success)", "completed", FormatCountAxisLabel,
+			"bar-chart", "No jobs yet", "Finished jobs appear here.")
+		{
+			SecondaryName = "failed"
+		},
+		ChartMetric.Duration => new ChartView("Average job duration", GetDurationChartPoints(), "var(--vs-data-primary)", "average", FormatDurationAxisLabel,
+			"stopwatch", "No duration data yet", "Average duration appears after jobs complete with timing information.")
+		{
+			AxisSteps = DurationSteps,
+			Average = Metrics.AverageDurationSeconds,
+			AverageLabel = $"Average {TokenHelper.FormatDuration(Metrics.AverageDurationSeconds)}"
+		},
+		_ => new ChartView("Tokens", GetTokenChartPoints(), "var(--vs-data-info)", "in", FormatTokenAxisLabel,
+			"arrow-down-circle", "No token data yet", "Token usage appears once jobs with token tracking complete.")
+		{
+			SecondaryColor = "var(--vs-data-violet)",
+			SecondaryName = "out"
+		}
+	};
 
 	private async Task OnRangeSelectedAsync(ChangeEventArgs args)
 	{
@@ -167,6 +197,7 @@
 			.Select(bucket => new DashboardChartPoint
 			{
 				Label = FormatBucketLabel(bucket.BucketStartUtc),
+				Heading = FormatBucketHeading(bucket.BucketStartUtc),
 				Value = bucket.CompletedJobs,
 				SecondaryValue = bucket.FailedJobs,
 				ValueLabel = (bucket.CompletedJobs == 1 ? "1 completed job" : $"{bucket.CompletedJobs} completed jobs") +
@@ -181,7 +212,9 @@
 			.Select(bucket => new DashboardChartPoint
 			{
 				Label = FormatBucketLabel(bucket.BucketStartUtc),
+				Heading = FormatBucketHeading(bucket.BucketStartUtc),
 				Value = bucket.AverageDurationSeconds ?? 0,
+				ValueText = TokenHelper.FormatDuration(bucket.AverageDurationSeconds),
 				ValueLabel = bucket.AverageDurationSeconds.HasValue
 					? TokenHelper.FormatDuration(bucket.AverageDurationSeconds)
 					: "No completed jobs"
@@ -195,21 +228,39 @@
 			.Select(bucket => new DashboardChartPoint
 			{
 				Label = FormatBucketLabel(bucket.BucketStartUtc),
+				Heading = FormatBucketHeading(bucket.BucketStartUtc),
 				Value = bucket.TotalInputTokens,
 				SecondaryValue = bucket.TotalOutputTokens,
+				ValueText = FormatTokens(bucket.TotalInputTokens),
+				SecondaryValueText = FormatTokens(bucket.TotalOutputTokens),
 				ValueLabel = $"{FormatTokens(bucket.TotalInputTokens)} in · {FormatTokens(bucket.TotalOutputTokens)} out"
 			})
 			.ToList();
 	}
 
+	private static DateTime ToLocalTime(DateTime utc) => DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToConfiguredTime();
+
 	private string FormatBucketLabel(DateTime bucketStartUtc)
 	{
-		var localTime = DateTime.SpecifyKind(bucketStartUtc, DateTimeKind.Utc).ToConfiguredTime();
+		var localTime = ToLocalTime(bucketStartUtc);
 
 		return Metrics.RangeDays switch
 		{
-			1 => localTime.ToString("ha").ToLowerInvariant(),
+			1 => localTime.ToString("htt").ToLowerInvariant(),
+			7 => localTime.ToString("ddd"),
 			_ => localTime.ToString("M/d")
+		};
+	}
+
+	private string FormatBucketHeading(DateTime bucketStartUtc)
+	{
+		var localTime = ToLocalTime(bucketStartUtc);
+
+		return Metrics.RangeDays switch
+		{
+			1 => $"{localTime.ToString("ddd")} {localTime.ToString("htt").ToLowerInvariant()} – {localTime.AddHours(1).ToString("htt").ToLowerInvariant()}",
+			90 => $"{localTime.ToString("MMM d")} – {localTime.AddDays(6).ToString("MMM d")}",
+			_ => localTime.ToString("ddd, MMM d")
 		};
 	}
 
@@ -221,7 +272,16 @@
 
 	private static string FormatCountAxisLabel(double value) => Math.Round(value).ToString("0");
 
-	private static string FormatDurationAxisLabel(double value) => value <= 0
-		? "0s"
-		: TokenHelper.FormatDuration(value);
+	// The axis steps are round, so the parts that are nothing are left out: "1h 30m", not "1h 30m 0s".
+	private static string FormatDurationAxisLabel(double value)
+	{
+		var time = TimeSpan.FromSeconds(value);
+		var parts = new[]
+		{
+			((int)time.TotalHours, "h"),
+			(time.Minutes, "m"),
+			(time.Seconds, "s")
+		}.Where(part => part.Item1 > 0).Select(part => $"{part.Item1}{part.Item2}").ToList();
+		return parts.Count == 0 ? "0" : string.Join(' ', parts);
+	}
 }

@@ -447,7 +447,7 @@ public partial class JobDetail : ComponentBase
             Job.CurrentActivity = "Queued follow-up instructions...";
             Job.LastActivityAt = submittedAt;
 
-            NotificationService.ShowSuccess("Follow-up instructions queued. The job will continue shortly.", "Job Continued");
+            NotificationService.ShowSuccess("Follow-up instructions queued. The job will continue shortly.", "Job continued");
             await LoadJob();
             StateHasChanged();
             return true;

@@ -5,10 +5,10 @@
 <div class="@Class">
 	<Inline Gap="Space.Small" Class="mb-3">
 		<FieldLabel For="@(_isRaw ? Id : _sections.FirstOrDefault()?.Id)" Class="mb-0 me-auto">@Label</FieldLabel>
-		<ButtonGroup Class="flex-shrink-0" aria-label="Prompt format">
-			<Button Text="XML" Selected="!_isRaw" OnClick="ShowSectionsAsync" />
-			<Button Text="Raw text" Selected="_isRaw" OnClick="ShowRawAsync" />
-		</ButtonGroup>
+		<Tabs Scrolls="false" Class="flex-shrink-0 small" aria-label="Prompt format">
+			<Tab Active="!_isRaw" OnClick="ShowSectionsAsync">XML</Tab>
+			<Tab Active="_isRaw" OnClick="ShowRawAsync">Raw text</Tab>
+		</Tabs>
 	</Inline>
 
 	@if (_isRaw)

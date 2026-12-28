@@ -50,7 +50,7 @@ else
 <JobScheduleModal @bind-IsVisible="_showScheduleModal" EditSchedule="_editingSchedule" OnSaved="HandleScheduleSaved"
 				  OnCancelled="HandleModalCancelled" OnClosed="HandleScheduleModalClosed" />
 
-<ConfirmationModal @bind-IsVisible="_showDeleteModal" Title="Delete Schedule"
+<ConfirmationModal @bind-IsVisible="_showDeleteModal" Title="Delete schedule"
 				   Message="@GetDeleteConfirmationMessage()"
 				   SubMessage="@GetDeleteConfirmationSubMessage()"
 				   ConfirmText="Delete" IsProcessing="_isDeleting"

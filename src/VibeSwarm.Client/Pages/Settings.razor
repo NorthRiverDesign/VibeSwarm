@@ -470,7 +470,7 @@ else
 		{
 			_developerModeStatus = await DeveloperModeService.StartSelfUpdateAsync();
 			DeveloperUpdateOverlayService.SetStatus(_developerModeStatus);
-			NotificationService.ShowInfo("Developer update started. The page will refresh automatically after restart.", "Developer Mode");
+			NotificationService.ShowInfo("Developer update started. The page will refresh automatically after restart.", "Developer mode");
 		}
 		catch (Exception ex)
 		{

@@ -23,7 +23,7 @@
 			<Icon Name="chevron-down" Class="small opacity-75" />
 		</MenuButton>
 		<Menu Scrollable="true" style="--bs-menu-max-height: 300px;">
-				<MenuHeader>Local Branches</MenuHeader>
+				<MenuHeader>Local branches</MenuHeader>
 			@foreach (var branch in Branches.Where(b => !b.IsRemote))
 			{
 				var isCurrentBranch = branch.Name == CurrentBranch;
@@ -43,7 +43,7 @@
 			@if (Branches.Any(b => b.IsRemote))
 			{
 					<MenuDivider />
-					<MenuHeader>Remote Branches</MenuHeader>
+					<MenuHeader>Remote branches</MenuHeader>
 				@foreach (var branch in Branches.Where(b => b.IsRemote))
 				{
 						<MenuItem OnClick="@(() => OnBranchSelected.InvokeAsync(branch.ShortName))">
