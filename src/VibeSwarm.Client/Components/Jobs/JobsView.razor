@@ -77,12 +77,12 @@
 		@if (RunningJobs.Any())
 		{
 			<Stack As="section" Gap="Space.Small" aria-label="Running">
-				<h2 class="text-eyebrow mb-0 px-1">Running · @RunningJobs.Count</h2>
+				<SectionHeader Title="Running" Count="RunningJobs.Count" />
 				<GroupedList>
 					@foreach (var job in RunningJobs)
 					{
 						<ListItem Class="py-5">
-							<Spinner Tone="Tone.Primary" Class="flex-shrink-0" aria-hidden="true" />
+							<Spinner Tone="Tone.Primary" Mark="true" aria-hidden="true" />
 							<a href="@GetJobHref(job.Id)" class="flex-grow-1 min-w-0 fg-reset text-decoration-none">
 								<span class="d-block fw-medium text-truncate" title="@job.DisplayTitle">@job.DisplayTitle</span>
 								<Note Truncate="true" Class="d-block">@GetRunningSubtitle(job)</Note>
@@ -98,7 +98,7 @@
 		@if (WaitingJobs.Any())
 		{
 			<Stack As="section" Gap="Space.Small" aria-label="Needs you">
-				<h2 class="text-eyebrow mb-0 px-1">Needs you · @WaitingJobs.Count</h2>
+				<SectionHeader Title="Needs you" Count="WaitingJobs.Count" />
 				<GroupedList>
 					@foreach (var job in WaitingJobs)
 					{
@@ -111,7 +111,7 @@
 		@if (QueuedJobs.Any() || UpcomingIdeaGroups.Any())
 		{
 			<Stack As="section" Gap="Space.Small" aria-label="Up next">
-				<h2 class="text-eyebrow mb-0 px-1">Up next@(QueuedJobs.Any() ? $" · {QueuedJobs.Count}" : "")</h2>
+				<SectionHeader Title="Up next" Count="@(QueuedJobs.Any() ? QueuedJobs.Count : null)" />
 				<GroupedList>
 					@foreach (var job in QueuedJobs)
 					{

@@ -62,7 +62,7 @@ else
 				@if (RunningJob is { ActivityHeadline: { Length: > 0 } headline } runningJob)
 				{
 					<Spinner Tone="Tone.Primary" Class="flex-shrink-0" aria-hidden="true" />
-					<span class="text-truncate" title="@runningJob.DisplayTitle">@headline</span>
+					<WorkingText Truncate="true" title="@runningJob.DisplayTitle">@headline</WorkingText>
 					@if (!string.IsNullOrEmpty(runningJob.ActivityProgress))
 					{
 						<span class="flex-shrink-0 fg-2 tabular-nums">@runningJob.ActivityProgress</span>
@@ -80,7 +80,7 @@ else
 				}
 				else if (LatestJob != null)
 				{
-					<Icon Name="@GetLatestJobGlyph(LatestJob.Status).Icon" Tone="GetLatestJobGlyph(LatestJob.Status).Tone" Class="flex-shrink-0" title="@LatestJob.Status.ToString()" />
+					<JobStatusIcon Status="LatestJob.Status" Small="true" />
 					<span class="text-truncate" title="@LatestJob.DisplayTitle">@LatestJob.DisplayTitle</span>
 					<Toned Tone="Tone.Faint" Class="flex-shrink-0">@((LatestJob.CompletedAt ?? LatestJob.CreatedAt).FormatShortAge())</Toned>
 				}
@@ -191,15 +191,4 @@ else
 
 	private bool HasMenu => (OnSync.HasDelegate || OnMerge.HasDelegate)
 		&& (!string.IsNullOrEmpty(CurrentBranch) || !string.IsNullOrEmpty(Project.GitHubRepository));
-
-	private static (string Icon, Tone Tone) GetLatestJobGlyph(JobStatus status) => status switch
-	{
-		JobStatus.Completed => ("check-circle-fill", Tone.Success),
-		JobStatus.Failed => ("x-circle-fill", Tone.Danger),
-		JobStatus.Cancelled => ("slash-circle", Tone.Default),
-		JobStatus.Stalled => ("exclamation-triangle-fill", Tone.Warning),
-		JobStatus.Paused => ("chat-dots-fill", Tone.Warning),
-		JobStatus.New or JobStatus.Pending => ("hourglass-split", Tone.Warning),
-		_ => ("circle", Tone.Default)
-	};
 }

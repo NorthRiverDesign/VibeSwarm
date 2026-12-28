@@ -59,7 +59,7 @@ else if (_changesTabDiffFiles != null && _changesTabDiffFiles.Any())
                                 title="Write a commit message from the job summaries" />
                     }
                 </Inline>
-                <Card Class="composer-card rounded-9">
+                <Composer>
                     <TextAreaInput Mono="true" AutoGrow="true" Class="border-0 shadow-none bg-transparent" id="changesTabCommitMessage"
                               @bind-Value="_commitMessage" Immediate="true" rows="3" placeholder="Describe these changes…"
                               disabled="@_isCommitting"></TextAreaInput>
@@ -69,7 +69,7 @@ else if (_changesTabDiffFiles != null && _changesTabDiffFiles.Any())
                         <Button Icon="cloud-arrow-up" Text="Commit & Push" IsLoading="@(_isCommitting && !_isCommitOnly)" LoadingText="Pushing..." Tone="Tone.Primary" Size="ButtonSize.Small" OnClick="CommitAndPush"
                                 Disabled="@(_isCommitting || _isDiscarding || string.IsNullOrWhiteSpace(_commitMessage))" />
                     </CardFooter>
-                </Card>
+                </Composer>
                 @if (!string.IsNullOrEmpty(_commitError))
                 {
                     <Alert Tone="Tone.Danger" Class="mb-0" Compact="true">@_commitError</Alert>

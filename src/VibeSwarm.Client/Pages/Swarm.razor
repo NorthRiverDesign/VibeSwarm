@@ -129,7 +129,7 @@ else
 	{
 		<div class="position-fixed app-floating-banner start-50 translate-middle-x mb-5 z-3" style="max-width: 420px; width: calc(100% - 2rem);"
 			 data-testid="swarm-stop-bar">
-			<Inline Gap="Space.Small" Class="bg-body border rounded-pill shadow-sm ps-5 pe-3 py-3">
+			<Card Class="vs-floating flex-row align-items-center gap-3 rounded-pill ps-5 pe-3 py-3">
 				@if (AllStopping)
 				{
 					<Note Tone="Tone.Default" Class="flex-grow-1 fw-medium">Stopping: @Plural(AgentsWorking, "agent") finishing</Note>
@@ -141,7 +141,7 @@ else
 					<Note Tone="Tone.Default" Class="flex-grow-1 fw-medium">@Plural(_overview.ActiveRuns.Count, "swarm") · @Plural(AgentsWorking, "agent") working</Note>
 					<Button Icon="stop-fill" Text="Stop all" Tone="Tone.Danger" Size="ButtonSize.Small" Class="flex-shrink-0" Disabled="@_stoppingAll" OnClick="() => StopAllAsync(false)" />
 				}
-			</Inline>
+			</Card>
 		</div>
 	}
 

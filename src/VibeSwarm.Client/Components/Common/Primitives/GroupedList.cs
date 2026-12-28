@@ -12,5 +12,10 @@ public sealed class GroupedList : UiElement
 	[Parameter]
 	public bool Flush { get; set; }
 
-	protected override string? CssClass => Ui.Classes("list-group", Flush ? "list-group-flush" : "rounded-9", Class);
+	/// <summary>Lets the list into a padded <see cref="Card"/>, as a field is, so its rows read as one choice.</summary>
+	[Parameter]
+	public bool Inset { get; set; }
+
+	protected override string? CssClass =>
+		Ui.Classes("list-group", Flush ? "list-group-flush" : "rounded-9", Inset ? "vs-inset" : null, Class);
 }

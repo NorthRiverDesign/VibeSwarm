@@ -4,12 +4,12 @@
 @if (_showBanner)
 {
     <div class="position-fixed app-floating-banner start-50 translate-middle-x mb-5 z-3" style="max-width: 420px; width: calc(100% - 2rem);">
-        <Inline Gap="Space.Medium" Class="bg-body border rounded shadow-sm px-5 py-3">
+        <Card Class="vs-floating flex-row align-items-center gap-5 px-5 py-3">
             <Icon Name="download" Tone="Tone.Primary" Class="flex-shrink-0" />
             <Note Tone="Tone.Default" Class="flex-grow-1">Install VibeSwarm for quick access.</Note>
             <Button Text="Install" IsLoading="_installing" Tone="Tone.Primary" Size="ButtonSize.Small" Class="flex-shrink-0" OnClick="Install" />
             <CloseButton Class="flex-shrink-0" OnClick="Dismiss" Label="Dismiss" />
-        </Inline>
+        </Card>
     </div>
 }
 

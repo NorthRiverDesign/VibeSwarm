@@ -41,7 +41,7 @@ else
 
 <Stack Gap="Space.Small" Class="mb-7">
 <h2 class="text-eyebrow mb-0 px-1">Migration</h2>
-<Stack Gap="Space.Medium" Class="border rounded-9 p-5">
+<Card Class="gap-5 p-5">
 @if (_databaseMigrationResult != null)
 {
 <Alert Tone="Tone.Info" Class="mb-0">
@@ -144,12 +144,12 @@ Disabled="@_isLoadingDatabaseConfiguration" />
 </div>
 </div>
 }
-</Stack>
+</Card>
 </Stack>
 
 <Stack Gap="Space.Small" Class="mb-7">
 <h2 class="text-eyebrow mb-0 px-1">Cleanup</h2>
-<Stack Gap="Space.Medium" Class="border rounded-9 p-5">
+<Card Class="gap-5 p-5">
 @if (_databaseMaintenanceResult != null)
 {
 <Alert Tone="Tone.Info" Class="mb-0">
@@ -196,23 +196,23 @@ Size: @FormatBytes(_databaseMaintenanceResult.SizeBeforeBytes) -> @FormatBytes(_
 </div>
 <Button Icon="arrows-collapse" Text="Compact" Tone="Tone.Primary" Size="ButtonSize.Small" @onclick='() => OpenDatabaseMaintenanceModal(DatabaseMaintenanceOperation.CompactDatabase)' Disabled="@(_isRunningDatabaseMaintenance || DatabaseSummary?.SupportsCompaction != true)" />
 </Stack>
-</Stack>
+</Card>
 </Stack>
 
 <Stack Gap="Space.Small" Class="mb-7">
 <h2 class="text-eyebrow mb-0 px-1">Export</h2>
-<div class="border rounded-9 p-5">
+<Card Class="d-block p-5">
 <Note As="p" Class="mb-5">
 Download a JSON backup of your configuration including projects, ideas, skills, agents,
 and schedules. Provider credentials and job history are not included.
 </Note>
 <Button Icon="download" Text="Download Export" Href="/api/database/export" Tone="Tone.Primary" />
-</div>
+</Card>
 </Stack>
 
 <Stack Gap="Space.Small" Class="mb-7">
 <h2 class="text-eyebrow mb-0 px-1">Import</h2>
-<div class="border rounded-9 p-5">
+<Card Class="d-block p-5">
 <Note As="p" Class="mb-5">
 Import a previously exported JSON file. Existing records with the same name will be skipped
 to avoid duplicates. New ideas will be added to existing projects.
@@ -334,7 +334,7 @@ else if (_importResult != null)
 
 <Button Icon="arrow-counterclockwise" Text="Import another file" Size="ButtonSize.Small" OnClick="ResetImport" />
 }
-</div>
+</Card>
 </Stack>
 
 <ConfirmationModal @bind-IsVisible="_showDatabaseMaintenanceModal" Title="@GetDatabaseMaintenanceModalTitle()"

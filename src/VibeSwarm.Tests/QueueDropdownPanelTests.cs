@@ -241,7 +241,7 @@ public sealed class QueueDropdownPanelTests
 		Assert.NotNull(rows[0].QuerySelector(".spinner-border"));
 		Assert.Contains("Editing files", rows[0].TextContent);
 		Assert.NotNull(rows[1].QuerySelector(".bi-chat-dots-fill[title='Waiting for your reply']"));
-		Assert.NotNull(rows[2].QuerySelector(".bi-exclamation-triangle-fill[title='Stalled']"));
+		Assert.NotNull(rows[2].QuerySelector(".bi-exclamation-lg[title='Stalled']"));
 		Assert.NotNull(rows[3].QuerySelector(".bi-hourglass-split[title='Queued']"));
 		Assert.Contains("Delta", rows[3].TextContent);
 	}

@@ -38,7 +38,7 @@ else if (_deployments.Count == 0)
 else
 {
 	<Stack As="section" Gap="Space.Small" aria-label="Waiting to deploy">
-		<SectionHeader Title="@($"Waiting to deploy · {_deployments.Count}")" />
+		<SectionHeader Title="Waiting to deploy" Count="_deployments.Count" />
 		<GroupedList>
 			@foreach (var deployment in _deployments)
 			{

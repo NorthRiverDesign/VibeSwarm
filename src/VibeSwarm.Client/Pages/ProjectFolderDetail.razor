@@ -25,7 +25,8 @@ else
 			<TitleAction Icon="plus-lg" Label="Add a project" Primary="true" OnClick="() => _showAddModal = true" />
 		</Inline>
 
-		<Tabs Class="project-detail-tabs" role="tablist">
+		<div class="project-detail-tabs">
+		<Tabs role="tablist">
 			<Tab Active="@(_activeTab == ProjectsTab)"
 						OnClick="() => _activeTab = ProjectsTab" role="tab"
 						aria-selected="@(_activeTab == ProjectsTab ? "true" : "false")">Projects</Tab>
@@ -33,6 +34,7 @@ else
 						OnClick="() => _activeTab = ManagerTab" role="tab"
 						aria-selected="@(_activeTab == ManagerTab ? "true" : "false")">Manager</Tab>
 		</Tabs>
+		</div>
 
 		@if (_activeTab == ManagerTab)
 		{

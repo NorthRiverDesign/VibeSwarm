@@ -12,10 +12,15 @@ public sealed class ThemeContrastTests
 	private const int Light = 0;
 	private const int Dark = 1;
 
-	private static readonly string[] TextSurfaces = ["--bs-bg-body", "--bs-bg-1", "--bs-bg-2"];
+	// The page, its quiet fills, and every height something can sit at.
+	private static readonly string[] TextSurfaces =
+	[
+		"--bs-bg-body", "--bs-bg-1", "--bs-bg-2",
+		"--vs-surface", "--vs-surface-field", "--vs-surface-key", "--vs-surface-overlay",
+	];
 
 	// bg-2 is the meter track (Bootstrap's --bs-progress-bg) and bg-3 the hovered panel.
-	private static readonly string[] DataSurfaces = ["--bs-bg-body", "--bs-bg-1", "--bs-bg-2", "--bs-bg-3"];
+	private static readonly string[] DataSurfaces = ["--bs-bg-body", "--bs-bg-1", "--bs-bg-2", "--bs-bg-3", "--vs-surface"];
 
 	public static TheoryData<string> TextTokens => new()
 	{

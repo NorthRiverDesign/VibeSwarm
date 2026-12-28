@@ -61,11 +61,12 @@ else
 
     @* Main Content - Column Layout *@
     <div class="row g-5 lg:g-7">
-        <div id="job-changes-section" class="col-12 xl:col-5 order-2 xl:order-1 @(ShowSidebarContent ? string.Empty : "d-none")">
+        @* On a phone the changes follow the session, but a question comes before everything: the job waits on it. *@
+        <div id="job-changes-section" class="col-12 xl:col-5 @(IsWaitingForAnswer ? "order-1" : "order-2 xl:order-1") @(ShowSidebarContent ? string.Empty : "d-none")">
             @* User Interaction Section - shown when job is paused waiting for input *@
-            @if (Job.Status == JobStatus.Paused && !string.IsNullOrEmpty(Job.PendingInteractionPrompt))
+            @if (IsWaitingForAnswer)
             {
-                <UserInteractionPanel Prompt="@Job.PendingInteractionPrompt" Choices="@_interactionChoices"
+                <UserInteractionPanel Prompt="@(Job.PendingInteractionPrompt!)" Choices="@_interactionChoices"
                                       IsSubmitting="@_isSubmittingResponse" ErrorMessage="@_interactionError"
                                       RequestedAt="@Job.InteractionRequestedAt" OnSubmitChoice="SubmitInteractionResponse"
                                       OnSubmitResponse="SubmitInteractionResponse" />
@@ -306,8 +307,11 @@ else
 			&& !IsJobActive
 			&& !string.IsNullOrEmpty(Job?.GitDiff);
 
+    private bool IsWaitingForAnswer
+        => Job?.Status == JobStatus.Paused && !string.IsNullOrEmpty(Job.PendingInteractionPrompt);
+
     private bool ShowSidebarContent
-        => (Job?.Status == JobStatus.Paused && !string.IsNullOrEmpty(Job.PendingInteractionPrompt))
+        => IsWaitingForAnswer
             || (_isGitRepository && _isLoadingGitDiff)
             || (_isGitRepository && !IsJobActive && !string.IsNullOrEmpty(Job?.GitDiff))
             || (_isGitRepository && !IsJobActive && Job?.Status == JobStatus.Completed && string.IsNullOrEmpty(Job?.GitDiff))

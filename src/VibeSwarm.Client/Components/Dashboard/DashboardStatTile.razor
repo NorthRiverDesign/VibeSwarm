@@ -1,7 +1,7 @@
 @* One number in the dashboard's top strip: a label, the figure, an optional small graphic
    (a sparkline or a meter) and one quiet line of context. *@
 
-<Stack Gap="Space.Small" Class="h-100 p-5 border rounded-9 min-w-0">
+<Card Class="h-100 p-5 gap-3 min-w-0">
 	<span class="text-eyebrow text-truncate">@Label</span>
 	<Inline As="span" Gap="Space.Small" Align="Align.Baseline" Class="min-w-0">
 		<Toned Tone="ValueTone" Class="text-title fw-bold tabular-nums">@Value</Toned>
@@ -19,7 +19,7 @@
 			<Toned Tone="Tone.Danger" Strong="true">@($" {Alert}")</Toned>
 		}
 	</Note>
-</Stack>
+</Card>
 
 @code {
 	[Parameter]

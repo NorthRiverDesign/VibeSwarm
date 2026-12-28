@@ -31,8 +31,13 @@
 	}
 
 	<Stack Gap="Space.Small">
-		<Card Class="composer-card rounded-9">
-			<Inline Gap="Space.Small" Align="Align.End" Class="p-3">
+		<Composer>
+			<textarea class="@Css.Control textarea-autogrow border-0 shadow-none bg-transparent px-5 pt-5 pb-1" id="@_textareaId" rows="3"
+					  placeholder="Add an idea…" aria-label="New idea"
+					  @bind="NewIdeaDescription" @bind:event="oninput" @bind:after="ScheduleDraftSync" @onblur="FlushDraftSyncAsync" @onkeypress="HandleKeyPress"
+					  @ref="_newIdeaTextarea"
+					  maxlength="@ValidationLimits.IdeaDescriptionMaxLength"></textarea>
+			<Inline Gap="Space.Small" Justify="Justify.Between" Class="p-3">
 				<div class="flex-shrink-0">
 					<MenuButton Variant="ButtonVariant.Ghost" Tone="Tone.Muted" Shape="ButtonShape.Round" Placement="bottom-start" title="Attach, suggest or create a job" aria-label="More ways to add work">
 						@if (IsSuggestingIdeas)
@@ -41,7 +46,7 @@
 						}
 						else
 						{
-							<Icon Name="plus-circle" Class="fs-lg" />
+							<Icon Name="plus-lg" />
 						}
 					</MenuButton>
 					<Menu>
@@ -67,11 +72,6 @@
 					</Menu>
 				</div>
 				<InputFile id="@_fileInputId" class="d-none" multiple OnChange="HandleFileSelection" />
-				<textarea class="@Css.Control textarea-autogrow border-0 shadow-none bg-transparent px-1" id="@_textareaId" rows="3"
-						  placeholder="Add an idea…" aria-label="New idea"
-						  @bind="NewIdeaDescription" @bind:event="oninput" @bind:after="ScheduleDraftSync" @onblur="FlushDraftSyncAsync" @onkeypress="HandleKeyPress"
-						  @ref="_newIdeaTextarea"
-						  maxlength="@ValidationLimits.IdeaDescriptionMaxLength"></textarea>
 				<Button Icon="arrow-up" IsLoading="IsAddingIdea" Tone="Tone.Primary" Shape="ButtonShape.Round" Class="flex-shrink-0"
 						OnClick="AddIdea" Disabled="@(!CanAddIdea)" title="Add idea" aria-label="Add idea" />
 			</Inline>
@@ -98,7 +98,7 @@
 			</Inline>
 		}
 
-		</Card>
+		</Composer>
 
 		@if (IsNearLengthLimit || !string.IsNullOrWhiteSpace(AddIdeaValidationMessage))
 		{
@@ -133,7 +133,13 @@
 	{
 		<Stack As="section" Gap="Space.Small" aria-label="Up next">
 			<Inline Gap="Space.Medium" Class="px-1">
-				<h2 class="text-eyebrow mb-0 me-auto">@UpNextTitle</h2>
+				<Inline Gap="Space.Small" Class="me-auto min-w-0" title="@UpNextTitle">
+					<h2 class="text-eyebrow mb-0">Up next</h2>
+					@if (UnprocessedIdeasCount > 0)
+					{
+						<Badge Quiet="true" Tone="Tone.Muted" Class="tabular-nums">@UnprocessedIdeasCount</Badge>
+					}
+				</Inline>
 				@if (IsPageLoading)
 				{
 					<Spinner Tone="Tone.Muted" Label="Refreshing ideas" />

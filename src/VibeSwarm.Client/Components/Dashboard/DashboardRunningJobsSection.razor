@@ -9,14 +9,14 @@
 		@foreach (var item in Items)
 		{
 			<ListItem Href="@($"/jobs/view/{item.Job.Id}")">
-				<span class="live-dot flex-shrink-0"></span>
+				<Spinner Tone="Tone.Primary" Mark="true" aria-hidden="true" />
 				<span class="flex-grow-1 min-w-0">
 					<span class="d-block fw-medium text-truncate">@item.Job.DisplayTitle</span>
 					<Note Truncate="true" Class="d-block">@item.Project.Name · @GetStartedDisplay(item.Job)</Note>
 					@if (!string.IsNullOrWhiteSpace(item.Job.ActivityHeadline))
 					{
 						<Inline As="span" Gap="Space.Small" Align="Align.Stretch" Class="small fg-2 min-w-0">
-							<span class="text-truncate">@item.Job.ActivityHeadline</span>
+							<WorkingText Truncate="true">@item.Job.ActivityHeadline</WorkingText>
 							@if (!string.IsNullOrEmpty(item.Job.ActivityProgress))
 							{
 								<span class="flex-shrink-0 tabular-nums">@item.Job.ActivityProgress</span>
@@ -25,7 +25,7 @@
 					}
 					else if (!string.IsNullOrWhiteSpace(item.Job.CurrentActivity))
 					{
-						<Note Tone="Tone.Faint" Truncate="true" Class="d-block">@item.Job.CurrentActivity</Note>
+						<WorkingText Truncate="true" Class="d-block small">@item.Job.CurrentActivity</WorkingText>
 					}
 					@if (SystemMetrics?.GetJobUsage(item.Job.Id) is { } usage)
 					{

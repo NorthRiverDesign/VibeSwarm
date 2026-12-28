@@ -42,7 +42,8 @@ else
                                 OnToggleActive="ToggleProjectActive" OnDelete="ShowDeleteProjectModal" />
 
     @* Tabs are Bootstrap pills; horizontally scrollable on narrow screens *@
-    <Tabs Class="project-detail-tabs" role="tablist">
+    <div class="project-detail-tabs">
+    <Tabs role="tablist">
         <Tab Active="@(IsActiveTab("jobs"))"
                     OnClick='@(() => SetActiveTab("jobs"))' role="tab">Jobs</Tab>
         <Tab Active="@(IsActiveTab("changes"))"
@@ -63,6 +64,7 @@ else
                 }
             </Tab>
     </Tabs>
+    </div>
 
     <div class="tab-content pt-5">
         @if (_activeTab == "jobs")
@@ -70,9 +72,9 @@ else
             <Stack Gap="Space.Large" Class="tab-pane fade show active">
                 @if (_isLoadingIdeas)
                 {
-                    <div class="border rounded-9 bg-2 p-5">
+                    <Card Class="d-block p-5">
                         <SkeletonLoader Lines="4" LineHeight="20" />
-                    </div>
+                    </Card>
                 }
                 else
                 {
@@ -104,12 +106,12 @@ else
                                         @if (ActiveJob != null)
                                         {
                                             <ListItem Class="py-5">
-                                                <Spinner Tone="Tone.Primary" Class="flex-shrink-0" aria-hidden="true" />
+                                                <Spinner Tone="Tone.Primary" Mark="true" aria-hidden="true" />
                                                 <a href="/jobs/view/@ActiveJob.Id" class="flex-grow-1 min-w-0 fg-reset text-decoration-none">
                                                     <span class="d-block fw-medium text-truncate" title="@ActiveJob.DisplayTitle">@ActiveJob.DisplayTitle</span>
                                                     @if (!string.IsNullOrEmpty(ActiveJob.CurrentActivity))
                                                     {
-                                                        <Note Truncate="true" Class="d-block">@ActiveJob.CurrentActivity</Note>
+                                                        <WorkingText Truncate="true" Class="d-block small">@ActiveJob.CurrentActivity</WorkingText>
                                                     }
                                                 </a>
                                                 <Button Text="Stop" IsLoading="_isStoppingActiveJob" Variant="ButtonVariant.Outline" Tone="Tone.Danger" Size="ButtonSize.Small" Shape="ButtonShape.Pill" Class="flex-shrink-0"
@@ -138,9 +140,9 @@ else
 
                 @if (_isLoadingJobs)
                 {
-                    <div class="border rounded-9 bg-2 p-5">
+                    <Card Class="d-block p-5">
                         <SkeletonLoader Lines="5" LineHeight="20" />
-                    </div>
+                    </Card>
                 }
                 else
                 {

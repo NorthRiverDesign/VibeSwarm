@@ -5,7 +5,7 @@ namespace VibeSwarm.Client.Components.Common.Primitives;
 
 /// <summary>
 /// Switches a page or panel between views, scrolling sideways when the tabs don't fit. Fill it
-/// with <see cref="Tab"/>s. Pills suit a page; Underline suits a strip along the top of a card.
+/// with <see cref="Tab"/>s. A track with one raised thumb suits a page; Underline suits a strip along the top of a card.
 /// </summary>
 public sealed class Tabs : UiElement
 {
@@ -19,7 +19,7 @@ public sealed class Tabs : UiElement
 	protected override string DefaultTag => "ul";
 
 	protected override string? CssClass => Ui.Classes(
-		Underline ? "nav nav-underline flex-nowrap min-w-0" : "nav gap-1 small flex-nowrap",
+		Underline ? "nav nav-underline flex-nowrap min-w-0" : "vs-segmented nav small flex-nowrap",
 		!Underline && Scrolls ? "overflow-x-auto overflow-y-hidden overscroll-contain" : null,
 		Class);
 

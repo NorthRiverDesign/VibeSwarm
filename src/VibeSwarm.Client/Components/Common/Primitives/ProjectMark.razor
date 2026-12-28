@@ -1,6 +1,6 @@
-@* Gradient square with project initials. Size via Size="sm|md|lg" maps to .app-mark-* classes. *@
+@* Gradient square with project initials, in a colour the name picks for good. Size via Size="sm|md|lg" maps to .app-mark-* classes. *@
 
-<span class="app-project-mark @SizeClass @CssClass" title="@Name">@Initials</span>
+<span class="@Ui.Classes("app-project-mark", SizeClass, HueClass, CssClass)" title="@Name">@Initials</span>
 
 @code {
 	[Parameter] public string? Name { get; set; }
@@ -13,6 +13,25 @@
 		"lg" => "app-mark-lg",
 		_ => "app-mark-md"
 	};
+
+	// The first is the mark's own blue. string.GetHashCode changes on every start, which would
+	// repaint every project, so the name is summed here instead.
+	private static readonly string?[] Hues =
+		[null, "app-mark-violet", "app-mark-teal", "app-mark-copper", "app-mark-orchid", "app-mark-moss", "app-mark-rose", "app-mark-slate"];
+
+	private string? HueClass
+	{
+		get
+		{
+			var hash = 2166136261u;
+			foreach (var letter in Name?.Trim().ToUpperInvariant() ?? string.Empty)
+			{
+				hash = (hash ^ letter) * 16777619u;
+			}
+
+			return Hues[(hash >> 8) % (uint)Hues.Length];
+		}
+	}
 
 	private string Initials
 	{

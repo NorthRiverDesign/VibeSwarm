@@ -2430,7 +2430,7 @@ public sealed class JobSessionPanelTests
 			.Add(panel => panel.OnRunNext, () => runNextClicks++));
 
 		// Nothing suggests an agent is at work yet.
-		Assert.Empty(cut.FindAll(".typing-dot"));
+		Assert.Empty(cut.FindAll(".vs-swarm"));
 		Assert.Empty(cut.FindAll(".live-dot"));
 
 		var notice = cut.Find("[role='status']");
@@ -2465,7 +2465,7 @@ public sealed class JobSessionPanelTests
 	}
 
 	[Fact]
-	public void JobSessionPanel_Bunit_KeepsTheTypingIndicatorForARunningJob()
+	public void JobSessionPanel_Bunit_ShowsTheSwarmLoaderForARunningJob()
 	{
 		using var context = new BunitContext();
 		context.JSInterop.Mode = JSRuntimeMode.Loose;
@@ -2476,7 +2476,7 @@ public sealed class JobSessionPanelTests
 			.Add(panel => panel.GoalPrompt, "Add dark mode")
 			.Add(panel => panel.Messages, new List<JobMessage>()));
 
-		Assert.Equal(3, cut.FindAll(".typing-dot").Count);
+		Assert.Single(cut.FindAll(".vs-swarm"));
 		Assert.DoesNotContain("Queued, not running yet", cut.Markup);
 	}
 

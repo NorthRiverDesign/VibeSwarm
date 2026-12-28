@@ -70,7 +70,7 @@ Every page draws on one set of tokens, defined in section 1 of `site.css`. Don't
 ### Type scale (five sizes)
 | Token | Size | How markup gets it |
 |---|---|---|
-| `--vs-text-title` | 28px | `<h1>` (page titles), `.text-title` for a headline number |
+| `--vs-text-title` | 26px | `<h1>` (page titles), `.text-title` for a headline number |
 | `--vs-text-heading` | 17px | `<h2>`–`<h5>`, dialog and card titles |
 | `--vs-text-body` | 16px | default text, list rows, `<h6>` |
 | `--vs-text-small` | 14px | `.small`: second lines, meta, subtitles |
@@ -80,7 +80,7 @@ Every page draws on one set of tokens, defined in section 1 of `site.css`. Don't
 - Pick the heading level that fits the outline; its size is already set, so don't add size classes.
 
 ### Colour and contrast
-Every colour is a `light-dark()` pair in section 1, and `ThemeContrastTests` holds both themes to WCAG: text (`fg-*`, links, each theme's `-fg`) 4.5:1 on `bg-body`, `bg-1` and `bg-2`; a solid button's label 4.5:1 on its `-bg`; chart and meter fills (`--vs-data-*`, `.bg-data-*`) 3:1 on every surface. Fill graphics with `.bg-data-*`, not `bg-success` and friends, which are button fills. Mix tints `in oklab`; `oklch` rotates the hue.
+Every colour is a `light-dark()` pair in section 1, and `ThemeContrastTests` holds both themes to WCAG: text (`fg-*`, links, each theme's `-fg`) 4.5:1 on `bg-body`, `bg-1`, `bg-2` and the `--vs-surface*` heights; a solid button's label 4.5:1 on its `-bg`; chart and meter fills (`--vs-data-*`, `.bg-data-*`) 3:1 on every surface. Fill graphics with `.bg-data-*`, not `bg-success` and friends, which are button fills. Mix tints `in oklab`; `oklch` rotates the hue.
 
 ### Spacing and layout
 Use Bootstrap 6's spacer scale only, and from it only these steps: `1` = 4px, `3` = 8px, `5` = 16px, `7` = 24px, `12` = 48px. (v6 renumbered the scale: its `2` is 6px and `4` is 12px; the app doesn't use those.) Pages share one rhythm:

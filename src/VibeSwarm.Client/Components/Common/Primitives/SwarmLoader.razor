@@ -1,0 +1,26 @@
+@* VibeSwarm's own loader: seven cells of a comb that light in turn. It marks an agent at work and a
+   page or panel on its way; a button or a row uses the smaller <Spinner>. It is sized in em. *@
+
+<svg class="@Ui.Classes("vs-swarm", Class)" viewBox="0 0 24 24" role="status" aria-label="@Label" @attributes="Attributes">
+	@for (var cell = 0; cell < Cells.Length; cell++)
+	{
+		<path style="@($"--vs-cell: {cell}")" d="@Cells[cell]" />
+	}
+</svg>
+
+@code {
+	/// <summary>Read out by screen readers when nothing beside the loader says what is happening.</summary>
+	[Parameter]
+	public string? Label { get; set; }
+
+	[Parameter]
+	public string? Class { get; set; }
+
+	[Parameter(CaptureUnmatchedValues = true)]
+	public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+	// The ring clockwise from the top left, then the middle. index.html draws the same comb while the app starts.
+	private static readonly string[] Cells = new[] { (8.7, 6.3), (15.3, 6.3), (18.6, 12d), (15.3, 17.7), (8.7, 17.7), (5.4, 12d), (12d, 12d) }
+		.Select(centre => FormattableString.Invariant($"M{centre.Item1} {centre.Item2 - 3}l2.6 1.5v3l-2.6 1.5l-2.6-1.5v-3z"))
+		.ToArray();
+}

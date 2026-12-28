@@ -3,14 +3,14 @@
 @if (Message != null)
 {
 	<div class="@Ui.Classes("text-center", Class)">
-		<Spinner Large="true" Tone="Tone.Primary" Class="mb-5" Label="@Text" />
+		<SwarmLoader Class="fs-2xl mb-5" Label="@Text" />
 		<p class="fg-1 mb-0">@Message</p>
 	</div>
 }
 else
 {
 	<div class="@Ui.Classes("d-flex justify-content-center", Small ? "py-5" : "py-12", Class)">
-		<Spinner Large="@(!Small)" Tone="Tone.Primary" Label="@Text" />
+		<SwarmLoader Class="@(Small ? null : "fs-2xl")" Label="@Text" />
 	</div>
 }
 

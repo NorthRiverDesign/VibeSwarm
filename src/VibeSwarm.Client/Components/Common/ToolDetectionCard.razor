@@ -6,7 +6,7 @@
 		<h2 class="text-eyebrow mb-0 me-auto">Tools on this host</h2>
 		<Button Icon="arrow-clockwise" IconSpin="_isLoading" Text="Check again" Variant="ButtonVariant.Link" Size="ButtonSize.Small" OnClick="DetectTools" Disabled="@(_isLoading || _isInstalling != null)" />
 	</Inline>
-	<div class="border rounded-9 p-5">
+	<Card Class="d-block p-5">
 		@if (_isLoading)
 		{
 			<Inline Gap="Space.Small" Class="fg-1">
@@ -181,7 +181,7 @@
 				</Note>
 			}
 		}
-	</div>
+	</Card>
 </Stack>
 
 @code {

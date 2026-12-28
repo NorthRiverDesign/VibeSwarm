@@ -334,6 +334,8 @@ public sealed class MobileShellCssTests
 		Assert.True(phones.Success);
 		Assert.Matches(new Regex(@"position:\s*sticky;"), phones.Groups["body"].Value);
 		Assert.Matches(new Regex(@"top:\s*var\(--vs-job-nav-height\);"), phones.Groups["body"].Value);
+		// A card's header is see-through, so the pinned one needs a fill or the transcript shows through it.
+		Assert.Matches(new Regex(@"background:\s*var\(--vs-surface\);"), phones.Groups["body"].Value);
 		// Below the bar's own z-index, so the bar's menus open over the pinned tabs.
 		Assert.Matches(new Regex(@"z-index:\s*calc\(var\(--bs-z-sticky\) - 1\);"), phones.Groups["body"].Value);
 		Assert.Matches(new Regex(@"\.job-nav-bar\s*\{[^}]*min-height:\s*var\(--vs-job-nav-height\);"), css);

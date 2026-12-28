@@ -1,25 +1,23 @@
 @* Single chat message component *@
 
-<div class="@GetContainerClasses()">
-	<div class="chat-bubble max-w-100 py-3 px-5 text-break @GetBubbleClasses()">
+<div class="@GetContainerClasses()" title="@(IsToolRow ? $"{GetLabel()} · {Timestamp.FormatTime()}" : null)">
+	<div class="@Ui.Classes(IsToolRow ? null : "chat-bubble", IsBalloon ? "py-3 px-5" : null, "max-w-100 text-break", GetBubbleClasses())">
 		@if (Role == MessageRole.ToolUse)
 		{
 			@* Collapsed, a call reads as what it did and on what; open, it shows the command as a
 			   terminal line and the other arguments as labelled values, never the raw JSON. *@
 			var call = ToolCall;
 			<details class="chat-tool-call">
-				<summary class="d-flex align-items-start gap-3 cursor-pointer user-select-none">
-					<Icon Name="@call.Icon" Class="flex-shrink-0 opacity-75" />
-					<span class="d-flex flex-column min-w-0 flex-grow-1">
-						<span class="fw-semibold small text-break">@call.Title</span>
-						@if (!string.IsNullOrEmpty(call.Preview))
-						{
-							<span class="font-monospace small text-truncate opacity-75">@call.Preview</span>
-						}
-					</span>
-					<Icon Name="chevron-right" Class="details-chevron flex-shrink-0 small opacity-75" />
+				<summary class="d-flex align-items-center gap-3 cursor-pointer user-select-none">
+					<Icon Name="@call.Icon" Tone="Tone.Faint" Class="flex-shrink-0" />
+					<span class="chat-tool-title fw-medium small text-truncate">@call.Title</span>
+					@if (!string.IsNullOrEmpty(call.Preview))
+					{
+						<Chip>@call.Preview</Chip>
+					}
+					<Icon Name="chevron-right" Tone="Tone.Faint" Class="details-chevron flex-shrink-0 small ms-auto" />
 				</summary>
-				<div class="d-flex flex-column gap-3 mt-3">
+				<div class="chat-tool-body d-flex flex-column gap-3">
 					@if (!string.IsNullOrEmpty(call.Command))
 					{
 						<pre class="chat-tool-code white-space-pre-wrap m-0 p-3 rounded small text-break overflow-auto"><span class="opacity-50 user-select-none">$ </span>@call.Command</pre>
@@ -67,7 +65,7 @@
 		else if (Role == MessageRole.ToolResult)
 		{
 			<details>
-				<summary class="fw-semibold small opacity-75">
+				<summary class="fw-medium small fg-1 cursor-pointer">
 					<Icon Name="arrow-return-right" Class="me-1" />@GetToolDisplayName()
 				</summary>
 				@if (Images.Count == 0 || Output.Text.Length > 0)
@@ -95,10 +93,14 @@
 			@ChildContent
 		}
 	</div>
-	<div class="d-flex gap-3 mt-1 px-3 small fg-secondary max-w-100">
-		<span class="fw-medium text-truncate"><Icon Name="@GetLabelIcon()" Class="me-1" />@GetLabel()</span>
-		<span class="opacity-75 flex-shrink-0">@Timestamp.FormatTime()</span>
-	</div>
+	@* A tool row is one line; who and when would double it, so they are its tooltip. *@
+	@if (!IsToolRow)
+	{
+		<div class="d-flex gap-3 mt-1 px-1 text-xs fg-2 max-w-100">
+			<span class="fw-medium text-truncate"><Icon Name="@GetLabelIcon()" Class="me-1" />@GetLabel()</span>
+			<span class="flex-shrink-0 tabular-nums">@Timestamp.FormatTime()</span>
+		</div>
+	}
 </div>
 
 @code {
@@ -164,6 +166,11 @@
 	private bool IsProviderText
 		=> Role == MessageRole.Assistant
 			|| (Role == MessageRole.System && Source == MessageSource.Provider);
+
+	/// <summary>What the agent says and thinks is plain text on the page; everything else sits in a bubble.</summary>
+	private bool IsBalloon => !IsToolRow && DisplayVariant != MessageDisplayVariant.Thinking && Role != MessageRole.Assistant;
+
+	private bool IsToolRow => Role is MessageRole.ToolUse or MessageRole.ToolResult;
 
 	private bool IsCombinedToolActivity
 		=> Role == MessageRole.ToolUse
@@ -232,10 +239,7 @@
 			return BubbleClassOverride;
 
 		if (DisplayVariant == MessageDisplayVariant.Thinking)
-			return "bg-subtle-secondary fg-emphasis-secondary border border-subtle-secondary";
-
-		if (IsCombinedToolActivity)
-			return "bg-subtle-info fg-emphasis-info border";
+			return string.Empty;
 
 		if (Role == MessageRole.System)
 		{
@@ -248,14 +252,8 @@
 			};
 		}
 
-		return Role switch
-		{
-			MessageRole.User => "bg-primary fg-white",
-			MessageRole.Assistant => "bg-2 border",
-			MessageRole.ToolUse => "bg-subtle-info fg-emphasis-info border",
-			MessageRole.ToolResult => "bg-subtle-success fg-emphasis-success border",
-			_ => ""
-		};
+		// The stylesheet gives every other kind its look from the message's role.
+		return string.Empty;
 	}
 
 	private string GetLabelIcon()
@@ -295,8 +293,7 @@
 		var roleClass = DisplayVariant == MessageDisplayVariant.Thinking
 			? "chat-message-thinking"
 			: $"chat-message-{Role.ToString().ToLower()}";
-		var indentClass = Role is MessageRole.ToolUse or MessageRole.ToolResult ? " ms-5" : string.Empty;
-		return $"chat-message d-flex flex-column {roleClass}{indentClass}";
+		return $"chat-message d-flex flex-column {roleClass}";
 	}
 
 	private string GetContentClasses()

@@ -7,7 +7,7 @@
 <Card Class="d-flex flex-column">
     @* Pins under the job's navigation bar on phones, where the transcript scrolls with the page *@
     <CardHeader Class="job-session-tabs p-0">
-        <Inline Gap="Space.Small" Class="border-bottom border-secondary border-30">
+        <Inline Gap="Space.Small">
             @* Tabs: the two ways to follow the job. Console output, the command and Clear sit
                behind ⋯ so the row fits a phone. *@
             <Tabs Underline="true" Class="flex-grow-1" role="tablist">
@@ -81,7 +81,7 @@
         </Alert>
     }
 
-    <CardBody Class="p-0 flex-grow-1 d-flex flex-column" style="min-height: 300px;">
+    <CardBody Class="p-0 flex-grow-1 d-flex flex-column" style="@(_activitySnapshot is { IsWaitingForUser: true } ? null : "min-height: 300px;")">
         @if (ActiveTab == "activity" && _activitySnapshot is { } activitySnapshot)
         {
             <JobActivityView Snapshot="@activitySnapshot" />
@@ -147,12 +147,12 @@
                     @if (HasGoalPrompt)
                     {
                         <Stack Class="chat-message chat-message-user">
-                            <div class="chat-bubble py-3 px-5 text-break bg-subtle-primary fg-emphasis-primary border border-subtle-primary position-relative pe-12">
+                            <div class="chat-bubble py-3 px-5 text-break position-relative pe-12">
                                 @if (!_isEditingGoalPrompt)
                                 {
                                     <div class="position-absolute top-0 end-0 p-3">
                                         <div>
-                                            <MenuButton Icon="three-dots-vertical" Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Class="p-0 fg-emphasis-primary" title="Goal prompt actions" />
+                                            <MenuButton Icon="three-dots-vertical" Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Class="p-0" Tone="Tone.Muted" title="Goal prompt actions" />
                                             <Menu>
                                                 @if (CanEditGoalPrompt)
                                                 {
@@ -166,7 +166,7 @@
                                     <div class="white-space-pre-wrap m-0 lh-md @(IsGoalPromptLong && !_isGoalPromptExpanded ? "line-clamp-8" : null)">@GoalPromptDisplayText</div>
                                     @if (IsGoalPromptLong)
                                     {
-                                        <Button Text="@(_isGoalPromptExpanded ? "Show less" : "Show more")" Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Class="p-0 mt-1 fg-emphasis-primary fw-medium"
+                                        <Button Text="@(_isGoalPromptExpanded ? "Show less" : "Show more")" Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Class="p-0 mt-1 fw-medium"
                                                 OnClick="@(() => _isGoalPromptExpanded = !_isGoalPromptExpanded)"
                                                 aria-expanded="@(_isGoalPromptExpanded ? "true" : "false")" />
                                     }
@@ -235,13 +235,15 @@
                     {
                         @if (entry.IsToolGroup)
                         {
-                            <Stack Class="chat-message chat-message-tooluse" data-tool-group="true">
-                                <div class="chat-bubble max-w-100 py-3 px-5 text-break bg-2 border">
-                                    <details>
-                                        <summary class="fw-semibold small opacity-75">
-                                            <Icon Name="tools" Class="me-1" />@entry.Message.Content
+                            <Stack Class="chat-message chat-message-tooluse" data-tool-group="true" title="@($"Tool Calls · {GetEntryTimestampText(entry)}")">
+                                <div class="max-w-100 text-break">
+                                    <details class="chat-tool-group">
+                                        <summary class="d-flex align-items-center gap-3 small fg-1 cursor-pointer user-select-none">
+                                            <Icon Name="tools" Tone="Tone.Faint" Class="flex-shrink-0" />
+                                            <span class="text-truncate">@entry.Message.Content</span>
+                                            <Icon Name="chevron-right" Tone="Tone.Faint" Class="details-chevron flex-shrink-0 small ms-auto" />
                                         </summary>
-                                        <Stack Gap="Space.Small" Class="mt-3">
+                                        <Stack Gap="Space.None" Class="chat-tool-list">
                                             @foreach (var toolEntry in entry.ToolEntries!)
                                             {
                                                 <ChatMessage Role="@toolEntry.Message.Role" Content="@toolEntry.Message.Content"
@@ -256,10 +258,6 @@
                                     </details>
                                     <ChatImages Images="GetToolImages(entry)" OnOpen="OpenImage" />
                                 </div>
-                                <Inline Gap="Space.Small" Align="Align.Stretch" Class="mt-1 px-3 small fg-secondary">
-                                    <span class="fw-medium"><Icon Name="tools" Class="me-1" />Tool Calls</span>
-                                    <span class="opacity-75">@GetEntryTimestampText(entry)</span>
-                                </Inline>
                             </Stack>
                         }
                         else
@@ -326,17 +324,10 @@
                     else if (ShowInlineWaitingActivity)
                     {
                         <Stack Class="chat-message chat-message-assistant" role="status" aria-live="polite">
-                            <Inline Gap="Space.Small" Class="chat-bubble py-3 px-5 bg-2 border">
-                                <span class="typing-dot"></span>
-                                <span class="typing-dot"></span>
-                                <span class="typing-dot"></span>
+                            <Inline Gap="Space.Small" Class="min-w-0 max-w-100">
+                                <SwarmLoader aria-hidden="true" />
+                                <WorkingText Truncate="true" Class="small">@(string.IsNullOrWhiteSpace(CurrentActivity) ? "Working…" : CurrentActivity)</WorkingText>
                             </Inline>
-                            @if (!string.IsNullOrWhiteSpace(CurrentActivity))
-                            {
-                                <Inline Align="Align.Stretch" Class="mt-1 px-3 small fg-secondary">
-                                    <span class="opacity-75 text-truncate" style="max-width: min(100%, 24rem);">@CurrentActivity</span>
-                                </Inline>
-                            }
                         </Stack>
 
                         @* Floats at the bottom while the reader is further up a live transcript; the
@@ -445,7 +436,7 @@
     @* Follow-up input section - for completed, stalled, and failed jobs; while the agent works, a message steers it *@
     @if (CanSendFollowUp || CanMessageAgent)
     {
-        <CardFooter Class="bg-2 border-top">
+        <CardFooter>
             @if (Status is JobStatus.Stalled or JobStatus.Failed)
             {
                 <Note As="p" Class="mb-3">
@@ -455,17 +446,17 @@
                         : "The job failed. Provide guidance for the next attempt.")
                 </Note>
             }
-            <Inline Gap="Space.Small" Align="Align.Stretch">
-                <textarea class="@Css.Control textarea-autogrow" rows="3"
+            <Composer Inset="true">
+                <textarea class="@Css.Control textarea-autogrow border-0 shadow-none bg-transparent px-5 pt-3 pb-1" rows="3"
                           placeholder="@ComposerPlaceholder" aria-label="@(CanMessageAgent ? "Message the agent" : "Follow-up instructions")"
                           maxlength="@(CanMessageAgent ? ValidationLimits.JobAgentMessageMaxLength : null)"
                           @bind="_followUpPrompt" @bind:event="oninput" disabled="@(_isSendingFollowUp || _isDraftingFollowUp)"
                           @ref="_followUpTextarea"></textarea>
-                <Stack Gap="Space.Small" Class="align-self-end flex-shrink-0">
+                <Inline Gap="Space.ExtraSmall" Class="p-3">
                     @if (CanSendFollowUp)
                     {
                         @* Files go with a follow-up, not a message to a running agent; pasting an image into the box attaches it too *@
-                        <Button Icon="paperclip" Variant="ButtonVariant.Outline" For="@_followUpFileInputId" title="Attach files or images" aria-label="Attach files or images" />
+                        <Button Icon="paperclip" Variant="ButtonVariant.Ghost" Tone="Tone.Muted" Shape="ButtonShape.Round" For="@_followUpFileInputId" title="Attach files or images" aria-label="Attach files or images" />
                         <InputFile id="@_followUpFileInputId" class="d-none" multiple OnChange="AddFollowUpFiles"
                                    disabled="@(_isSendingFollowUp || _isDraftingFollowUp)" />
                     }
@@ -473,15 +464,15 @@
                     {
                         @* Asks before inference writes a reply (building on anything typed), then the user
                            reviews the reply and what it used before it is sent *@
-                        <Button Icon="stars" Variant="ButtonVariant.Outline" OnClick="OpenFollowUpDraft"
+                        <Button Icon="stars" Variant="ButtonVariant.Ghost" Tone="Tone.Muted" Shape="ButtonShape.Round" OnClick="OpenFollowUpDraft"
                                 Disabled="@(_isSendingFollowUp || _isDraftingFollowUp)"
                                 title="Write a reply with inference" aria-label="Write a reply with inference" />
                     }
-                    <Button Icon="send" IsLoading="_isSendingFollowUp" Tone="Tone.Primary" OnClick="SendFollowUp"
+                    <Button Icon="arrow-up" IsLoading="_isSendingFollowUp" Tone="Tone.Primary" Shape="ButtonShape.Round" Class="ms-auto" OnClick="SendFollowUp"
                             Disabled="@(string.IsNullOrWhiteSpace(_followUpPrompt) || _isSendingFollowUp || _isDraftingFollowUp || (CanSendFollowUp && FollowUpAttachmentError != null))"
                             title="@(CanMessageAgent ? "Send to the agent" : "Send follow-up")" aria-label="@(CanMessageAgent ? "Send to the agent" : "Send follow-up")" />
-                </Stack>
-            </Inline>
+                </Inline>
+            </Composer>
             @if (CanSendFollowUp && _followUpAttachments.Count > 0)
             {
                 <Inline Gap="Space.Small" Align="Align.Stretch" Wrap="true" Class="mt-3">
