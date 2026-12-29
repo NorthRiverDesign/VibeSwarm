@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @inject IProfileService ProfileService
 @inject NotificationService NotificationService
+@inject IServiceProvider ServiceProvider
 
 <PageHeader Title="Profiles" Subtitle="Named picks of a provider and model, for jobs, agents, project settings and helpers.">
 	<Actions>
@@ -48,13 +49,28 @@ else
 	private Profile? _deleting;
 	private bool _isDeleting;
 
-	protected override Task OnInitializedAsync() => LoadAsync();
+	private const string SnapshotKey = "profiles";
+	private ViewSnapshotCache? _snapshotCache;
+
+	protected override Task OnInitializedAsync()
+	{
+		// Back on the page: draw what it last showed straight away, then reload it.
+		_snapshotCache = ServiceProvider.GetService<ViewSnapshotCache>();
+		if (_snapshotCache?.TryGet<List<Profile>>(SnapshotKey, out var profiles) == true)
+		{
+			_profiles = profiles;
+			_isLoading = false;
+		}
+
+		return LoadAsync();
+	}
 
 	private async Task LoadAsync()
 	{
 		try
 		{
 			_profiles = (await ProfileService.GetAllAsync()).ToList();
+			_snapshotCache?.Set(SnapshotKey, _profiles);
 		}
 		catch (Exception ex)
 		{

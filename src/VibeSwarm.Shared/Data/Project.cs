@@ -277,7 +277,9 @@ public class Project
     /// <summary>
     /// Cached repo map (compact file tree) generated from the project directory.
     /// Injected into the system prompt to give agents a head start on project structure.
+    /// Only the server reads it, so it isn't sent with every project in a list.
     /// </summary>
+    [JsonIgnore]
     public string? RepoMap { get; set; }
 
     /// <summary>

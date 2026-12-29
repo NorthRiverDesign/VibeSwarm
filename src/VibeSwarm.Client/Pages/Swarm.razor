@@ -153,6 +153,8 @@ else
 	[SupplyParameterFromQuery(Name = "again")]
 	public Guid? Again { get; set; }
 
+	private const string SnapshotKey = "swarm";
+	private ViewSnapshotCache? _snapshotCache;
 	private SwarmOverview? _overview;
 	private string? _loadError;
 	private bool _refreshing;
@@ -213,6 +215,13 @@ else
 			_appResume.Resumed += OnAppResumedAsync;
 		}
 
+		// Back on the page: draw what it last showed straight away, then reload it.
+		_snapshotCache = ServiceProvider.GetService<ViewSnapshotCache>();
+		if (_snapshotCache?.TryGet<SwarmOverview>(SnapshotKey, out var overview) == true)
+		{
+			_overview = overview;
+		}
+
 		await RefreshAsync();
 		_timer = new Timer(_ => _ = InvokeAsync(RefreshAsync), null, _interval, _interval);
 		await OpenAgainAsync();
@@ -259,6 +268,7 @@ else
 				try
 				{
 					_overview = await SwarmService.GetOverviewAsync();
+					_snapshotCache?.Set(SnapshotKey, _overview);
 					_loadError = null;
 				}
 				catch (Exception ex) when (_overview == null)

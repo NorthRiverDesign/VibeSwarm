@@ -434,7 +434,11 @@ public class ProjectService : IProjectService
 		{
 			try
 			{
-				if (await _versionControlService.IsGitRepositoryAsync(project.WorkingPath, cancellationToken))
+				if (await ReadCheckedOutBranchAsync(project.WorkingPath, cancellationToken) is { } branch)
+				{
+					branchesByProject[project.Id] = branch;
+				}
+				else if (await _versionControlService.IsGitRepositoryAsync(project.WorkingPath, cancellationToken))
 				{
 					branchesByProject[project.Id] = await _versionControlService.GetCurrentBranchAsync(project.WorkingPath, cancellationToken);
 				}
@@ -467,6 +471,26 @@ public class ProjectService : IProjectService
 
 			return projectStats;
 		}
+	}
+
+	/// <summary>
+	/// The branch a checkout is on, read from its HEAD file: asking git starts two processes per
+	/// project, which was most of the wait for the projects list. Null when HEAD doesn't simply name
+	/// a branch (detached, a linked worktree, reftable storage), which is left to git.
+	/// </summary>
+	private static async Task<string?> ReadCheckedOutBranchAsync(string workingPath, CancellationToken cancellationToken)
+	{
+		const string branchPrefix = "ref: refs/heads/";
+		var headPath = Path.Combine(workingPath, ".git", "HEAD");
+		if (!File.Exists(headPath))
+		{
+			return null;
+		}
+
+		var head = (await File.ReadAllTextAsync(headPath, cancellationToken)).Trim();
+		return head.StartsWith(branchPrefix, StringComparison.Ordinal) && head != branchPrefix + ".invalid"
+			? head[branchPrefix.Length..]
+			: null;
 	}
 
 	public async Task<IEnumerable<DashboardProjectInfo>> GetRecentWithLatestJobAsync(int count, CancellationToken cancellationToken = default)

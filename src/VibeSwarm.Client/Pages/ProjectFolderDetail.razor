@@ -3,6 +3,7 @@
 @inject IProjectService ProjectService
 @inject IJobService JobService
 @inject NotificationService NotificationService
+@inject IServiceProvider ServiceProvider
 
 @* A folder of projects: its projects, and a Manager tab where inference reports on all of them. *@
 
@@ -89,6 +90,26 @@ else
 	private string _activeTab = ProjectsTab;
 	private Guid _loadedFolderId;
 
+	private sealed record FolderSnapshot(ProjectFolder Folder, List<ProjectFolder> Folders, List<ProjectWithStats> Projects,
+		List<Project> AllProjects, List<JobSummary> ActiveJobs);
+
+	private ViewSnapshotCache? _snapshotCache;
+
+	private static string GetSnapshotKey(Guid folderId) => $"folder:{folderId}";
+
+	/// <summary>Draws the folder as last shown, if it was, while it reloads. Returns whether it did.</summary>
+	private bool RestoreSnapshot()
+	{
+		_snapshotCache = ServiceProvider.GetService<ViewSnapshotCache>();
+		if (_snapshotCache?.TryGet<FolderSnapshot>(GetSnapshotKey(FolderId), out var snapshot) != true)
+		{
+			return false;
+		}
+
+		(_folder, _folders, _projects, _allProjects, _activeJobs) = snapshot!;
+		return true;
+	}
+
 	protected override async Task OnParametersSetAsync()
 	{
 		if (_loadedFolderId == FolderId)
@@ -96,9 +117,9 @@ else
 			return;
 		}
 
-		_loadedFolderId = FolderId;
+		var folderId = _loadedFolderId = FolderId;
 		_activeTab = string.Equals(Tab, ManagerTab, StringComparison.OrdinalIgnoreCase) ? ManagerTab : ProjectsTab;
-		_isLoading = true;
+		_isLoading = !RestoreSnapshot();
 		try
 		{
 			_folders = (await ProjectService.GetFoldersAsync()).ToList();
@@ -108,6 +129,12 @@ else
 				await LoadProjectsAsync();
 				await LoadActiveJobsAsync();
 			}
+
+			// Another folder opened meanwhile loads, and saves, its own.
+			if (folderId == FolderId)
+			{
+				SaveSnapshot();
+			}
 		}
 		catch (Exception ex)
 		{
@@ -116,6 +143,18 @@ else
 		finally
 		{
 			_isLoading = false;
+		}
+	}
+
+	private void SaveSnapshot()
+	{
+		if (_folder is null)
+		{
+			_snapshotCache?.Remove(GetSnapshotKey(FolderId));
+		}
+		else
+		{
+			_snapshotCache?.Set(GetSnapshotKey(FolderId), new FolderSnapshot(_folder, _folders, _projects, _allProjects, _activeJobs));
 		}
 	}
 
@@ -142,6 +181,7 @@ else
 		try
 		{
 			await LoadProjectsAsync();
+			SaveSnapshot();
 		}
 		catch (Exception ex)
 		{

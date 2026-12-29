@@ -7,6 +7,10 @@ public interface IJobService
 {
     Task<IEnumerable<Job>> GetAllAsync(CancellationToken cancellationToken = default);
     Task<JobsListResult> GetPagedAsync(Guid? projectId = null, string statusFilter = "all", int page = 1, int pageSize = 25, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// A project's jobs, newest first, for a list: without their output, messages and most settings,
+    /// and with the diff only on work not committed yet and on the last commit's jobs.
+    /// </summary>
     Task<IEnumerable<Job>> GetByProjectIdAsync(Guid projectId, CancellationToken cancellationToken = default);
     Task<ProjectJobsListResult> GetPagedByProjectIdAsync(Guid projectId, int page = 1, int pageSize = 10, string? search = null, string statusFilter = "all", CancellationToken cancellationToken = default);
     Task<IEnumerable<Job>> GetPendingJobsAsync(CancellationToken cancellationToken = default);

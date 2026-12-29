@@ -3,6 +3,7 @@
 @implements IDisposable
 @inject IProjectReleaseService ReleaseService
 @inject NotificationService NotificationService
+@inject IServiceProvider ServiceProvider
 
 @* Every project with changes on its development branch that its release branch doesn't have.
    Deploys run on the server, so the page only starts them and then watches. *@
@@ -70,10 +71,20 @@ else
 	private bool _showConfirm;
 	private bool _isStarting;
 
+	private const string SnapshotKey = "deployments";
+	private ViewSnapshotCache? _snapshotCache;
+
 	private List<ProjectDeployment> Deployable => _deployments?.Where(deployment => deployment.CanDeploy).ToList() ?? [];
 
 	protected override async Task OnInitializedAsync()
 	{
+		// Back on the page: draw what it last showed straight away, then reload it.
+		_snapshotCache = ServiceProvider.GetService<ViewSnapshotCache>();
+		if (_snapshotCache?.TryGet<List<ProjectDeployment>>(SnapshotKey, out var deployments) == true)
+		{
+			_deployments = deployments;
+		}
+
 		await LoadAsync();
 		_ = RefreshUntilDisposedAsync();
 	}
@@ -110,6 +121,7 @@ else
 		try
 		{
 			_deployments = await ReleaseService.GetDeploymentsAsync(_disposed.Token);
+			_snapshotCache?.Set(SnapshotKey, _deployments);
 			_loadError = null;
 		}
 		catch (Exception ex)

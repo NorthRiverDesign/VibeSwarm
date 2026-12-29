@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using VibeSwarm.Shared.Services;
@@ -117,7 +118,7 @@ public static class DataServiceExtensions
 		switch (canonical)
 		{
 			case "mysql":
-				options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString));
+				options.UseMySql(connectionString, GetServerVersion(connectionString));
 				break;
 			default:
 				options.UseSqlite(connectionString);
@@ -130,6 +131,16 @@ public static class DataServiceExtensions
 		options.EnableSensitiveDataLogging();
 		options.EnableDetailedErrors();
 	}
+
+	private static readonly ConcurrentDictionary<string, ServerVersion> ServerVersions = new(StringComparer.Ordinal);
+
+	/// <summary>
+	/// The version of the MySQL or MariaDB server, asked for once. Finding out opens a connection of
+	/// its own, and context options are built for every request, static files included. A failed
+	/// attempt isn't remembered, so a database that was down is asked again.
+	/// </summary>
+	internal static ServerVersion GetServerVersion(string connectionString, Func<string, ServerVersion>? detect = null)
+		=> ServerVersions.GetOrAdd(connectionString, detect ?? ServerVersion.AutoDetect);
 
 	/// <summary>
 	/// Creates a context that owns the migration set for the given provider.

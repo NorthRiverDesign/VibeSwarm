@@ -5,6 +5,7 @@
 @inject IJobService JobService
 @inject AppTimeZoneService AppTimeZoneService
 @inject NotificationService NotificationService
+@inject IServiceProvider ServiceProvider
 
 <PageHeader Title="Scheduler" Subtitle="Recurring jobs and idea generation across your projects.">
 	<Actions>
@@ -67,8 +68,22 @@ else
 	private bool _isDeleting;
 	private Timer? _refreshTimer;
 
+	private sealed record SchedulerSnapshot(List<JobSchedule> Schedules, List<JobSummary> ActiveJobs);
+
+	private const string SnapshotKey = "scheduler";
+	private ViewSnapshotCache? _snapshotCache;
+
 	protected override async Task OnInitializedAsync()
 	{
+		// Back on the page: draw what it last showed straight away, then reload it.
+		_snapshotCache = ServiceProvider.GetService<ViewSnapshotCache>();
+		if (_snapshotCache?.TryGet<SchedulerSnapshot>(SnapshotKey, out var snapshot) == true)
+		{
+			_schedules = snapshot.Schedules;
+			_activeJobs = snapshot.ActiveJobs;
+			_isLoading = false;
+		}
+
 		await AppTimeZoneService.EnsureInitializedAsync();
 		_refreshTimer = new Timer(_ => InvokeAsync(StateHasChanged), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
 		await LoadSchedules();
@@ -76,7 +91,6 @@ else
 
 	private async Task LoadSchedules()
 	{
-		_isLoading = true;
 		try
 		{
 			var schedulesTask = JobScheduleService.GetAllAsync();
@@ -84,6 +98,7 @@ else
 			await Task.WhenAll(schedulesTask, activeJobsTask);
 			_schedules = schedulesTask.Result.ToList();
 			_activeJobs = activeJobsTask.Result.Where(j => j.JobScheduleId.HasValue).ToList();
+			_snapshotCache?.Set(SnapshotKey, new SchedulerSnapshot(_schedules, _activeJobs));
 		}
 		catch (Exception ex)
 		{

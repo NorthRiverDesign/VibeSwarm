@@ -395,6 +395,37 @@ public sealed class ProjectDetailTabMergeTests
 		Assert.Empty(cut.FindAll("dialog"));
 	}
 
+	[Fact]
+	public async Task ProjectDetail_ChangesTab_ShowsTheLastJobsDiffAsSoonAsTheJobsArrive()
+	{
+		var jobService = new FakeJobService([]) { ProjectJobsLoadGate = new TaskCompletionSource() };
+		jobService.ProjectJobs.Add(new Job
+		{
+			Id = Guid.NewGuid(),
+			ProjectId = TestProject.Id,
+			Title = "Committed job",
+			GoalPrompt = "Committed job",
+			Status = JobStatus.Completed,
+			CompletedAt = DateTime.UtcNow,
+			GitCommitHash = "abc1234",
+			GitDiff = "diff --git a/committed.txt b/committed.txt\n--- a/committed.txt\n+++ b/committed.txt\n@@ -1 +1 @@\n-old\n+new\n"
+		});
+		using var context = CreateContext(ideas: [], jobs: [], jobService, new FakeVersionControlService(isRepository: true));
+		var cut = context.Render<ProjectDetail>(parameters => parameters.Add(component => component.ProjectId, TestProject.Id));
+		cut.WaitForAssertion(() => Assert.False(FindChangesTab(cut).HasAttribute("disabled")));
+
+		var opening = cut.InvokeAsync(() => FindChangesTab(cut).ClickAsync(new()));
+		cut.WaitForAssertion(() => Assert.Contains("No project changes are available to show", cut.Markup));
+		jobService.ProjectJobsLoadGate.SetResult();
+
+		// Well inside the ten-second poll, which used to be what filled the tab in.
+		cut.WaitForAssertion(() => Assert.Contains("committed.txt", cut.Markup), TimeSpan.FromSeconds(5));
+		await opening;
+	}
+
+	private static AngleSharp.Dom.IElement FindChangesTab(IRenderedComponent<ProjectDetail> cut) =>
+		cut.FindAll("ul.nav button.nav-link").Single(button => button.TextContent.Trim().StartsWith("Changes", StringComparison.Ordinal));
+
 	private static FakeVersionControlService CreateBranchVersionControl() => new(isRepository: true)
 	{
 		Branches =
@@ -468,6 +499,8 @@ public sealed class ProjectDetailTabMergeTests
 		public List<Job> CreatedJobs { get; } = [];
 		public List<JobSummary> Jobs => jobs;
 		public TaskCompletionSource? JobsLoadGate { get; set; }
+		public List<Job> ProjectJobs { get; } = [];
+		public TaskCompletionSource? ProjectJobsLoadGate { get; set; }
 		public JobSummary? ActiveJob { get; set; }
 
 		public override Task<Job> CreateAsync(Job job, CancellationToken cancellationToken = default)
@@ -478,7 +511,15 @@ public sealed class ProjectDetailTabMergeTests
 		}
 
 		public override Task<IEnumerable<Job>> GetAllAsync(CancellationToken cancellationToken = default) => Task.FromResult<IEnumerable<Job>>([]);
-		public override Task<IEnumerable<Job>> GetByProjectIdAsync(Guid projectId, CancellationToken cancellationToken = default) => Task.FromResult<IEnumerable<Job>>([]);
+		public override async Task<IEnumerable<Job>> GetByProjectIdAsync(Guid projectId, CancellationToken cancellationToken = default)
+		{
+			if (ProjectJobsLoadGate != null)
+			{
+				await ProjectJobsLoadGate.Task;
+			}
+
+			return ProjectJobs.ToList();
+		}
 		public override async Task<ProjectJobsListResult> GetPagedByProjectIdAsync(Guid projectId, int page = 1, int pageSize = 10, string? search = null, string statusFilter = "all", CancellationToken cancellationToken = default)
 		{
 			if (JobsLoadGate != null)
