@@ -14,7 +14,7 @@ public static class ValidationLimits
 	public const int ReasoningEffortMaxLength = 32;
 	public const int ProviderAdvisorModelMaxLength = 200;
 	public const int ProjectPromptContextMaxLength = 4000;
-	public const int ProjectMemoryMaxLength = 30000;
+	public const int ProjectMemoryMaxLength = 50000;
 	public const int ProjectFolderNameMaxLength = 100;
 	public const int FolderManagerNotesMaxLength = 2000;
 	public const int FolderManagerReportMaxLength = 100000;

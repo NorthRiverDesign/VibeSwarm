@@ -175,6 +175,47 @@ public sealed class ProjectMemoryServiceTests : IDisposable
 	}
 
 	[Fact]
+	public async Task SyncMemoryFromFileAsync_SavesUpToFiftyThousandCharactersAndRejectsMore()
+	{
+		var projectId = Guid.NewGuid();
+
+		await using (var seedContext = CreateDbContext())
+		{
+			seedContext.Projects.Add(new Project
+			{
+				Id = projectId,
+				Name = "Memory Project",
+				WorkingPath = _workingDirectory
+			});
+			await seedContext.SaveChangesAsync();
+		}
+
+		var memoryFilePath = Path.Combine(_workingDirectory, "project-memory.md");
+		var longestMemory = new string('m', 50_000);
+
+		await File.WriteAllTextAsync(memoryFilePath, longestMemory);
+		await using (var syncContext = CreateDbContext())
+		{
+			await CreateService(syncContext).SyncMemoryFromFileAsync(projectId, memoryFilePath);
+		}
+
+		await File.WriteAllTextAsync(memoryFilePath, longestMemory + "m");
+		await using (var syncContext = CreateDbContext())
+		{
+			await Assert.ThrowsAsync<InvalidOperationException>(
+				() => CreateService(syncContext).SyncMemoryFromFileAsync(projectId, memoryFilePath));
+		}
+
+		await using var verifyContext = CreateDbContext();
+		var persistedMemory = await verifyContext.Projects
+			.Where(project => project.Id == projectId)
+			.Select(project => project.Memory)
+			.SingleAsync();
+
+		Assert.Equal(longestMemory, persistedMemory);
+	}
+
+	[Fact]
 	public async Task EnsureGitExcludeAsync_HidesSessionArtifactsInLinkedWorktree()
 	{
 		var root = Path.Combine(Path.GetTempPath(), "vibeswarm-tests", Guid.NewGuid().ToString("N"));

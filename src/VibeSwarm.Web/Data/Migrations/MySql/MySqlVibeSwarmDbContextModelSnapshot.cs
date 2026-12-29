@@ -1971,7 +1971,7 @@ namespace VibeSwarm.Web.Data.Migrations.MySql
                         .HasColumnType("varchar(32)");
 
                     b.Property<string>("Memory")
-                        .HasMaxLength(30000)
+                        .HasMaxLength(50000)
                         .HasColumnType("longtext");
 
                     b.Property<string>("Name")

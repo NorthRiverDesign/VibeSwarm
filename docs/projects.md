@@ -6,7 +6,7 @@ What jobs know about a project, what they can reach, and how their work ships.
 
 Each agent keeps its own memory in its own place, so VibeSwarm keeps one **project memory**
 that every agent shares. Edit it under **Instructions and memory** in a project's settings
-(up to 30,000 characters). Before each job VibeSwarm writes it to
+(up to 50,000 characters). Before each job VibeSwarm writes it to
 `.vibeswarm/project-memory.md` in the working directory, tells the agent to read it and add
 lasting lessons (not progress, plans or todo lists), and saves the agent's edits back to the
 project when the job ends.
