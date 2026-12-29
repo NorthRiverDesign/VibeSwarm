@@ -78,8 +78,8 @@ pushed. VibeSwarm queues a job instead: it merges the release branch into the de
 branch and leaves the conflicts for a provider to resolve, and the result is committed as a
 merge only once no conflict markers remain. When that job finishes, press **Deploy** again.
 
-The **Deployments** page lists every project with changes waiting. **Deploy all** sends them all
-out, one after another, and keeps going if you close the page.
+The **Deployments** page lists every project with changes waiting, with its newest commits under
+its name. **Deploy all** sends them all out, one after another, and keeps going if you close the page.
 
 Turn on **Auto-deploy** in the same settings to have a project deploy by itself:
 
