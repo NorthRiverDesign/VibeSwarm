@@ -25,7 +25,6 @@ public sealed class UiPrimitivesTests
 	private static readonly Dictionary<string, int> Allowed = new()
 	{
 		["Components/Common/DragDropList.razor"] = 2,
-		["Components/Dashboard/DashboardMetricChart.razor"] = 2,
 		["Shared/MainLayout.razor"] = 1,
 		["Shared/SideNavLink.razor"] = 2,
 		["Shared/ToastContainer.razor"] = 1,

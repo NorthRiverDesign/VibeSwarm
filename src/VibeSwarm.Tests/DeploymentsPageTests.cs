@@ -39,7 +39,7 @@ public sealed class DeploymentsPageTests
 		var page = context.Render<Deployments>();
 		page.WaitForAssertion(() => Assert.Equal(3, page.FindAll(".list-group-item").Count), WaitTimeout);
 
-		Button(page, "Deploy All").Click();
+		Button(page, "Deploy all").Click();
 		Assert.Contains("2 projects? Api, Shop.", page.Find("dialog").TextContent);
 		Assert.Empty(release.Started);
 		// Api goes out; Shop is refused by origin.
@@ -47,7 +47,7 @@ public sealed class DeploymentsPageTests
 		{
 			release.Deployments = [busy, Waiting("Shop", 7, deployment => (deployment.ProjectId, deployment.DeployError) = (shop.ProjectId, "Push was rejected"))];
 		};
-		page.FindAll("dialog button").Single(button => button.TextContent.Trim() == "Deploy All").Click();
+		page.FindAll("dialog button").Single(button => button.TextContent.Trim() == "Deploy all").Click();
 
 		var notifications = context.Services.GetRequiredService<NotificationService>();
 		page.WaitForAssertion(() => Assert.Equal(2, notifications.Notifications.Count()), WaitTimeout);
@@ -64,7 +64,7 @@ public sealed class DeploymentsPageTests
 		var page = context.Render<Deployments>();
 
 		page.WaitForAssertion(() => Assert.Contains("Nothing to deploy", page.Markup), WaitTimeout);
-		Assert.DoesNotContain(page.FindAll("button"), button => button.TextContent.Trim() == "Deploy All");
+		Assert.DoesNotContain(page.FindAll("button"), button => button.TextContent.Trim() == "Deploy all");
 	}
 
 	private static AngleSharp.Dom.IElement Button(IRenderedComponent<Deployments> page, string text)

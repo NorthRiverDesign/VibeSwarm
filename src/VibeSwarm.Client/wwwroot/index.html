@@ -8,7 +8,7 @@
 
         <!-- PWA Meta Tags -->
         <meta name="application-name" content="VibeSwarm" />
-        <meta name="theme-color" content="#1a1d21" />
+        <meta name="theme-color" content="#121316" />
         <meta name="mobile-web-app-capable" content="yes" />
 
         <!-- iOS PWA Meta Tags -->
@@ -88,16 +88,22 @@
         <div id="app">
             <div class="d-flex align-items-center justify-content-center min-vh-100">
                 <div class="text-center">
-                    <div class="spinner-border fs-2xl fg-primary mb-5" role="status">
-                        <span class="visually-hidden">Loading...</span>
-                    </div>
+                    <svg class="vs-swarm fs-2xl mb-5" viewBox="0 0 24 24" role="status" aria-label="Loading">
+                        <path style="--vs-cell: 0" d="M8.7 3.3l2.6 1.5v3l-2.6 1.5l-2.6-1.5v-3z" />
+                        <path style="--vs-cell: 1" d="M15.3 3.3l2.6 1.5v3l-2.6 1.5l-2.6-1.5v-3z" />
+                        <path style="--vs-cell: 2" d="M18.6 9l2.6 1.5v3l-2.6 1.5l-2.6-1.5v-3z" />
+                        <path style="--vs-cell: 3" d="M15.3 14.7l2.6 1.5v3l-2.6 1.5l-2.6-1.5v-3z" />
+                        <path style="--vs-cell: 4" d="M8.7 14.7l2.6 1.5v3l-2.6 1.5l-2.6-1.5v-3z" />
+                        <path style="--vs-cell: 5" d="M5.4 9l2.6 1.5v3l-2.6 1.5l-2.6-1.5v-3z" />
+                        <path style="--vs-cell: 6" d="M12 9l2.6 1.5v3l-2.6 1.5l-2.6-1.5v-3z" />
+                    </svg>
                     <p class="fg-1" id="loading-message">Loading VibeSwarm...</p>
                 </div>
             </div>
         </div>
 
         <div id="blazor-error-ui"
-            style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:var(--bs-bg-body,#1a1d21);z-index:9999;padding:env(safe-area-inset-top,20px) env(safe-area-inset-right,20px) env(safe-area-inset-bottom,20px) env(safe-area-inset-left,20px);">
+            style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:var(--bs-bg-body,#121316);z-index:9999;padding:env(safe-area-inset-top,20px) env(safe-area-inset-right,20px) env(safe-area-inset-bottom,20px) env(safe-area-inset-left,20px);">
             <div class="d-flex align-items-center justify-content-center min-vh-100">
                 <div class="text-center p-7" style="max-width:400px;">
                     <div class="mb-7">
@@ -497,11 +503,14 @@
         </script>
 
         <script>
-            window.scrollToEnd = function (element) {
-                if (element) {
-                    element.scrollLeft = element.scrollWidth;
+            // A touch belongs to the element it started on, so a finger sliding over a chart would only
+            // ever tell the first column. Letting go of it here lets each column hear the finger arrive.
+            document.addEventListener('pointerdown', function (event) {
+                if (event.pointerType === 'touch' && event.target.closest && event.target.closest('.vs-chart-slot')
+                    && event.target.hasPointerCapture(event.pointerId)) {
+                    event.target.releasePointerCapture(event.pointerId);
                 }
-            };
+            });
         </script>
 
         <script>

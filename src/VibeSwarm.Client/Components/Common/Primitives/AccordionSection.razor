@@ -6,7 +6,7 @@
 	<summary class="accordion-header gap-5" @onclick="Toggle" @onclick:preventDefault="true">
 		@if (!string.IsNullOrWhiteSpace(Icon))
 		{
-			<Icon Name="@Icon" Tone="Tone.Primary" Class="flex-shrink-0" />
+			<IconTile Icon="@Icon" Tone="Tone.Primary" />
 		}
 		<span class="d-flex flex-column min-w-0 flex-grow-1">
 			@* The title wraps rather than truncates: on a phone the badge leaves it

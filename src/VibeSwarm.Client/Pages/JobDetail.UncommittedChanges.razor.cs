@@ -116,7 +116,7 @@ public partial class JobDetail : ComponentBase
 
             if (result.Success)
             {
-                NotificationService.ShowSuccess("All uncommitted changes have been discarded.", "Changes Discarded");
+                NotificationService.ShowSuccess("All uncommitted changes have been discarded.", "Changes discarded");
                 _hasUncommittedChanges = false;
                 _uncommittedDiffFiles.Clear();
                 _uncommittedCommitMessage = string.Empty;

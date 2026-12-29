@@ -367,6 +367,7 @@ public sealed class JobActivitySummarizerTests
 		Assert.DoesNotContain("opacity", lines[2].ClassName);
 		Assert.Equal("50", cut.Find("[role=progressbar]").GetAttribute("aria-valuenow"));
 		Assert.Contains("Step 3 of 4", cut.Markup);
-		Assert.NotEmpty(cut.FindAll(".spinner-border"));
+		Assert.NotEmpty(cut.FindAll(".vs-swarm"));
+		Assert.Equal("Making front-end changes…", cut.Find(".job-activity-headline .vs-working").TextContent);
 	}
 }

@@ -332,7 +332,7 @@ public sealed class ProjectDetailTabMergeTests
 		Assert.Empty(versionControl.CheckedOutBranches);
 
 		await cut.InvokeAsync(() => cut.Find("dialog").QuerySelectorAll("button")
-			.Single(button => button.TextContent.Contains("Switch Branch", StringComparison.Ordinal))
+			.Single(button => button.TextContent.Contains("Switch branch", StringComparison.Ordinal))
 			.Click());
 
 		cut.WaitForAssertion(() => Assert.Equal(["feature"], versionControl.CheckedOutBranches));

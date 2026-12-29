@@ -50,7 +50,7 @@ else
 			   OnSubmit="HandleEditUser"
 			   OnCancel="CloseEditUserModal" />
 
-<ConfirmationModal @bind-IsVisible="_showDeleteUserModal" Title="Delete User"
+<ConfirmationModal @bind-IsVisible="_showDeleteUserModal" Title="Delete user"
 				   Message="@($"Are you sure you want to delete {_selectedUser?.UserName}?")"
 				   SubMessage="This action cannot be undone." ErrorMessage="@_deleteUserError" ConfirmText="Delete"
 				   IsProcessing="@_isDeletingUser" OnConfirm="HandleDeleteUser" OnCancel="CloseDeleteUserModal" />

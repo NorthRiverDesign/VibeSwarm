@@ -5,7 +5,7 @@
 @inject IJobTemplateService JobTemplateService
 @inject NotificationService NotificationService
 
-<ModalDialog IsVisible="IsVisible" IsVisibleChanged="IsVisibleChanged" Title="Create Job" Icon="plus-circle"
+<ModalDialog IsVisible="IsVisible" IsVisibleChanged="IsVisibleChanged" Title="Create job" Icon="plus-circle"
 Size="ModalDialog.ModalSize.Large" OnClose="Close">
 <ChildContent>
 <EditForm id="@_formId" Model="@FormModel" OnValidSubmit="HandleSubmit" OnInvalidSubmit="HandleInvalidSubmit">
@@ -13,7 +13,7 @@ Size="ModalDialog.ModalSize.Large" OnClose="Close">
 <ValidationSummary class="fg-danger mb-5" />
 
 <div class="mb-7">
-<FieldLabel For="jobTemplate">Template Library <Toned Tone="Tone.Muted" Class="fw-normal">(optional)</Toned></FieldLabel>
+<FieldLabel For="jobTemplate">Template library <Toned Tone="Tone.Muted" Class="fw-normal">(optional)</Toned></FieldLabel>
 <InputGroup>
 <SelectInput TValue="Guid?" id="jobTemplate" @bind-Value="_selectedTemplateId" @bind-Value:after="HandleTemplateSelectionChanged" disabled="@_isApplyingTemplate">
 <option value="">Start from scratch...</option>
@@ -34,7 +34,7 @@ Disabled="@(_isApplyingTemplate || _isSavingTemplate)" title="Save as Template" 
 </div>
 
 <div class="mb-5">
-<PromptEditor Id="goalPrompt" Label="Goal Prompt" Value="@FormModel.GoalPrompt" ValueChanged="value => HandleGoalPromptChanged(value, context)"
+<PromptEditor Id="goalPrompt" Label="Goal prompt" Value="@FormModel.GoalPrompt" ValueChanged="value => HandleGoalPromptChanged(value, context)"
 Placeholder="Describe what you want the AI agent to accomplish..." />
 <ValidationMessage For="@(() => FormModel.GoalPrompt)" class="fg-danger small" />
 </div>
@@ -79,7 +79,7 @@ Badge="@DeliverySummary" @bind-IsOpen="_openDeliverySection">
 </Field>
 }
 
-<Field Label="Result Delivery" For="gitChangeDeliveryMode" Help="Control where the job's final changes should land after successful execution.">
+<Field Label="Result delivery" For="gitChangeDeliveryMode" Help="Control where the job's final changes should land after successful execution.">
 <SelectInput id="gitChangeDeliveryMode" @bind-Value="FormModel.GitChangeDeliveryMode">
 <option value="@GitChangeDeliveryMode.CommitToBranch">Commit to the selected branch</option>
 <option value="@GitChangeDeliveryMode.PullRequest">Create a pull request</option>
@@ -88,7 +88,7 @@ Badge="@DeliverySummary" @bind-IsOpen="_openDeliverySection">
 
 @if (FormModel.GitChangeDeliveryMode == GitChangeDeliveryMode.PullRequest)
 {
-<Field Label="Target Branch" For="targetBranch" Help="Completed work will be proposed from the source branch into this branch.">
+<Field Label="Target branch" For="targetBranch" Help="Completed work will be proposed from the source branch into this branch.">
 @if (Branches.Any(b => !b.IsRemote))
 {
 <SelectInput id="targetBranch" @bind-Value="FormModel.TargetBranch">
@@ -153,7 +153,7 @@ Badge="@InstancesSummary" @bind-IsOpen="_openInstancesSection">
 <FooterContent>
 <ModalFooterActions OnCancel="Close" Busy="@IsSaving"
 					SubmitFormId="@_formId" SubmitIcon="plus-lg"
-					SubmitText="Create Job" SubmitLoadingText="Creating..." />
+					SubmitText="Create job" SubmitLoadingText="Creating..." />
 </FooterContent>
 </ModalDialog>
 

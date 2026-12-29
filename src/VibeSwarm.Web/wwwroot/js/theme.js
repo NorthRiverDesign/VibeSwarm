@@ -1,8 +1,8 @@
 (function () {
 	const cookieName = 'VibeSwarm.ThemePreference';
 	const themeColorMap = {
-		light: '#f8f9fa',
-		dark: '#1a1d21'
+		light: '#f5f6f8',
+		dark: '#121316'
 	};
 	const mediaQuery = window.matchMedia
 		? window.matchMedia('(prefers-color-scheme: dark)')

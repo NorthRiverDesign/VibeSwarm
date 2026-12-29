@@ -18,11 +18,10 @@
         <h1 class="mb-0">Dashboard</h1>
         @if (!IsLoading)
         {
-            <Note As="p" Class="d-flex flex-wrap align-items-center gap-3 mb-0">
+            <StatusLine>
                 @if (RunningDashboardJobs.Count > 0)
                 {
-                    <span class="live-dot"></span>
-                    <Toned Tone="Tone.Success" Strong="true">@RunningDashboardJobs.Count running</Toned>
+                    <Toned Tone="Tone.Success" Strong="true"><span class="live-dot me-3"></span>@RunningDashboardJobs.Count running</Toned>
                 }
                 else
                 {
@@ -30,28 +29,42 @@
                 }
                 @foreach (var part in GetStatusParts())
                 {
-                    <Toned Tone="Tone.Faint" aria-hidden="true">·</Toned>
                     <Toned Tone="part.Tone" Strong="part.Strong">@part.Text</Toned>
                 }
-            </Note>
+            </StatusLine>
         }
     </Stack>
 
-    @if (!IsLoading)
+    @if (IsLoading)
+    {
+        <div class="row g-3" aria-hidden="true">
+            @for (var tile = 0; tile < (ShowSystemMetrics ? 6 : 4); tile++)
+            {
+                <div class="@StatTileClass"><Card Class="p-5"><SkeletonLoader Lines="4" /></Card></div>
+            }
+        </div>
+    }
+    else
     {
         var usage = BusiestLimit;
 
         <section class="row g-3" aria-label="At a glance">
             <div class="@StatTileClass">
-                <DashboardStatTile Label="Running" Value="@RunningDashboardJobs.Count.ToString(CultureInfo.InvariantCulture)"
-                                   Unit="@Pluralize(RunningDashboardJobs.Count, "job")" Note="@GetRunningNote()" />
+                <DashboardStatTile Label="Running" Icon="play-circle" Href="/jobs" IconTone="@(RunningDashboardJobs.Count > 0 ? Tone.Success : Tone.Faint)"
+                                   Value="@RunningDashboardJobs.Count.ToString(CultureInfo.InvariantCulture)"
+                                   Unit="@Pluralize(RunningDashboardJobs.Count, "job")" Note="@GetRunningNote()">
+                    <MarkStack Names="@RunningDashboardJobs.Select(item => item.Project.Name).Distinct().ToList()" Class="dashboard-spark" />
+                </DashboardStatTile>
             </div>
             <div class="@StatTileClass">
-                <DashboardStatTile Label="Queue" Value="@QueuedIdeaCount.ToString(CultureInfo.InvariantCulture)"
-                                   Unit="@Pluralize(QueuedIdeaCount, "idea")" Note="@GetQueueNote()" />
+                <DashboardStatTile Label="Queue" Icon="lightbulb" Href="/swarm" IconTone="@(QueuedIdeaCount > 0 ? Tone.Primary : Tone.Faint)"
+                                   Value="@QueuedIdeaCount.ToString(CultureInfo.InvariantCulture)"
+                                   Unit="@Pluralize(QueuedIdeaCount, "idea")" Note="@GetQueueNote()">
+                    <MarkStack Names="@QueuedProjectNames" Class="dashboard-spark" />
+                </DashboardStatTile>
             </div>
             <div class="@StatTileClass">
-                <DashboardStatTile Label="@($"Success · {GetRangeShortLabel()}")"
+                <DashboardStatTile Label="@($"Success · {GetRangeShortLabel()}")" Icon="check2-circle"
                                    Value="@(SuccessRate is int rate ? $"{rate}%" : "—")"
                                    Note="@GetSuccessNote()"
                                    Alert="@(Metrics.TotalFailedJobs > 0 ? $"{Metrics.TotalFailedJobs} failed" : null)">
@@ -60,7 +73,7 @@
                         <Inline As="span" Align="Align.End" Class="dashboard-spark" aria-hidden="true">
                             @foreach (var bucket in Metrics.Buckets)
                             {
-                                <span class="d-flex flex-column-reverse h-100">
+                                <span class="dashboard-spark-bar d-flex flex-column-reverse h-100">
                                     @if (bucket.CompletedJobs + bucket.FailedJobs == 0)
                                     {
                                         <span class="dashboard-spark-empty bg-3"></span>
@@ -77,7 +90,7 @@
                 </DashboardStatTile>
             </div>
             <div class="@StatTileClass">
-                <DashboardStatTile Label="Usage limit"
+                <DashboardStatTile Label="Usage limit" Icon="speedometer2" Href="/providers"
                                    Value="@(usage is null ? "—" : $"{usage.PercentUsed}%")"
                                    ValueTone="@(usage is null ? Tone.Default : UsageMeter.GetTextTone(usage.PercentUsed))"
                                    Unit="@(usage is null ? null : "used")"
@@ -95,17 +108,20 @@
             @if (ShowSystemMetrics)
             {
                 <div class="@StatTileClass">
-                    <DashboardStatTile Label="CPU" Value="@(SystemMetrics?.CpuPercent is double cpu ? ResourceUsageLine.FormatPercent(cpu) : "—")"
+                    <DashboardStatTile Label="CPU" Icon="cpu" IsLive="true" Value="@(SystemMetrics?.CpuPercent is double cpu ? ResourceUsageLine.FormatPercent(cpu) : "—")"
                                        Unit="@(SystemMetrics?.CpuPercent is null ? null : "used")"
                                        Note="@GetJobsShareNote(usage => usage.CpuPercent is double percent ? ResourceUsageLine.FormatPercent(percent) : null)">
-                        @SystemMeter("CPU", SystemMetrics?.CpuPercent)
+                        <Sparkline Values="@_cpuHistory" Class="dashboard-spark" />
                     </DashboardStatTile>
                 </div>
                 <div class="@StatTileClass">
-                    <DashboardStatTile Label="Memory" Value="@(SystemMetrics is null ? "—" : FormatGigabytes(SystemMetrics.MemoryUsedBytes))"
+                    <DashboardStatTile Label="Memory" Icon="memory" IsLive="true" Value="@(SystemMetrics is null ? "—" : FormatGigabytes(SystemMetrics.MemoryUsedBytes))"
                                        Unit="@(SystemMetrics is null ? null : $"of {FormatGigabytes(SystemMetrics.MemoryTotalBytes)} GB")"
                                        Note="@GetJobsShareNote(usage => ResourceUsageLine.FormatMemory(usage.MemoryBytes))">
-                        @SystemMeter("Memory", MemoryPercent)
+                        <Inline Class="dashboard-spark">
+                            <Meter Percent="@((int)Math.Round(MemoryPercent ?? 0))" Tone="UsageMeter.GetTone((int)Math.Round(MemoryPercent ?? 0))"
+                                   Label="Memory" Smooth="true" Class="flex-grow-1" />
+                        </Inline>
                     </DashboardStatTile>
                 </div>
             }
@@ -149,9 +165,12 @@
                     <GroupedList>
                         @foreach (var project in IdeasStatus.Projects.Where(p => p.TotalQueueIdeas > 0 || p.IsProcessing))
                         {
-                            <ListRow @key="project.ProjectId" Icon="lightbulb" Title="@project.ProjectName"
+                            <ListRow @key="project.ProjectId" Title="@project.ProjectName"
                                      Subtitle="@($"{project.TotalQueueIdeas} idea{(project.TotalQueueIdeas != 1 ? "s" : "")} left")"
                                      Href="@($"/projects/{project.ProjectId}")">
+                                <Leading>
+                                    <ProjectMark Name="@project.ProjectName" />
+                                </Leading>
                                 <Trailing>
                                     @if (project.HasRunningJob)
                                     {
@@ -192,13 +211,13 @@
 
                 @if (IsLoading)
                 {
-                    <LoadingSpinner />
+                    <SkeletonRows Rows="5" />
                 }
                 else if (!SortedDashboardProjects.Any())
                 {
                     <EmptyState Icon="folder" Title="No projects yet"
                                 Message="Create your first project to start running AI agent jobs.">
-                        <Button Icon="plus-lg" Text="Create Project" Size="ButtonSize.Small"
+                        <Button Icon="plus-lg" Text="Create project" Size="ButtonSize.Small"
                                       Tone="Tone.Primary"
                                       OnClick="@(() => NavigationManager.NavigateTo("/projects"))" />
                     </EmptyState>
@@ -212,25 +231,16 @@
 
                             <ListRow @key="item.Project.Id" Title="@item.Project.Name" Href="@($"/projects/{item.Project.Id}")">
                                 <Leading>
-                                    <span class="@state.DotClass"></span>
+                                    <ProjectMark Name="@item.Project.Name" Status="@state.Dot" Live="@state.IsRunning" />
                                     <span class="visually-hidden">@state.Status</span>
                                 </Leading>
                                 <Detail>
-                                    @if (state.IsRunning)
-                                    {
-                                        <Note Tone="state.Tone" Strong="state.Strong" Truncate="true" Class="d-block tabular-nums">@state.Text</Note>
-                                    }
+                                    <Note Tone="state.Tone" Truncate="true" Class="d-block tabular-nums">@state.Text</Note>
                                     @if (SystemMetrics?.GetProjectUsage(item.Project.Id) is { } projectUsage)
                                     {
                                         <ResourceUsageLine Usage="@projectUsage" />
                                     }
                                 </Detail>
-                                <Trailing>
-                                    @if (!state.IsRunning)
-                                    {
-                                        <Note Tone="state.Tone" Strong="state.Strong" Class="text-nowrap flex-shrink-0 tabular-nums">@state.Text</Note>
-                                    }
-                                </Trailing>
                             </ListRow>
                         }
                     </GroupedList>
@@ -257,13 +267,13 @@
 
                 @if (IsLoading)
                 {
-                    <LoadingSpinner />
+                    <SkeletonRows Rows="2" />
                 }
                 else if (!VisibleProviders.Any())
                 {
                     <EmptyState Icon="cpu" Title="@(HasConfiguredProviders ? "No active providers" : "No providers configured")"
                                 Message="@(HasConfiguredProviders ? "Enable a provider to show it on the dashboard." : "Connect to AI coding agents like Claude Code CLI.")">
-                        <Button Icon="plus-lg" Text="@(HasConfiguredProviders ? "Manage Providers" : "Add Provider")"
+                        <Button Icon="plus-lg" Text="@(HasConfiguredProviders ? "Manage providers" : "Add provider")"
                                       Size="ButtonSize.Small" Tone="Tone.Primary"
                                       OnClick="@(() => NavigationManager.NavigateTo("/providers"))" />
                     </EmptyState>
@@ -273,7 +283,7 @@
                     <GroupedList>
                         @foreach (var provider in VisibleProviders)
                         {
-                            <DashboardProviderRow @key="provider.Id" Name="@provider.Name" ProviderType="@provider.Type.ToString()"
+                            <DashboardProviderRow @key="provider.Id" Name="@provider.Name" ProviderType="@provider.Type"
                                                   ConnectionMode="@provider.ConnectionMode.ToString()" IsEnabled="@provider.IsEnabled"
                                                   CliVersion="@GetCliVersion(provider)" UsageSummary="@GetUsageSummary(provider.Id)"
                                                   UsageRefreshError="@GetUsageRefreshError(provider.Id)" />
@@ -285,7 +295,7 @@
     </Stack>
 </Stack>
 
-<ModalDialog @bind-IsVisible="ShowStartAllModal" Title="Start All Ideas" Icon="play-circle"
+<ModalDialog @bind-IsVisible="ShowStartAllModal" Title="Start all ideas" Icon="play-circle"
              Size="ModalDialog.ModalSize.Default" OnClose="() => ShowStartAllModal = false">
     <ChildContent>
         <p>
@@ -302,7 +312,7 @@
     </ChildContent>
     <FooterContent>
         <Button Text="Cancel" OnClick="() => ShowStartAllModal = false" Disabled="IsStartingAll" />
-        <Button Text="@(IsStartingAll ? "Starting..." : "Start Processing")" Icon="play-fill"
+        <Button Text="@(IsStartingAll ? "Starting..." : "Start processing")" Icon="play-fill"
                       Tone="Tone.Success" OnClick="OnStartAllProcessing"
                       IsLoading="IsStartingAll" Disabled="IsStartingAll" />
     </FooterContent>
@@ -312,10 +322,10 @@
     private sealed record StatusPart(string Text, Tone Tone = Tone.Default, bool Strong = false);
 
     /// <summary>
-    /// How a project row shows its last job: a dot, words for screen readers, and short trailing
-    /// text, which moves to a line of its own while the job runs, to leave its usage the width.
+    /// How a project row shows its last job: a dot on the project's mark, words for screen
+    /// readers, and the second line.
     /// </summary>
-    private sealed record ProjectRowState(string DotClass, string Status, string Text, Tone Tone, bool Strong = false, bool IsRunning = false);
+    private sealed record ProjectRowState(Tone? Dot, string Status, string Text, Tone Tone, bool IsRunning = false);
 
     /// <summary>What the page showed when last left, drawn at once on the next visit while it reloads.</summary>
     private sealed record DashboardSnapshot(
@@ -369,6 +379,8 @@
         VisibleProviders.Select(provider => (provider.Name, GetUsageSummary(provider.Id))), DateTime.UtcNow);
 
     private static readonly TimeSpan SystemMetricsInterval = TimeSpan.FromSeconds(5);
+    private const int CpuHistoryLength = 40;
+    private IReadOnlyList<double> _cpuHistory = [];
     private readonly CancellationTokenSource _systemMetricsCts = new();
     private ISystemMetricsService? _systemMetricsService;
     private SystemMetrics? SystemMetrics { get; set; }
@@ -495,10 +507,15 @@
                 try
                 {
                     SystemMetrics = await _systemMetricsService.GetAsync(cancellationToken);
+                    if (SystemMetrics.CpuPercent is double cpuPercent)
+                    {
+                        _cpuHistory = [.. _cpuHistory.TakeLast(CpuHistoryLength - 1), cpuPercent];
+                    }
                 }
                 catch (Exception) when (!cancellationToken.IsCancellationRequested)
                 {
                     SystemMetrics = null;
+                    _cpuHistory = [];
                 }
 
                 StateHasChanged();
@@ -528,14 +545,6 @@
         var gigabytes = bytes / (double)(1L << 30);
         return gigabytes.ToString(gigabytes < 100 ? "0.#" : "0", CultureInfo.InvariantCulture);
     }
-
-    private RenderFragment SystemMeter(string label, double? percent) => __builder =>
-    {
-        var value = (int)Math.Round(percent ?? 0);
-        <Inline Class="dashboard-spark">
-            <Meter Percent="value" Tone="UsageMeter.GetTone(value)" Label="@label" Class="flex-grow-1" />
-        </Inline>
-    };
 
     private static string? Pluralize(int count, string noun) => count switch
     {
@@ -588,9 +597,14 @@
             : "Nothing running";
     }
 
+    private IReadOnlyList<string> QueuedProjectNames => IdeasStatus?.Projects
+        .Where(project => project.TotalQueueIdeas > 0)
+        .Select(project => project.ProjectName)
+        .ToList() ?? [];
+
     private string GetQueueNote()
     {
-        var projects = IdeasStatus?.Projects.Count(project => project.TotalQueueIdeas > 0) ?? 0;
+        var projects = QueuedProjectNames.Count;
         return projects switch
         {
             0 => "Nothing waiting",
@@ -642,22 +656,22 @@
         if (running is not null)
         {
             var elapsed = DateTime.UtcNow - (running.Job.StartedAt ?? running.Job.CreatedAt);
-            return new ProjectRowState("live-dot", "Running", $"Running · {TokenHelper.FormatDuration(elapsed)}", Tone.Success, Strong: true, IsRunning: true);
+            return new ProjectRowState(Tone.Success, "Running", $"Running · {TokenHelper.FormatDuration(elapsed)}", Tone.Success, IsRunning: true);
         }
 
         if (item.LatestJob is not { } job)
         {
-            return new ProjectRowState("dashboard-dot dashboard-dot-empty", "No jobs yet", "No jobs yet", Tone.Faint);
+            return new ProjectRowState(null, "No jobs yet", "No jobs yet", Tone.Faint);
         }
 
         var when = (job.CompletedAt ?? job.StartedAt ?? job.CreatedAt).FormatRelativeToNow();
         return job.Status switch
         {
-            JobStatus.Completed => new ProjectRowState("dashboard-dot bg-data-success", "Last job completed", when, Tone.Muted),
+            JobStatus.Completed => new ProjectRowState(Tone.Success, "Last job completed", $"Finished {when}", Tone.Muted),
             JobStatus.Failed or JobStatus.Stalled => new ProjectRowState(
-                "dashboard-dot bg-data-danger", $"Last job {job.Status.ToString().ToLowerInvariant()}", $"{job.Status} · {when}", Tone.Danger, Strong: true),
+                Tone.Danger, $"Last job {job.Status.ToString().ToLowerInvariant()}", $"{job.Status} · {when}", Tone.Danger),
             _ => new ProjectRowState(
-                "dashboard-dot", $"Last job {job.Status.ToString().ToLowerInvariant()}", $"{job.Status} · {when}", Tone.Muted)
+                job.Status == JobStatus.Paused ? Tone.Warning : Tone.Faint, $"Last job {job.Status.ToString().ToLowerInvariant()}", $"{job.Status} · {when}", Tone.Muted)
         };
     }
 

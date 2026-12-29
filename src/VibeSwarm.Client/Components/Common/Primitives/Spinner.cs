@@ -17,6 +17,10 @@ public sealed class Spinner : ComponentBase
 	[Parameter]
 	public bool Large { get; set; }
 
+	/// <summary>The size of a <see cref="StatusMark"/>, for a list where the two take turns.</summary>
+	[Parameter]
+	public bool Mark { get; set; }
+
 	[Parameter]
 	public Tone Tone { get; set; }
 
@@ -29,7 +33,7 @@ public sealed class Spinner : ComponentBase
 	protected override void BuildRenderTree(RenderTreeBuilder builder)
 	{
 		builder.OpenElement(0, "span");
-		builder.AddAttribute(1, "class", Ui.Classes(Large ? "spinner-border fs-2xl" : "spinner-border spinner-sm", Ui.Text(Tone), Class));
+		builder.AddAttribute(1, "class", Ui.Classes(Large ? "spinner-border fs-2xl" : Mark ? "spinner-border vs-spinner-mark" : "spinner-border spinner-sm", Ui.Text(Tone), Class));
 		builder.AddAttribute(2, "role", "status");
 		builder.AddAttribute(3, "aria-label", Label);
 		builder.AddMultipleAttributes(4, Attributes);

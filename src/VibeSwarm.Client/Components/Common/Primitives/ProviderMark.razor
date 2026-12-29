@@ -1,0 +1,37 @@
+@* A coding agent's glyph on its own coloured square, the counterpart of a ProjectMark, so a provider is
+   recognisable wherever it is named: usage, profiles, connections. *@
+
+<span class="@Ui.Classes("app-project-mark", Small ? "app-mark-sm" : "app-mark-md", IsOff ? "vs-mark-off" : HueClass, Class)" title="@Type.ToString()">
+	<Icon Name="@GetIcon(Type)" />
+</span>
+
+@code {
+	[Parameter, EditorRequired]
+	public ProviderType Type { get; set; }
+
+	[Parameter]
+	public bool Small { get; set; }
+
+	/// <summary>Greys the mark of a provider that is switched off.</summary>
+	[Parameter]
+	public bool IsOff { get; set; }
+
+	[Parameter]
+	public string? Class { get; set; }
+
+	private string? HueClass => Type switch
+	{
+		ProviderType.Claude => "app-mark-copper",
+		ProviderType.Copilot => "app-mark-violet",
+		ProviderType.OpenCode => "app-mark-teal",
+		_ => null
+	};
+
+	public static string GetIcon(ProviderType type) => type switch
+	{
+		ProviderType.OpenCode => "code-slash",
+		ProviderType.Claude => "robot",
+		ProviderType.Copilot => "github",
+		_ => "cpu"
+	};
+}

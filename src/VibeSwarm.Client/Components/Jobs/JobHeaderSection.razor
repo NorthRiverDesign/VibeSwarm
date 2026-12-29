@@ -93,31 +93,31 @@
 
 	@* The status line opens the full fact list, so the header stays two lines tall until asked. *@
 	<details class="job-details">
-		<summary class="d-flex flex-wrap align-items-center column-gap-3 row-gap-1 small fg-1 cursor-pointer user-select-none">
-			<Toned Tone="StatusTone" Class="d-inline-flex align-items-center gap-1 fw-medium">
-				@if (IsRunning && !CancellationRequested)
+		<summary class="d-block cursor-pointer user-select-none">
+			<StatusLine As="span">
+				<Toned Tone="StatusTone" Class="d-inline-flex align-items-center gap-1 fw-medium">
+					@if (IsRunning && !CancellationRequested)
+					{
+						<span class="live-dot"></span>
+					}
+					else if (IsQueued)
+					{
+						<Icon Name="hourglass-split" aria-hidden="true" />
+					}
+					@StatusText
+				</Toned>
+				@if (DurationText is { } duration)
 				{
-					<span class="live-dot"></span>
+					<span title="@(ExecutionDuration.HasValue ? "Execution time" : "Running time")">@duration</span>
 				}
-				else if (IsQueued)
+				@if (!string.IsNullOrEmpty(ProviderModelDisplay))
 				{
-					<Icon Name="hourglass-split" aria-hidden="true" />
+					<span class="text-break" title="@(string.IsNullOrWhiteSpace(ProfileName) ? "Provider and model" : "Profile, then the provider and model that ran")">@ProviderModelDisplay</span>
 				}
-				@StatusText
-			</Toned>
-			@if (DurationText is { } duration)
-			{
-				<Toned Tone="Tone.Faint" aria-hidden="true">·</Toned>
-				<span title="@(ExecutionDuration.HasValue ? "Execution time" : "Running time")">@duration</span>
-			}
-			@if (!string.IsNullOrEmpty(ProviderModelDisplay))
-			{
-				<Toned Tone="Tone.Faint" aria-hidden="true">·</Toned>
-				<span class="text-break" title="@(string.IsNullOrWhiteSpace(ProfileName) ? "Provider and model" : "Profile, then the provider and model that ran")">@ProviderModelDisplay</span>
-			}
-			<span class="d-inline-flex align-items-center gap-1 fg-primary">
-				Details<Icon Name="chevron-right" Class="details-chevron small" />
-			</span>
+				<span class="d-inline-flex align-items-center gap-1 fg-primary">
+					Details<Icon Name="chevron-right" Class="details-chevron small" />
+				</span>
+			</StatusLine>
 		</summary>
 
 		<FactList Class="mt-3 p-5 bg-1 rounded-5">

@@ -1,7 +1,17 @@
 @* One profile as a grouped-list row: its name and what it runs on, opening in place for the
    details and actions. *@
 
-<ListRow Icon="@(Profile.InferenceProviderId.HasValue ? "cpu" : "person-badge")" Title="@Profile.Name" Subtitle="@Summary">
+<ListRow Title="@Profile.Name" Subtitle="@Summary">
+	<Leading>
+		@if (Profile.Provider is { } provider)
+		{
+			<ProviderMark Type="provider.Type" />
+		}
+		else
+		{
+			<IconTile Icon="@(Profile.InferenceProviderId.HasValue ? "cpu" : "person-badge")" Tone="Tone.Primary" />
+		}
+	</Leading>
 	<Trailing>
 		@if (Profile.IsProviderDefault)
 		{

@@ -3,7 +3,7 @@
 @inject NotificationService NotificationService
 
 <ModalDialog IsVisible="IsVisible" IsVisibleChanged="HandleModalVisibilityChanged"
-			 Title="@(IsEdit ? "Edit Provider" : "Add Provider")" Icon="@(IsEdit ? "pencil" : "plus-circle")"
+			 Title="@(IsEdit ? "Edit provider" : "Add provider")" Icon="@(IsEdit ? "pencil" : "plus-circle")"
 			 Size="ModalDialog.ModalSize.Default" OnClose="HandleClose">
 	<ChildContent>
 		<EditForm Model="@Provider" OnValidSubmit="HandleValidSubmit">
@@ -16,7 +16,7 @@
 				<ValidationMessage For="@(() => Provider.Name)" class="fg-danger small" />
 			</Field>
 
-			<Field Label="Provider Type" For="modal-type">
+			<Field Label="Provider type" For="modal-type">
 				<SelectInput id="modal-type" Value="Provider.Type" ValueExpression="@(() => Provider.Type)"
 							 ValueChanged="@((ProviderType value) => OnProviderTypeChanged(value))">
 					@foreach (var type in Enum.GetValues<ProviderType>())
@@ -27,7 +27,7 @@
 				<HelpText>@ProviderCapabilities.GetDescription(Provider.Type)</HelpText>
 			</Field>
 
-			<Field Label="Connection Mode" For="modal-connectionMode">
+			<Field Label="Connection mode" For="modal-connectionMode">
 				@{
 					var supportedModes = ProviderCapabilities.GetSupportedModes(Provider.Type);
 				}
@@ -53,7 +53,7 @@
 
 			@if (Provider.ConnectionMode == ProviderConnectionMode.CLI)
 			{
-				<Field Label="Executable Path (optional)" For="modal-executablePath">
+				<Field Label="Executable path (optional)" For="modal-executablePath">
 					<TextInput id="modal-executablePath" @bind-Value="Provider.ExecutablePath"
 							   placeholder="@GetExecutablePlaceholder()" />
 					<HelpText>@GetExecutableHelpText()</HelpText>
@@ -62,7 +62,7 @@
 			else if (Provider.ConnectionMode == ProviderConnectionMode.SDK)
 			{
 				<div class="mb-5">
-					<FieldLabel As="div">Connection Type</FieldLabel>
+					<FieldLabel As="div">Connection type</FieldLabel>
 					<Note As="div">
 						@ProviderCapabilities.GetConnectionTypeLabel(Provider)
 					</Note>
@@ -84,14 +84,14 @@
 							</Note>
 						}
 					</div>
-					<Field Label="API Endpoint (optional)" For="modal-apiEndpoint" Help="Leave empty to use the default Anthropic API endpoint.">
+					<Field Label="API endpoint (optional)" For="modal-apiEndpoint" Help="Leave empty to use the default Anthropic API endpoint.">
 						<TextInput id="modal-apiEndpoint" @bind-Value="Provider.ApiEndpoint"
 							placeholder="https://api.anthropic.com" />
 					</Field>
 				}
 				@if (Provider.Type == ProviderType.Copilot)
 				{
-					<Field Label="Custom API Provider (optional, BYOK)" For="modal-apiEndpoint" Help="Leave empty to use GitHub Copilot. Set a custom provider endpoint to run this SDK connection in BYOK mode.">
+					<Field Label="Custom API provider (optional, BYOK)" For="modal-apiEndpoint" Help="Leave empty to use GitHub Copilot. Set a custom provider endpoint to run this SDK connection in BYOK mode.">
 						<TextInput id="modal-apiEndpoint" @bind-Value="Provider.ApiEndpoint"
 							placeholder="https://api.openai.com/v1" />
 					</Field>
@@ -116,7 +116,7 @@
 							}
 						</HelpText>
 					</div>
-					<Field Label="Copilot CLI Path (optional)" For="modal-executablePath">
+					<Field Label="Copilot CLI path (optional)" For="modal-executablePath">
 						<TextInput id="modal-executablePath" @bind-Value="Provider.ExecutablePath"
 							placeholder="copilot or /path/to/copilot" />
 						<HelpText>The SDK communicates with Copilot CLI in server mode via JSON-RPC. Leave empty to use <code>copilot</code> from PATH.</HelpText>
@@ -142,19 +142,19 @@
 					}
 				</div>
 
-				<Field Label="API Key (optional)" For="modal-apiKey">
+				<Field Label="API key (optional)" For="modal-apiKey">
 					<TextInput id="modal-apiKey" @bind-Value="Provider.ApiKey" type="password" />
 				</Field>
 			}
 
-			<Field Label="Max Execution Time (optional)" For="modal-maxExecutionMinutes" Help="A job is stopped after working this long, and its work so far is kept. Waiting for your answer doesn't count. Leave empty for 12 hours.">
+			<Field Label="Max execution time (optional)" For="modal-maxExecutionMinutes" Help="A job is stopped after working this long, and its work so far is kept. Waiting for your answer doesn't count. Leave empty for 12 hours.">
 				<InputGroup>
 					<NumberInput id="modal-maxExecutionMinutes" @bind-Value="Provider.MaxExecutionMinutes" placeholder="720" min="1" max="10080" />
 					<InputAddon>minutes</InputAddon>
 				</InputGroup>
 				</Field>
 
-				<Field Label="Default Reasoning" For="modal-defaultReasoning">
+				<Field Label="Default reasoning" For="modal-defaultReasoning">
 					<SelectInput id="modal-defaultReasoning" @bind-Value="Provider.DefaultReasoningEffort" disabled="@(!ReasoningOptions.Any())">
 						<option value="">Use provider default behavior</option>
 						@foreach (var reasoning in ReasoningOptions)
@@ -193,19 +193,19 @@
 				{
 					<div class="mb-5 p-5 rounded bg-1">
 						<h6 class="fw-semibold mb-5">
-							<Icon Name="graph-up" Class="me-3" />Usage Limit Configuration
+							<Icon Name="graph-up" Class="me-3" />Usage limit configuration
 						</h6>
 
 						@if (Provider.Type == ProviderType.Copilot)
 						{
-							<Field Label="Monthly Premium Request Limit" For="modal-usageLimit" Help="Set your Copilot plan's monthly premium request limit (e.g., 300 for Copilot Pro, 1000 for Business). Jobs will be blocked when this limit is reached." Class="mb-3">
+							<Field Label="Monthly premium request limit" For="modal-usageLimit" Help="Set your Copilot plan's monthly premium request limit (e.g., 300 for Copilot Pro, 1000 for Business). Jobs will be blocked when this limit is reached." Class="mb-3">
 								<NumberInput id="modal-usageLimit" @bind-Value="Provider.ConfiguredUsageLimit"
 											 placeholder="300" min="1" />
 							</Field>
 						}
 						else if (Provider.Type == ProviderType.Claude)
 						{
-							<Field Label="Limit Type" For="modal-limitType" Class="mb-3">
+							<Field Label="Limit type" For="modal-limitType" Class="mb-3">
 								<SelectInput id="modal-limitType" @bind-Value="Provider.ConfiguredLimitType">
 									<option value="@UsageLimitType.None">Auto-detect from CLI</option>
 									<option value="@UsageLimitType.TokenLimit">Tokens</option>
@@ -214,7 +214,7 @@
 							</Field>
 							@if (Provider.ConfiguredLimitType != UsageLimitType.None)
 							{
-								<Field Label="@(Provider.ConfiguredLimitType == UsageLimitType.TokenLimit ? "Token Limit" : "Session Limit")" For="modal-usageLimit" Class="mb-3">
+								<Field Label="@(Provider.ConfiguredLimitType == UsageLimitType.TokenLimit ? "Token limit" : "Session limit")" For="modal-usageLimit" Class="mb-3">
 									<NumberInput id="modal-usageLimit" @bind-Value="Provider.ConfiguredUsageLimit"
 												 placeholder="Enter limit" min="1" />
 									<HelpText>
@@ -274,7 +274,7 @@
 
 				<Inline Gap="Space.Small" Align="Align.Stretch" Justify="Justify.End">
 					<Button Text="Cancel" OnClick="HandleCancel" />
-					<Button Text="@(IsSaving ? "Saving..." : (IsEdit ? "Update Provider" : "Add Provider"))" IsLoading="IsSaving" Type="submit" Tone="Tone.Primary" Disabled="@(IsSaving || ValidationErrors.Any())" />
+					<Button Text="@(IsSaving ? "Saving..." : (IsEdit ? "Update provider" : "Add provider"))" IsLoading="IsSaving" Type="submit" Tone="Tone.Primary" Disabled="@(IsSaving || ValidationErrors.Any())" />
 				</Inline>
 			</EditForm>
 		</ChildContent>

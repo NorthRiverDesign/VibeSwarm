@@ -513,7 +513,7 @@ public partial class ProjectDetail
                 Project.IdeasProcessingModelId = null;
             }
             await QueuePanelStateService.RequestRefreshAsync();
-            NotificationService.ShowInfo("Ideas auto-processing stopped.", "Processing Stopped");
+            NotificationService.ShowInfo("Ideas auto-processing stopped.", "Processing stopped");
         }
         catch (Exception ex)
         {

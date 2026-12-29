@@ -1,0 +1,19 @@
+@* A grouped list before its rows arrive: the same list with grey bars for words, so nothing moves when they do. *@
+
+<GroupedList Class="placeholder-wave" aria-hidden="true">
+	@for (var i = 0; i < Rows; i++)
+	{
+		<ListItem>
+			<span class="placeholder app-mark-md flex-shrink-0"></span>
+			<span class="flex-grow-1 min-w-0 d-flex flex-column gap-3 py-1">
+				<span class="placeholder rounded" style="width: @(i % 2 == 0 ? "46%" : "58%"); height: 0.75rem;"></span>
+				<span class="placeholder rounded" style="width: @(i % 2 == 0 ? "72%" : "64%"); height: 0.625rem;"></span>
+			</span>
+		</ListItem>
+	}
+</GroupedList>
+
+@code {
+	[Parameter]
+	public int Rows { get; set; } = 3;
+}

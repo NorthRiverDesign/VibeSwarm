@@ -1,56 +1,31 @@
 @* Git diff viewer accordion component *@
 
 <Card Class="mb-5 lg:mb-7">
-	<CardHeader>
-		<Inline Gap="Space.Small" Justify="Justify.Between" Wrap="true">
-			<Inline Gap="Space.Small" Wrap="true">
-				<Inline>
-					<Icon Name="@Icon" Class="me-3 opacity-75" />
-					<strong>@Title</strong>
-					<Badge Tone="Tone.Secondary" Class="ms-3">@DiffFiles.Count</Badge>
-				</Inline>
-				@if (IsVerifying)
-				{
-					<Badge Tone="Tone.Info">
-						<Spinner style="width: 0.75rem; height: 0.75rem;" />
-						Verifying...
-					</Badge>
-				}
-				else if (ShowVerificationStatus)
-				{
-					@if (IsVerified)
-					{
-						<Badge Tone="Tone.Success"
-							  title="Working copy matches job changes">
-							<Icon Name="check-circle" />
-							<span class="d-none sm:d-inline">Verified</span>
-						</Badge>
-					}
-					else if (IsDiverged)
-					{
-						<Badge Tone="Tone.Warning"
-							  title="Working copy has diverged from job changes">
-							<Icon Name="exclamation-triangle" />
-							<span class="d-none sm:d-inline">Diverged</span>
-						</Badge>
-					}
-				}
-				@if (IsCommitted)
-				{
-					<Badge Tone="Tone.Success"
-						  title="Changes have been committed">
-						<Icon Name="check-circle" />
-						<span class="d-none sm:d-inline">Committed</span>
-					</Badge>
-				}
-			</Inline>
-			<Inline Gap="Space.ExtraSmall" Align="Align.Stretch" Class="sm:gap-3">
-				<DiffExpandButtons Count="DiffFiles.Count" @bind-Expanded="_expandedFiles" Class="d-none sm:d-inline-flex" />
-				<Button Icon="@(IsVisible ? "eye-slash" : "eye")" Text="@(IsVisible ? "Hide" : "Show")"
-							  Size="ButtonSize.Small" HideTextOnMobile="true" OnClick="ToggleVisibility" />
-			</Inline>
-		</Inline>
-	</CardHeader>
+	<PanelHeader Icon="@Icon" Title="@Title" Count="DiffFiles.Count">
+		<ChildContent>
+			@if (IsVerifying)
+			{
+				<Badge Tone="Tone.Info" Subtle="true"><Spinner style="width: 0.75rem; height: 0.75rem;" />Verifying...</Badge>
+			}
+			else if (IsDiverged && ShowVerificationStatus)
+			{
+				<Badge Tone="Tone.Warning" Subtle="true" title="Working copy has diverged from job changes">Diverged</Badge>
+			}
+			else if (IsCommitted)
+			{
+				<Badge Tone="Tone.Success" Subtle="true" title="Changes have been committed">Committed</Badge>
+			}
+			else if (IsVerified && ShowVerificationStatus)
+			{
+				<Badge Tone="Tone.Success" Subtle="true" title="Working copy matches job changes">Verified</Badge>
+			}
+		</ChildContent>
+		<Actions>
+			<DiffExpandButtons Count="DiffFiles.Count" @bind-Expanded="_expandedFiles" Class="d-none sm:d-inline-flex" />
+			<Button Icon="@(IsVisible ? "eye-slash" : "eye")" Text="@(IsVisible ? "Hide" : "Show")"
+					Size="ButtonSize.Small" HideTextOnMobile="true" OnClick="ToggleVisibility" />
+		</Actions>
+	</PanelHeader>
 
 	@* Divergence warning *@
 	@if (IsDiverged && ShowVerificationStatus)
@@ -108,7 +83,7 @@
 	public List<DiffFile> DiffFiles { get; set; } = new();
 
 	[Parameter]
-	public string Title { get; set; } = "Git Changes";
+	public string Title { get; set; } = "Changes";
 
 	[Parameter]
 	public string Icon { get; set; } = "git";

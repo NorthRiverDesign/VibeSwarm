@@ -1,37 +1,41 @@
-@* A job's status as one glyph: a spinner while it runs, an icon otherwise. Job rows lead with it. *@
+@* A job's status as one glyph: a spinner while it runs, a filled mark otherwise. Job rows lead with it. *@
 
 @switch (Status)
 {
 	case JobStatus.Completed:
-		<Icon Name="check-circle-fill" Tone="Tone.Success" title="Completed" />
+		<StatusMark Icon="check-lg" Tone="Tone.Success" Small="Small" title="Completed" />
 		break;
 	case JobStatus.Failed:
-		<Icon Name="x-circle-fill" Tone="Tone.Danger" title="Failed" />
+		<StatusMark Icon="x-lg" Tone="Tone.Danger" Small="Small" title="Failed" />
 		break;
 	case JobStatus.Cancelled:
-		<Icon Name="slash-circle" Tone="Tone.Muted" title="Cancelled" />
+		<StatusMark Icon="slash-lg" Hollow="true" Small="Small" title="Cancelled" />
 		break;
 	case JobStatus.Started:
 	case JobStatus.Planning:
 	case JobStatus.Processing:
-		<Spinner Tone="Tone.Primary" Label="Running" title="@Status.ToString()" />
+		<Spinner Tone="Tone.Primary" Mark="@(!Small)" Label="Running" title="@Status.ToString()" />
 		break;
 	case JobStatus.New:
 	case JobStatus.Pending:
-		<Icon Name="hourglass-split" Tone="Tone.Warning" title="Queued" />
+		<StatusMark Icon="hourglass-split" Hollow="true" Small="Small" title="Queued" />
 		break;
 	case JobStatus.Paused:
-		<Icon Name="chat-dots-fill" Tone="Tone.Warning" title="Waiting for your reply" />
+		<StatusMark Icon="chat-dots-fill" Tone="Tone.Warning" Small="Small" title="Waiting for your reply" />
 		break;
 	case JobStatus.Stalled:
-		<Icon Name="exclamation-triangle-fill" Tone="Tone.Warning" title="Stalled" />
+		<StatusMark Icon="exclamation-lg" Tone="Tone.Warning" Small="Small" title="Stalled" />
 		break;
 	default:
-		<Icon Name="circle" Tone="Tone.Secondary" title="@Status.ToString()" />
+		<StatusMark Icon="dash-lg" Hollow="true" Small="Small" title="@Status.ToString()" />
 		break;
 }
 
 @code {
 	[Parameter, EditorRequired]
 	public JobStatus Status { get; set; }
+
+	/// <summary>Fits the second line of a row.</summary>
+	[Parameter]
+	public bool Small { get; set; }
 }

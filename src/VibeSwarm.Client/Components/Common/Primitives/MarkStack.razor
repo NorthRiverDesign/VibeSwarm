@@ -1,0 +1,24 @@
+@* Several projects in the space of one line: their marks, overlapping, and how many more there are. *@
+
+<span class="@Ui.Classes("vs-mark-stack d-inline-flex align-items-center", Class)" title="@string.Join(", ", Names)" aria-hidden="true">
+	@foreach (var name in Names.Take(Most))
+	{
+		<ProjectMark @key="name" Name="@name" Size="sm" />
+	}
+	@if (Names.Count > Most)
+	{
+		<Note Tone="Tone.Faint" Class="ms-1">+@(Names.Count - Most)</Note>
+	}
+</span>
+
+@code {
+	/// <summary>The projects, whose names the text beside the stack should also give.</summary>
+	[Parameter, EditorRequired]
+	public IReadOnlyList<string> Names { get; set; } = [];
+
+	[Parameter]
+	public int Most { get; set; } = 5;
+
+	[Parameter]
+	public string? Class { get; set; }
+}

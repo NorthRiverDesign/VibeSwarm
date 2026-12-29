@@ -35,7 +35,7 @@ public sealed class MergeBranchModalTests
 			return output.ToHtmlString();
 		});
 
-		Assert.Contains("Merge Branch", html);
+		Assert.Contains("Merge branch", html);
 		Assert.Contains("feature/test", html);
 		Assert.Contains("Push target branch after merging", html);
 		Assert.Contains("main", html);
@@ -91,7 +91,7 @@ public sealed class MergeBranchModalTests
 		});
 
 		Assert.Contains("manual conflict resolution", html);
-		Assert.Contains("Conflicted Files", html);
+		Assert.Contains("Conflicted files", html);
 		Assert.Contains("README.md", html);
 		Assert.Contains("Resolved content", html);
 		Assert.Contains("Resolve & Merge", html);

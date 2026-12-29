@@ -50,7 +50,7 @@ jobs can use on your behalf: a hosting panel such as Laravel Forge, a DNS provid
 Each holds an address, a username, and optionally a password, a 2FA key and an API token, all
 stored encrypted; the editor shows only whether a secret is saved. A credential isn't tied to one
 project. Tick the projects whose jobs always get it, or pick it for a single job under
-**Credentials** in **Create Job** (a job's pick replaces its project's).
+**Credentials** in **Create job** (a job's pick replaces its project's).
 
 A job given a credential sees it in a `<credentials>` block of its prompt: name, address, username
 and notes, never the password or token. They reach it as `CRED_<NAME>_URL`, `_USERNAME`,
@@ -78,13 +78,13 @@ pushed. VibeSwarm queues a job instead: it merges the release branch into the de
 branch and leaves the conflicts for a provider to resolve, and the result is committed as a
 merge only once no conflict markers remain. When that job finishes, press **Deploy** again.
 
-The **Deployments** page lists every project with changes waiting. **Deploy All** sends them all
+The **Deployments** page lists every project with changes waiting. **Deploy all** sends them all
 out, one after another, and keeps going if you close the page.
 
 Turn on **Auto-deploy** in the same settings to have a project deploy by itself:
 
 - **After jobs finish** deploys once a job has completed and the project has nothing left queued,
-  running or waiting for an answer, so a batch of jobs (or a whole Start All) ships as one release.
+  running or waiting for an answer, so a batch of jobs (or a whole Start all) ships as one release.
   Auto-pilot and swarms queue work in rounds, so theirs can ship in several.
 - **On a schedule** deploys whatever is waiting, hourly, daily or weekly, in the time zone set in
   Settings.

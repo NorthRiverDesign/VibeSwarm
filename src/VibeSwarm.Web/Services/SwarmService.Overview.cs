@@ -135,7 +135,7 @@ public sealed partial class SwarmService
 			.Where(p => p.IsEnabled)
 			.OrderByDescending(p => p.IsDefault)
 			.ThenBy(p => p.Name)
-			.Select(p => new { p.Id, p.Name })
+			.Select(p => new { p.Id, p.Name, p.Type })
 			.ToListAsync(cancellationToken);
 		var providerIds = providers.Select(p => p.Id).ToList();
 		var summaries = await _db.ProviderUsageSummaries.AsNoTracking()
@@ -187,6 +187,7 @@ public sealed partial class SwarmService
 			{
 				ProviderId = provider.Id,
 				ProviderName = provider.Name,
+				ProviderType = provider.Type,
 				PercentUsed = Math.Clamp(window.PercentUsed ?? 0, 0, 100),
 				WindowLabel = string.IsNullOrWhiteSpace(window.Label) ? DescribeWindow(window) : window.Label!,
 				ResetsAt = window.ResetTime,

@@ -2,7 +2,7 @@
    files are open, so that <DiffExpandButtons> can sit wherever its layout needs them; the folders
    an open file is in are always open. Only open files draw their diff, which can be huge. *@
 
-<GroupedList Flush="true" Class="@($"{(Framed ? "border rounded-9" : null)} {(MaxHeight != null ? "overflow-y-auto" : null)}")" style="@(MaxHeight != null ? $"max-height: {MaxHeight};" : null)">
+<GroupedList Flush="@(!Framed)" Class="@(MaxHeight != null ? "overflow-y-auto" : null)" style="@(MaxHeight != null ? $"max-height: {MaxHeight};" : null)">
 	@foreach (var row in _tree.GetRows(IsOpen))
 	{
 		if (row.Folder is { } folder)

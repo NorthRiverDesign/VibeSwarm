@@ -1,55 +1,43 @@
-@* User interaction panel for CLI agent input requests *@
+@* An agent's question, holding up its job until it is answered: the question, the answers it
+   offered as rows (a tap sends one) and a line to write another. *@
 
-<Card Class="mb-5 lg:mb-7 border-warning">
-	<CardHeader Row="true" Class="bg-warning bg-30">
-		<Icon Name="chat-left-text" Tone="Tone.Warning" Class="me-3 fs-lg" />
-		<Toned As="strong" Tone="Tone.Warning">User Input Required</Toned>
-	</CardHeader>
-	<CardBody>
-		<div class="mb-5">
-			<Note As="p" Class="mb-3">The CLI agent is asking:</Note>
-			<pre class="white-space-pre-wrap bg-1 p-5 rounded mb-0 text-break overflow-auto">@Prompt</pre>
-		</div>
-
-		@if (Choices != null && Choices.Count > 0)
-		{
-			<div class="mb-5">
-				<FieldLabel Class="small fg-1">Choose an option:</FieldLabel>
-				<div class="d-flex flex-wrap gap-3">
-					@foreach (var choice in Choices)
-					{
-						<Button Text="@choice" Tone="Tone.Primary" OnClick="() => OnSubmitChoice.InvokeAsync(choice)"
-								Disabled="@IsSubmitting" />
-					}
-				</div>
-			</div>
-		}
-
-		<div class="mb-5">
-			<FieldLabel For="interactionResponse" Class="small fg-1">
-				Or enter your response:
-			</FieldLabel>
-			<InputGroup>
-				<TextInput id="interactionResponse" @bind-Value="Response" Immediate="true"
-					   @onkeyup="HandleKeyPress" placeholder="Type your response..." disabled="@IsSubmitting" />
-				<Button Icon="send" Text="Send" IsLoading="IsSubmitting" LoadingText="Sending..." Tone="Tone.Primary" OnClick="SubmitTypedResponse"
-						Disabled="@(IsSubmitting || string.IsNullOrWhiteSpace(Response))" />
-			</InputGroup>
-		</div>
-
-		@if (!string.IsNullOrEmpty(ErrorMessage))
-		{
-			<Alert Tone="Tone.Danger" Class="mb-0" Compact="true">@ErrorMessage</Alert>
-		}
-
+<Card Class="p-5 gap-5" role="group" aria-label="The agent is asking">
+	<Inline Gap="Space.Small">
+		<StatusMark Icon="chat-dots-fill" Tone="Tone.Warning" />
+		<Note Tone="Tone.Attention" Strong="true" Class="me-auto">Waiting for your answer</Note>
 		@if (RequestedAt.HasValue)
 		{
-			<Note As="p" Class="mb-0 mt-3">
-				<Icon Name="clock" Class="me-1" />
-				Waiting since @RequestedAt.Value.FormatDateTimeShort()
-			</Note>
+			<Note Tone="Tone.Faint" title="@($"Waiting since {RequestedAt.Value.FormatDateTimeShort()}")">@RequestedAt.Value.FormatShortAge()</Note>
 		}
-	</CardBody>
+	</Inline>
+
+	<div class="white-space-pre-wrap text-break fw-medium">@Prompt</div>
+
+	@if (Choices != null && Choices.Count > 0)
+	{
+		<GroupedList Inset="true" aria-label="Answers">
+			@foreach (var (choice, index) in Choices.Select((choice, index) => (choice, index)))
+			{
+				<ListItem Gap="Space.Small" OnClick="() => OnSubmitChoice.InvokeAsync(choice)" disabled="@IsSubmitting">
+					<Chip Class="tabular-nums flex-shrink-0">@(index + 1)</Chip>
+					<span class="flex-grow-1 min-w-0 text-break">@choice</span>
+					<Icon Name="arrow-return-left" Tone="Tone.Faint" Class="flex-shrink-0" />
+				</ListItem>
+			}
+		</GroupedList>
+	}
+
+	<Inline Gap="Space.Small">
+		<TextInput id="interactionResponse" @bind-Value="Response" Immediate="true" aria-label="Your answer"
+				   @onkeyup="HandleKeyPress" placeholder="@(Choices is { Count: > 0 } ? "Something else…" : "Type your answer…")" disabled="@IsSubmitting" />
+		<Button Icon="arrow-up" IsLoading="IsSubmitting" Tone="Tone.Primary" Shape="ButtonShape.Round" Class="flex-shrink-0" OnClick="SubmitTypedResponse"
+				Disabled="@(IsSubmitting || string.IsNullOrWhiteSpace(Response))" title="Send" aria-label="Send" />
+	</Inline>
+
+	@if (!string.IsNullOrEmpty(ErrorMessage))
+	{
+		<Alert Tone="Tone.Danger" Class="mb-0" Compact="true">@ErrorMessage</Alert>
+	}
 </Card>
 
 @code {

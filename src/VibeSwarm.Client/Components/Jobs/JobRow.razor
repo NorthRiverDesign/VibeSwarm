@@ -22,7 +22,11 @@
 				{
 					<Toned Tone="Tone.Faint"> · </Toned>
 				}
-				@if (detail != null)
+				@if (detail != null && IsRunning(Job.Status))
+				{
+					<WorkingText title="@detail.Value.Text">@detail.Value.Text</WorkingText>
+				}
+				else if (detail != null)
 				{
 					<Toned Tone="detail.Value.Tone" title="@detail.Value.Text">@detail.Value.Text</Toned>
 				}
@@ -73,6 +77,8 @@
 			_ => null
 		};
 	}
+
+	private static bool IsRunning(JobStatus status) => status is JobStatus.Started or JobStatus.Planning or JobStatus.Processing;
 
 	private static string GetTimeLabel(JobSummary job) => job.Status switch
 	{

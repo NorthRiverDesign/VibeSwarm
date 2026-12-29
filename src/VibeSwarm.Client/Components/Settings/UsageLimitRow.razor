@@ -5,8 +5,10 @@
    much of each limit is used now, and how many of its jobs run at once. Opening the row edits
    them; each saves on change. Only admins change the job limit. *@
 
-<ListRow Icon="speedometer2" IconTone="@(Provider.IsEnabled ? Tone.Primary : Tone.Faint)" Title="@Provider.Name"
-		 Subtitle="@Subtitle" AttentionLine="@AttentionLine">
+<ListRow Title="@Provider.Name" Subtitle="@Subtitle" AttentionLine="@AttentionLine">
+	<Leading>
+		<ProviderMark Type="Provider.Type" IsOff="@(!Provider.IsEnabled)" />
+	</Leading>
 	<Trailing>
 		@if (!Provider.IsEnabled)
 		{

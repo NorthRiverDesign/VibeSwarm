@@ -92,4 +92,20 @@ public sealed class JobStatusSectionTests
 
 		Assert.DoesNotContain("Sign in again", cut.Markup);
 	}
+
+	[Theory]
+	[InlineData(JobStatus.Failed)]
+	[InlineData(JobStatus.Stalled)]
+	[InlineData(JobStatus.Cancelled)]
+	public void JobThatDidNotFinish_SaysWhyInFull(JobStatus status)
+	{
+		using var context = new BunitContext();
+		const string reason = "Interrupted when VibeSwarm stopped unexpectedly.\nResume the job to continue.";
+
+		var cut = context.Render<JobStatusSection>(parameters => parameters
+			.Add(section => section.Job, new Job { Status = status, ErrorMessage = reason }));
+
+		// The page shows the error only here, so none of it may go missing.
+		Assert.Contains(reason, cut.Find(".alert .white-space-pre-wrap").TextContent);
+	}
 }

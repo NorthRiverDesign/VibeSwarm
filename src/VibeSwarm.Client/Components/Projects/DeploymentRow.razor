@@ -1,8 +1,10 @@
 @* One project with changes waiting to deploy. Opens in place for what is waiting, how it
    auto-deploys and why its last deploy didn't go out, with a button to deploy just this one. *@
 
-<ListRow Icon="rocket-takeoff" IconTone="@(Deployment.CanDeploy ? Tone.Primary : Tone.Faint)"
-		 Title="@Deployment.ProjectName" Subtitle="@GetSummary()" AttentionLine="@GetAttention()">
+<ListRow Title="@Deployment.ProjectName" Subtitle="@GetSummary()" AttentionLine="@GetAttention()">
+	<Leading>
+		<ProjectMark Name="@Deployment.ProjectName" />
+	</Leading>
 	<Trailing>
 		@if (Deployment.IsDeploying)
 		{

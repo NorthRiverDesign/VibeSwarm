@@ -38,9 +38,12 @@
 							var blocked = GetBlockedReason(project);
 							var id = $"swarm-project-{project.ProjectId:N}";
 							<ListItem @key="project.ProjectId" Layout="ListItemLayout.Block">
-								<CheckField Id="@id" Value="@_selected.Contains(project.ProjectId)" ValueChanged="isOn => Toggle(project.ProjectId, isOn)" Disabled="@(blocked != null)" Class="mb-0" LabelClass="d-flex flex-column min-w-0">
-									<span class="fw-medium text-truncate">@project.Name</span>
+								<CheckField Id="@id" Value="@_selected.Contains(project.ProjectId)" ValueChanged="isOn => Toggle(project.ProjectId, isOn)" Disabled="@(blocked != null)" Class="mb-0 align-items-center" LabelClass="d-flex align-items-center gap-3 min-w-0">
+									<ProjectMark Name="@project.Name" />
+									<span class="d-flex flex-column min-w-0">
+										<span class="fw-medium text-truncate">@project.Name</span>
 										<span class="small @(blocked != null ? "fg-2" : "fg-1")">@(blocked ?? DescribeWork(project))</span>
+									</span>
 								</CheckField>
 							</ListItem>
 						}
@@ -235,7 +238,8 @@
 
 		if (project.RunningJobs + project.QueuedJobs > 0)
 		{
-			parts.Add($"{project.RunningJobs + project.QueuedJobs} jobs going");
+			var jobs = project.RunningJobs + project.QueuedJobs;
+			parts.Add(jobs == 1 ? "1 job going" : $"{jobs} jobs going");
 		}
 
 		return string.Join(" · ", parts);

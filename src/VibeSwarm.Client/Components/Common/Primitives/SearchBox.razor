@@ -2,7 +2,7 @@
 
 <div class="@Ui.Classes("position-relative", Class)" role="search">
 	<Icon Name="search" Tone="Tone.Faint" Class="position-absolute top-50 start-0 translate-middle-y ms-5 pe-none" />
-	<input id="@Id" type="search" class="form-control rounded-pill bg-2 border-0 ps-12" placeholder="@Placeholder" aria-label="@(Label ?? Placeholder)"
+	<input id="@Id" type="search" class="form-control rounded-pill ps-12" placeholder="@Placeholder" aria-label="@(Label ?? Placeholder)"
 		   @bind="Value" @bind:event="oninput" @bind:after="NotifyAsync" @attributes="Attributes" />
 </div>
 

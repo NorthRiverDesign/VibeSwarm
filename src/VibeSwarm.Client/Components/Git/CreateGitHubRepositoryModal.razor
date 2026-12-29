@@ -1,10 +1,10 @@
 @* Modal for creating a new GitHub repository from a local project *@
 
 <ModalDialog IsVisible="IsVisible" IsVisibleChanged="HandleModalVisibilityChanged"
-	Title="Create GitHub Repository" Icon="github"
+	Title="Create GitHub repository" Icon="github"
 	Size="ModalDialog.ModalSize.Default">
 	<ChildContent>
-		<Field Label="Repository Name" For="repoName" Help="The name of the new repository on GitHub.">
+		<Field Label="Repository name" For="repoName" Help="The name of the new repository on GitHub.">
 			<TextInput id="repoName" @bind-Value="_repositoryName" Immediate="true"
 				placeholder="my-project" disabled="@IsCreating" />
 		</Field>
@@ -86,7 +86,7 @@
 	</ChildContent>
 	<FooterContent>
 		<Button Text="Cancel" OnClick="HandleClose" Disabled="@IsCreating" />
-		<Button Icon="github" Text="Create Repository" IsLoading="IsCreating" LoadingText="Creating..." Tone="Tone.Primary" OnClick="HandleCreate"
+		<Button Icon="github" Text="Create repository" IsLoading="IsCreating" LoadingText="Creating..." Tone="Tone.Primary" OnClick="HandleCreate"
 			Disabled="@(IsCreating || string.IsNullOrWhiteSpace(_repositoryName))" />
 	</FooterContent>
 </ModalDialog>

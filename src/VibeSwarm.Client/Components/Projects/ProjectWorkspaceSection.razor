@@ -130,7 +130,7 @@
 					}
 					@if (!string.IsNullOrWhiteSpace(_inspection.CurrentBranch))
 					{
-						<span><Icon Name="diagram-2" Class="me-1" />@_inspection.CurrentBranch</span>
+						<span class="text-truncate max-w-100" title="@_inspection.CurrentBranch"><Icon Name="diagram-2" Class="me-1" />@_inspection.CurrentBranch</span>
 					}
 					@if (!string.IsNullOrWhiteSpace(_inspection.DetectedStack))
 					{

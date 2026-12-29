@@ -150,7 +150,7 @@ else
 			OnCancelled="HandleModalCancelled" OnClosed="HandleSkillModalClosed" />
 
 @* Delete Confirmation Modal *@
-<ConfirmationModal @bind-IsVisible="_showDeleteModal" Title="Delete Skill"
+<ConfirmationModal @bind-IsVisible="_showDeleteModal" Title="Delete skill"
 				   Message="@($"Are you sure you want to delete {_skillToDelete?.Name}?")" SubMessage="This action cannot be undone."
 				   ConfirmText="Delete" IsProcessing="_isDeleting" OnConfirm="ConfirmDelete"
 				   OnCancel="CancelDelete" />

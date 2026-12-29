@@ -50,8 +50,12 @@
                             @foreach (var item in projectItems)
                             {
                                 var flatIndex = allItems.IndexOf(item);
-                                <SearchResultRow Icon="folder" IconTone="Tone.Primary" Title="@item.Title" Subtitle="@item.Subtitle"
-                                				 Highlighted="@(_selectedIndex == flatIndex)" OnClick="() => NavigateTo(item)" OnHover="() => _selectedIndex = flatIndex" />
+                                <SearchResultRow Title="@item.Title" Subtitle="@item.Subtitle"
+                                				 Highlighted="@(_selectedIndex == flatIndex)" OnClick="() => NavigateTo(item)" OnHover="() => _selectedIndex = flatIndex">
+                                	<Leading>
+                                		<ProjectMark Name="@item.Title" />
+                                	</Leading>
+                                </SearchResultRow>
                             }
                         }
 

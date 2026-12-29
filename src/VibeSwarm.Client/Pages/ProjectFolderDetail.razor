@@ -12,20 +12,21 @@
 }
 else if (_folder == null)
 {
-	<Breadcrumb Items="@(new List<Breadcrumb.BreadcrumbItem> { new("Projects", "/projects", "folder"), new("Not Found") })" />
-	<Alert Tone="Tone.Warning" Message="Folder not found." />
+	<PageHeader Title="Folder" BackHref="/projects" BackLabel="Projects" />
+	<EmptyState Icon="folder-x" Title="Folder not found" Message="It may have been deleted. Its projects are still in the list." />
 }
 else
 {
-	<Breadcrumb Items="@(new List<Breadcrumb.BreadcrumbItem> { new("Projects", "/projects", "folder"), new(_folder.Name) })" />
+	<PageHeader Title="@_folder.Name" BackHref="/projects" BackLabel="Projects">
+		<Actions>
+			<TitleAction Icon="plus-lg" Label="Add a project" Primary="true" OnClick="() => _showAddModal = true" />
+		</Actions>
+	</PageHeader>
 
 	<Stack Gap="Space.Medium">
-		<Inline Gap="Space.Small">
-			<h1 class="mb-0 me-auto min-w-0 text-truncate">@_folder.Name</h1>
-			<TitleAction Icon="plus-lg" Label="Add a project" Primary="true" OnClick="() => _showAddModal = true" />
-		</Inline>
 
-		<Tabs Class="project-detail-tabs" role="tablist">
+		<div class="project-detail-tabs">
+		<Tabs role="tablist">
 			<Tab Active="@(_activeTab == ProjectsTab)"
 						OnClick="() => _activeTab = ProjectsTab" role="tab"
 						aria-selected="@(_activeTab == ProjectsTab ? "true" : "false")">Projects</Tab>
@@ -33,6 +34,7 @@ else
 						OnClick="() => _activeTab = ManagerTab" role="tab"
 						aria-selected="@(_activeTab == ManagerTab ? "true" : "false")">Manager</Tab>
 		</Tabs>
+		</div>
 
 		@if (_activeTab == ManagerTab)
 		{

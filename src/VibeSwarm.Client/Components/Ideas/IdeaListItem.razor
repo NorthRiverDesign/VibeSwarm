@@ -112,11 +112,11 @@
 					<RowActionsDropdown Label="More" Placement="bottom-start">
 						@if (IsRunningIdea() && Idea.JobId.HasValue)
 						{
-							<MenuItem Icon="stop-fill" Text="Stop Job" Tone="Tone.Warning" OnClick="HandleStopJob" StopPropagation="true" />
+							<MenuItem Icon="stop-fill" Text="Stop job" Tone="Tone.Warning" OnClick="HandleStopJob" StopPropagation="true" />
 							<MenuDivider />
 						}
-						<MenuItem Icon="copy" Text="Copy to Project" OnClick="HandleCopy" StopPropagation="true" />
-						<MenuItem Icon="box-arrow-right" Text="Move to Project" OnClick="HandleMove"
+						<MenuItem Icon="copy" Text="Copy to project" OnClick="HandleCopy" StopPropagation="true" />
+						<MenuItem Icon="box-arrow-right" Text="Move to project" OnClick="HandleMove"
 										Disabled="@(IsRunningIdea() || IsQueuedIdea() || Idea.JobId.HasValue)" StopPropagation="true" />
 						<MenuDivider />
 						<MenuItem Icon="trash" Text="Delete" Tone="Tone.Danger"

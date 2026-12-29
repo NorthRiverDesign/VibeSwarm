@@ -11,7 +11,7 @@
 	<Actions>
 		@if (Deployable.Count > 0)
 		{
-			<Button Icon="rocket-takeoff" Text="Deploy All" Tone="Tone.Primary" OnClick="() => Confirm(Deployable)" />
+			<Button Icon="rocket-takeoff" Text="Deploy all" Tone="Tone.Primary" OnClick="() => Confirm(Deployable)" />
 		}
 	</Actions>
 </PageHeader>
@@ -38,7 +38,7 @@ else if (_deployments.Count == 0)
 else
 {
 	<Stack As="section" Gap="Space.Small" aria-label="Waiting to deploy">
-		<SectionHeader Title="@($"Waiting to deploy · {_deployments.Count}")" />
+		<SectionHeader Title="Waiting to deploy" Count="_deployments.Count" />
 		<GroupedList>
 			@foreach (var deployment in _deployments)
 			{
@@ -48,10 +48,10 @@ else
 	</Stack>
 }
 
-<ConfirmationModal @bind-IsVisible="_showConfirm" Title="@(_confirming.Count == 1 ? $"Deploy · {_confirming[0].ProjectName}" : "Deploy All")"
+<ConfirmationModal @bind-IsVisible="_showConfirm" Title="@(_confirming.Count == 1 ? $"Deploy · {_confirming[0].ProjectName}" : "Deploy all")"
 				   Message="@GetConfirmMessage()"
 				   SubMessage="Your CI/CD ships it from there. If the branches conflict, nothing is pushed and a provider resolves the conflicts first."
-				   ConfirmText="@(_confirming.Count == 1 ? "Deploy" : "Deploy All")" Tone="Tone.Primary" IsProcessing="_isStarting" ErrorMessage="@_startError"
+				   ConfirmText="@(_confirming.Count == 1 ? "Deploy" : "Deploy all")" Tone="Tone.Primary" IsProcessing="_isStarting" ErrorMessage="@_startError"
 				   OnConfirm="StartAsync" />
 
 @code {

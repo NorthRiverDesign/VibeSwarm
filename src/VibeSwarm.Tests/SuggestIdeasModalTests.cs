@@ -74,13 +74,13 @@ public sealed class SuggestIdeasModalTests
 			return output.ToHtmlString();
 		});
 
-		Assert.Contains("Suggest Ideas", html);
+		Assert.Contains("Suggest ideas", html);
 		// One profile choice stands in for the inference switch, the provider and the model.
 		Assert.Contains("id=\"suggestIdeasProfile\"", html);
 		Assert.DoesNotContain("Use inference", html);
 		Assert.DoesNotContain("id=\"suggestIdeasProvider\"", html);
 		Assert.DoesNotContain("id=\"suggestIdeasModel\"", html);
-		Assert.Contains("Ideas to Generate", html);
+		Assert.Contains("Ideas to generate", html);
 		Assert.Contains(">4<", html);
 		Assert.Contains("id=\"suggestIdeasFocus\"", html);
 		Assert.Contains($"maxlength=\"{ValidationLimits.IdeaSuggestionFocusMaxLength}\"", html);

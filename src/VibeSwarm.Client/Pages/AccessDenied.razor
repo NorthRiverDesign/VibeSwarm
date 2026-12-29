@@ -7,7 +7,7 @@
     <div class="row justify-content-center">
         <div class="md:col-8 lg:col-6">
             <Card Class="shadow border-warning">
-                <CardHeader As="h3" Row="true" Class="gap-3 mb-0 bg-warning fg-contrast-warning"><Icon Name="shield-lock" Class="opacity-75" />Access Denied</CardHeader>
+                <CardHeader As="h3" Row="true" Class="gap-3 mb-0 bg-warning fg-contrast-warning"><Icon Name="shield-lock" Class="opacity-75" />Access denied</CardHeader>
                 <CardBody>
                 <p class="fg-body">You don't have permission to access this resource.</p>
 
@@ -24,12 +24,12 @@
                     <AuthorizeView>
                         <Authorized>
                             <p>You are currently logged in as <strong>@context.User.Identity?.Name</strong>.</p>
-                            <Button Icon="house" Text="Go to Home Page" Tone="Tone.Primary"
+                            <Button Icon="house" Text="Go to home page" Tone="Tone.Primary"
                                           OnClick="@(() => NavigationManager.NavigateTo("/"))" />
                         </Authorized>
                         <NotAuthorized>
                             <p>Please log in to continue.</p>
-                            <Button Icon="box-arrow-in-right" Text="Log In" Tone="Tone.Primary"
+                            <Button Icon="box-arrow-in-right" Text="Log in" Tone="Tone.Primary"
                                           OnClick="@(() => NavigationManager.NavigateTo($"/login?returnUrl={Uri.EscapeDataString(ReturnUrl ?? "/")}", forceLoad: true))" />
                         </NotAuthorized>
                     </AuthorizeView>

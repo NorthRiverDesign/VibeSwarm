@@ -38,7 +38,9 @@
    12. PWA Standalone Mode
    13. Design System — minimal Bootstrap extensions
    14. Touch Targets
-   15. Dashboard (command-centre grid, sparkline, chart bars), Swarm meters
+   15. Dashboard (command-centre grid, tiles, chart), Swarm meters
+   16. Surfaces (what each Bootstrap component looks like at its height)
+   17. Primitives of our own (icon tile, status mark, marks, sparkline, segmented tabs, swarm loader)
 
 ============================================ */
 
@@ -100,31 +102,63 @@
 	/* Type scale — the only five text sizes the app uses. h1–h6 and .small map onto
 	   it (section 13), so markup picks a size with an element, .small or Bootstrap's .text-xs,
 	   never with fs-* (fs-* is for icons) or a new font-size. */
-	--vs-text-title: 1.75rem;     /* page titles: h1 */
+	--vs-text-title: 1.625rem;    /* page titles: h1 */
 	--vs-text-heading: 1.0625rem; /* section, card and dialog titles: h2–h5 */
 	--vs-text-body: 1rem;         /* body copy, list rows, h6 */
 	--vs-text-small: 0.875rem;    /* second lines, meta, .small */
 	--vs-text-caption: 0.75rem;   /* eyebrows, badges, timestamps (Bootstrap's .text-xs) */
 
 	/* Neutral surfaces and text (bg-body → bg-4, fg-body → fg-4) */
-	--bs-bg-body: light-dark(#f7f8fa, #0d1117);
-	--bs-bg-1: light-dark(#eef1f5, #161b24);
-	--bs-bg-2: light-dark(#e8ecf2, #1d232e);
-	--bs-bg-3: light-dark(#e3e6ec, #242a35);
-	--bs-bg-4: light-dark(#cfd4dd, #2e3543);
-	--bs-fg-body: light-dark(#1c212b, #e7ecf3);
-	--bs-fg-1: light-dark(#3b4252, #c2c9d4);
-	--bs-fg-2: light-dark(#5f6778, #8d95a3);
-	--bs-fg-3: light-dark(#8a93a3, #656d7b);
-	--bs-fg-4: light-dark(#a9b0bd, #4b5260);
-	--bs-border-color: light-dark(#e3e6ec, #242a35);
+	--bs-bg-body: light-dark(#f5f6f8, #121316);
+	--bs-bg-1: light-dark(#f1f3f5, #202227);
+	--bs-bg-2: light-dark(#e9ebef, #272a30);
+	--bs-bg-3: light-dark(#e1e4e9, #31353c);
+	--bs-bg-4: light-dark(#cdd2da, #434852);
+	--bs-fg-body: light-dark(#191c21, #f0f2f5);
+	--bs-fg-1: light-dark(#444a55, #bcc1cb);
+	--bs-fg-2: light-dark(#5d6470, #969ca8);
+	--bs-fg-3: light-dark(#868d9a, #6d7380);
+	--bs-fg-4: light-dark(#a7adb8, #50555f);
+
+	/* Elevation. The page (bg-body) is the floor and everything on it sits at one of these
+	   heights: a surface is a panel or list raised off the page, a field is let into it, a key
+	   is a button standing on it, and an overlay floats above them all. Each height is a fill
+	   plus a shadow whose first layer is a hairline ring, so an edge reads in both themes
+	   without a drawn border. */
+	--vs-surface: light-dark(#ffffff, #1b1d21);
+	--vs-surface-field: light-dark(#f7f8fa, #15171a);
+	--vs-surface-key: light-dark(#ffffff, #2a2d33);
+	--vs-surface-overlay: light-dark(#ffffff, #202227);
+	--vs-ring: light-dark(rgba(20, 24, 36, 0.09), rgba(255, 255, 255, 0.08));
+	--vs-ring-strong: light-dark(rgba(20, 24, 36, 0.14), rgba(255, 255, 255, 0.13));
+	--vs-line: light-dark(#eceef1, #282b31);
+	--vs-shadow-raised:
+		0 0 0 1px var(--vs-ring),
+		0 1px 2px light-dark(rgba(20, 24, 36, 0.05), rgba(0, 0, 0, 0.3)),
+		0 8px 20px -12px light-dark(rgba(20, 24, 36, 0.14), rgba(0, 0, 0, 0.55));
+	--vs-shadow-key:
+		0 0 0 1px var(--vs-ring-strong),
+		0 1px 2px light-dark(rgba(20, 24, 36, 0.09), rgba(0, 0, 0, 0.35)),
+		inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.06));
+	--vs-shadow-solid:
+		0 1px 2px light-dark(rgba(20, 24, 36, 0.18), rgba(0, 0, 0, 0.4)),
+		inset 0 1px 0 rgba(255, 255, 255, 0.2);
+	--vs-ring-field: light-dark(rgba(20, 24, 36, 0.15), rgba(255, 255, 255, 0.12));
+	--vs-shadow-let-in: inset 0 1px 2px light-dark(rgba(20, 24, 36, 0.06), rgba(0, 0, 0, 0.35));
+	--vs-shadow-field: 0 0 0 1px var(--vs-ring-field), var(--vs-shadow-let-in);
+	--vs-shadow-overlay:
+		0 0 0 1px var(--vs-ring-strong),
+		0 4px 12px -2px light-dark(rgba(20, 24, 36, 0.1), rgba(0, 0, 0, 0.4)),
+		0 20px 48px -12px light-dark(rgba(20, 24, 36, 0.24), rgba(0, 0, 0, 0.7));
+
+	--bs-border-color: light-dark(#e2e5ea, #2b2e34);
 	--bs-border-color-translucent: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.08));
 	--bs-border-subtle: var(--bs-border-color);
 	--bs-border-muted: var(--bs-border-color);
 	--bs-border-body: var(--bs-border-color);
-	--bs-border-emphasized: light-dark(#cfd4dd, #2e3543);
-	--bs-link-color: light-dark(#3d5bc7, #7ea1ff);
-	--bs-link-hover-color: light-dark(#2e4aad, #a4bcff);
+	--bs-border-emphasized: light-dark(#cdd2da, #434852);
+	--bs-link-color: light-dark(#3d5bc7, #8aa6ff);
+	--bs-link-hover-color: light-dark(#2e4aad, #abc0ff);
 
 	/* Theme colours. Each theme sets its base; the tints Bootstrap uses for subtle
 	   backgrounds, emphasis text and borders are mixed from it, so they stay in the
@@ -142,58 +176,58 @@
 	--bs-info-base: light-dark(#3ca7b5, #5ec6d3);
 
 	--bs-primary-bg: light-dark(#4a6ad9, #4363e0);
-	--bs-primary-fg: light-dark(#3d5bc7, #7b97ff);
+	--bs-primary-fg: light-dark(#3d5bc7, #8aa2ff);
 	--bs-primary-fg-emphasis: color-mix(in oklab, var(--bs-primary-base) 60%, var(--bs-fg-body));
-	--bs-primary-bg-subtle: color-mix(in oklab, var(--bs-primary-base) 15%, var(--bs-bg-body));
-	--bs-primary-bg-muted: color-mix(in oklab, var(--bs-primary-base) 28%, var(--bs-bg-body));
-	--bs-primary-border: color-mix(in oklab, var(--bs-primary-base) 45%, var(--bs-bg-body));
+	--bs-primary-bg-subtle: color-mix(in oklab, var(--bs-primary-base) 15%, var(--vs-surface));
+	--bs-primary-bg-muted: color-mix(in oklab, var(--bs-primary-base) 28%, var(--vs-surface));
+	--bs-primary-border: color-mix(in oklab, var(--bs-primary-base) 45%, var(--vs-surface));
 	--bs-primary-focus-ring: color-mix(in oklab, var(--bs-primary-base) 50%, transparent);
 	--bs-primary-contrast: #fff;
 
 	--bs-success-bg: light-dark(#1f8259, #1d7a54);
-	--bs-success-fg: light-dark(#1a7550, #37c08a);
+	--bs-success-fg: light-dark(#17704b, #45c793);
 	--bs-success-fg-emphasis: color-mix(in oklab, var(--bs-success-base) 60%, var(--bs-fg-body));
-	--bs-success-bg-subtle: color-mix(in oklab, var(--bs-success-base) 15%, var(--bs-bg-body));
-	--bs-success-bg-muted: color-mix(in oklab, var(--bs-success-base) 28%, var(--bs-bg-body));
-	--bs-success-border: color-mix(in oklab, var(--bs-success-base) 45%, var(--bs-bg-body));
+	--bs-success-bg-subtle: color-mix(in oklab, var(--bs-success-base) 15%, var(--vs-surface));
+	--bs-success-bg-muted: color-mix(in oklab, var(--bs-success-base) 28%, var(--vs-surface));
+	--bs-success-border: color-mix(in oklab, var(--bs-success-base) 45%, var(--vs-surface));
 	--bs-success-focus-ring: color-mix(in oklab, var(--bs-success-base) 50%, transparent);
 	--bs-success-contrast: #fff;
 
 	--bs-warning-bg: var(--bs-warning-base);
-	--bs-warning-fg: light-dark(#8a5d0a, #e8b558);
+	--bs-warning-fg: light-dark(#85590a, #e8b558);
 	--bs-warning-fg-emphasis: color-mix(in oklab, var(--bs-warning-base) 60%, var(--bs-fg-body));
-	--bs-warning-bg-subtle: color-mix(in oklab, var(--bs-warning-base) 15%, var(--bs-bg-body));
-	--bs-warning-bg-muted: color-mix(in oklab, var(--bs-warning-base) 28%, var(--bs-bg-body));
-	--bs-warning-border: color-mix(in oklab, var(--bs-warning-base) 45%, var(--bs-bg-body));
+	--bs-warning-bg-subtle: color-mix(in oklab, var(--bs-warning-base) 15%, var(--vs-surface));
+	--bs-warning-bg-muted: color-mix(in oklab, var(--bs-warning-base) 28%, var(--vs-surface));
+	--bs-warning-border: color-mix(in oklab, var(--bs-warning-base) 45%, var(--vs-surface));
 	--bs-warning-focus-ring: color-mix(in oklab, var(--bs-warning-base) 50%, transparent);
-	--bs-warning-contrast: #1c212b;
+	--bs-warning-contrast: #191c21;
 
 	--bs-danger-bg: light-dark(#c4413f, #c23f3f);
-	--bs-danger-fg: light-dark(#b23838, #ef6a6a);
+	--bs-danger-fg: light-dark(#b23838, #f58080);
 	--bs-danger-fg-emphasis: color-mix(in oklab, var(--bs-danger-base) 60%, var(--bs-fg-body));
-	--bs-danger-bg-subtle: color-mix(in oklab, var(--bs-danger-base) 15%, var(--bs-bg-body));
-	--bs-danger-bg-muted: color-mix(in oklab, var(--bs-danger-base) 28%, var(--bs-bg-body));
-	--bs-danger-border: color-mix(in oklab, var(--bs-danger-base) 45%, var(--bs-bg-body));
+	--bs-danger-bg-subtle: color-mix(in oklab, var(--bs-danger-base) 15%, var(--vs-surface));
+	--bs-danger-bg-muted: color-mix(in oklab, var(--bs-danger-base) 28%, var(--vs-surface));
+	--bs-danger-border: color-mix(in oklab, var(--bs-danger-base) 45%, var(--vs-surface));
 	--bs-danger-focus-ring: color-mix(in oklab, var(--bs-danger-base) 50%, transparent);
 	--bs-danger-contrast: #fff;
 
 	--bs-info-bg: var(--bs-info-base);
-	--bs-info-fg: light-dark(#1d7380, #5ec6d3);
+	--bs-info-fg: light-dark(#1b6f7c, #5ec6d3);
 	--bs-info-fg-emphasis: color-mix(in oklab, var(--bs-info-base) 60%, var(--bs-fg-body));
-	--bs-info-bg-subtle: color-mix(in oklab, var(--bs-info-base) 15%, var(--bs-bg-body));
-	--bs-info-bg-muted: color-mix(in oklab, var(--bs-info-base) 28%, var(--bs-bg-body));
-	--bs-info-border: color-mix(in oklab, var(--bs-info-base) 45%, var(--bs-bg-body));
+	--bs-info-bg-subtle: color-mix(in oklab, var(--bs-info-base) 15%, var(--vs-surface));
+	--bs-info-bg-muted: color-mix(in oklab, var(--bs-info-base) 28%, var(--vs-surface));
+	--bs-info-border: color-mix(in oklab, var(--bs-info-base) 45%, var(--vs-surface));
 	--bs-info-focus-ring: color-mix(in oklab, var(--bs-info-base) 50%, transparent);
-	--bs-info-contrast: #1c212b;
+	--bs-info-contrast: #191c21;
 
 	/* Data colours for chart bars and meter fills (.bg-data-*). Graphics need 3:1, not
 	   4.5:1, against the page, panels and the meter track, so these sit between the
 	   bright bases and the darker text colours. */
-	--vs-data-primary: light-dark(#4a6ad9, #5b7cfa);
-	--vs-data-success: light-dark(#278f63, #37c08a);
+	--vs-data-primary: light-dark(#4a6ad9, #6484fb);
+	--vs-data-success: light-dark(#1c8f6e, #4bc680);
 	--vs-data-warning: light-dark(#a67214, #e8b558);
-	--vs-data-danger: light-dark(#d14848, #ef6a6a);
-	--vs-data-info: light-dark(#288b98, #5ec6d3);
+	--vs-data-danger: light-dark(#cf4232, #ec5d4b);
+	--vs-data-info: light-dark(#26848f, #5ec6d3);
 	--vs-data-violet: light-dark(#8b55d6, #b48cf2);
 
 	/* Secondary is the quiet neutral: a secondary button is a grey key, so the one
@@ -208,6 +242,10 @@
 	--bs-secondary-border: var(--bs-border-emphasized);
 	--bs-secondary-focus-ring: color-mix(in oklab, var(--bs-fg-3) 50%, transparent);
 	--bs-secondary-contrast: var(--bs-fg-body);
+
+	/* Fields and buttons share one corner, a step rounder than Bootstrap's. */
+	--bs-btn-input-bg: var(--vs-surface-field);
+	--bs-btn-input-border-radius: 0.625rem;
 
 	/* The shell scrolls inside .app-main, not the page, so the page needs no gutter. */
 	scrollbar-gutter: auto;
@@ -332,6 +370,21 @@
 		line-clamp: 8;
 	}
 
+	/* A diff's added and removed lines. The parser marks them with button-fill utilities, so
+	   these sit in the same layer to win: a wash behind text that keeps its own colour. */
+	.diff-content .diff-add {
+		background-color: color-mix(in oklab, var(--bs-success-base) 13%, transparent);
+		color: var(--bs-success-fg);
+	}
+	.diff-content .diff-del {
+		background-color: color-mix(in oklab, var(--bs-danger-base) 13%, transparent);
+		color: var(--bs-danger-fg);
+	}
+	.diff-content .diff-hunk {
+		background-color: var(--bs-bg-1);
+		color: var(--bs-fg-2);
+	}
+
 	/* Motion, Tailwind-style. Name what moves (`transition`, `transition-colors`, …), then
 	   optionally how fast (`duration-fast`, `duration-slow`; base is the default). Every one
 	   draws on the motion tokens (section 1), so reduced motion stills them all. This layer
@@ -427,16 +480,27 @@ textarea.textarea-compact {
 	min-width: 4.5rem;
 }
 
-/* A composer card is the field: its borderless textarea draws no ring inside the card, and
-   the card's border takes the focus colour instead. */
+/* A composer is the field: its borderless textarea draws no ring inside the box, and the
+   box takes it instead. Raised off the page, or let into the panel it closes. */
 .composer-card {
-	transition: border-color var(--vs-transition);
+	border-radius: 1.25rem;
+	transition: box-shadow var(--vs-duration-base) var(--vs-ease-out);
+}
+.composer-card.card {
+	--bs-card-border-radius: 1.25rem;
+}
+.composer-card-inset {
+	background: var(--vs-surface-field);
+	box-shadow: var(--vs-shadow-field);
 }
 .composer-card .form-control {
 	outline: 0;
 }
 .composer-card:has(textarea:focus) {
-	border-color: var(--bs-focus-ring-color);
+	box-shadow: var(--vs-shadow-raised), 0 0 0 3px var(--bs-focus-ring-color);
+}
+.composer-card-inset:has(textarea:focus) {
+	box-shadow: var(--vs-shadow-field), 0 0 0 3px var(--bs-focus-ring-color);
 }
 
 /* FocusOnNavigate moves focus to each new page's <h1> so screen readers announce it. The
@@ -455,11 +519,6 @@ h1:focus {
 		opacity: 0.5;
 		transform: scale(0.9);
 	}
-}
-
-/* Alert accent border, in the alert's theme colour */
-.alert[class*="theme-"] {
-	border-inline-start: 3px solid var(--bs-theme-base);
 }
 
 /* ============================================
@@ -756,22 +815,22 @@ details[open] > summary .details-chevron {
    CSS only for colors and font-family.
 ============================================ */
 .terminal-output {
-	background: #0d1117;
-	color: #e6edf3;
+	background: var(--vs-surface-field);
+	color: var(--bs-fg-body);
 	font-family: var(--bs-font-mono);
 }
 .diff-context {
-	color: #8b949e;
+	color: var(--bs-fg-2);
 }
 .diff-meta {
-	color: #8b949e;
+	color: var(--bs-fg-2);
 	font-style: italic;
 }
 /* Line-number gutter in the diffs GitDiffParser renders. */
 .diff-line-nums {
 	width: 3.5rem;
 	min-width: 3.5rem;
-	border-right: 1px solid rgba(128, 128, 128, 0.2);
+	border-right: 1px solid var(--vs-line);
 	line-height: inherit;
 }
 
@@ -800,42 +859,46 @@ details[open] > summary .details-chevron {
 	align-items: center;
 	max-width: 90%;
 }
-.chat-message-tooluse,
-.chat-message-toolresult {
-	align-self: flex-start;
-	align-items: flex-start;
-}
 
+/* The transcript reads as a page, not as a chat of equal balloons: what the user said sits
+   in a bubble on the right, the agent's words are plain text, and each tool call is one
+   compact row between them. */
 .chat-bubble {
-	border-radius: 1.25rem;
+	border-radius: 1.125rem;
 }
 .chat-message-user .chat-bubble {
-	background: var(--bs-primary-base);
-	border-bottom-right-radius: 0.25rem;
+	background: var(--bs-primary-bg-subtle);
+	color: var(--bs-fg-body);
+	border-bottom-right-radius: 0.375rem;
 }
-.chat-message-assistant .chat-bubble {
-	border-bottom-left-radius: 0.25rem;
+.chat-message-assistant {
+	max-width: 100%;
 }
-.chat-message-thinking .chat-bubble {
-	border-bottom-left-radius: 0.25rem;
+.chat-message-assistant > .chat-bubble {
+	padding: 0 0.25rem;
+	border-radius: 0;
 }
-.chat-message-system .chat-bubble {
-	background: rgba(210, 153, 34, 0.15);
-	border: 1px solid rgba(210, 153, 34, 0.3);
+/* Thinking hangs off a rail, as an aside to the work. */
+.chat-message-thinking > .chat-bubble {
+	padding: 0 0 0 1rem;
+	border-radius: 0;
+	border-inline-start: 2px solid var(--bs-border-emphasized);
+	color: var(--bs-fg-2);
 }
-.chat-message-tooluse .chat-bubble {
-	background: rgba(163, 113, 247, 0.1);
-	border: 1px solid rgba(163, 113, 247, 0.3);
+.chat-message-system > .chat-bubble {
+	border-radius: 0.75rem;
 }
-.chat-message-toolresult .chat-bubble {
-	background: rgba(63, 185, 80, 0.1);
-	border: 1px solid rgba(63, 185, 80, 0.3);
+.chat-message-tooluse,
+.chat-message-toolresult {
+	align-self: stretch;
+	max-width: 100%;
 }
 
 /* Tool code — markup uses white-space-pre-wrap + Bootstrap utilities. Tall enough that a
    command or output reads without a cramped inner scroll; only a long heredoc scrolls. */
 .chat-tool-code {
-	background: rgba(0, 0, 0, 0.2);
+	background: var(--vs-surface-field);
+	box-shadow: inset 0 0 0 1px var(--vs-ring);
 	font-family: var(--bs-font-mono);
 	max-height: 40dvh;
 }
@@ -873,7 +936,38 @@ details[open] > summary .details-chevron {
 	word-break: normal;
 }
 
+/* A tool call is one line: what the agent did and, on a chip, to what. It opens under a rail
+   in line with its icon. A run of calls folds into one line the same way. */
+.chat-tool-call > summary,
+.chat-tool-group > summary {
+	min-height: 2rem;
+	padding: 0.25rem;
+	border-radius: 0.5rem;
+	list-style: none;
+}
+@media (hover: hover) {
+	.chat-tool-call > summary:hover,
+	.chat-tool-group > summary:hover {
+		background: var(--bs-bg-1);
+	}
+}
+/* The title says what happened, so its chip gives way first. */
+.chat-tool-title:has(+ .vs-chip) {
+	flex-shrink: 0;
+	max-width: 75%;
+}
+.chat-tool-body,
+.chat-tool-list {
+	margin-inline-start: 0.75rem;
+	padding-inline-start: 1rem;
+	border-inline-start: 1px solid var(--bs-border-color);
+}
+.chat-tool-body {
+	margin-block: 0.25rem 0.5rem;
+}
+
 /* Tool calls and the job status line are <summary> rows with their own chevron. */
+.chat-tool-group > summary::-webkit-details-marker,
 .chat-tool-call > summary::-webkit-details-marker,
 .job-details > summary::-webkit-details-marker {
 	display: none;
@@ -898,6 +992,8 @@ details[open] > summary .details-chevron {
    scrolls under it. Page content keeps to .main-content's padding, so nothing shows beside it. */
 .job-nav-bar {
 	background: var(--bs-bg-body);
+	/* A surface's ring sits a pixel outside it, so the bar covers that pixel too. */
+	box-shadow: 0 0 0 1px var(--bs-bg-body);
 }
 
 /* Phones scroll the transcript with the page, so the session tabs (Activity, Messages, ⋯) pin
@@ -908,36 +1004,10 @@ details[open] > summary .details-chevron {
 		position: sticky;
 		top: var(--vs-job-nav-height);
 		z-index: calc(var(--bs-z-sticky) - 1);
+		background: var(--vs-surface);
 	}
 	.job-nav-bar {
 		min-height: var(--vs-job-nav-height);
-	}
-}
-
-/* Typing indicator dots (iMessage style) */
-.typing-dot {
-	width: 8px;
-	height: 8px;
-	background: var(--bs-fg-1);
-	border-radius: 50%;
-	animation: typing-bounce 1.4s ease-in-out infinite;
-}
-.typing-dot:nth-child(2) {
-	animation-delay: 0.2s;
-}
-.typing-dot:nth-child(3) {
-	animation-delay: 0.4s;
-}
-@keyframes typing-bounce {
-	0%,
-	60%,
-	100% {
-		transform: translateY(0);
-		opacity: 0.4;
-	}
-	30% {
-		transform: translateY(-5px);
-		opacity: 1;
 	}
 }
 
@@ -1045,6 +1115,7 @@ details[open] > summary .details-chevron {
 }
 .vs-dialog-sticky-actions {
 	background: var(--bs-dialog-bg, var(--bs-bg-body));
+	box-shadow: 0 0 0 1px var(--bs-dialog-bg, var(--bs-bg-body));
 	/* The bar sticks to the dialog body's content edge, which leaves the body's own
 	   bottom padding as a strip the form scrolls through. Offset the bar over that
 	   strip and pad the buttons back up, clear of the home indicator. */
@@ -1088,6 +1159,11 @@ details[open] > summary .details-chevron {
 	}
 }
 
+/* Its one field is what the palette is for, so the panel needs no ring inside it. */
+.vs-search-dialog .form-control {
+	outline: 0;
+}
+
 .directory-list {
 	max-height: 50vh;
 }
@@ -1123,8 +1199,7 @@ details[open] > summary .details-chevron {
 .toast-container .toast {
 	min-width: 280px;
 	max-width: 350px;
-	border-left-width: 4px;
-	animation: slideInRight 0.3s ease-out;
+	animation: slideInRight 0.3s var(--vs-ease-out);
 }
 @keyframes slideInRight {
 	from {
@@ -1258,9 +1333,6 @@ details[open] > summary .details-chevron {
 
 	.chat-message {
 		max-width: 95%;
-	}
-	.chat-bubble {
-		padding: 0.5rem 0.75rem;
 	}
 
 	/* A full-screen dialog slides up from the bottom, as an iOS sheet does. Only a
@@ -1471,8 +1543,9 @@ details[open] > summary .details-chevron {
    replacing Bootstrap's six heading sizes (and its fluid h1) with three. */
 h1, .h1 {
 	font-size: var(--vs-text-title);
-	font-weight: 700;
-	line-height: 1.15;
+	font-weight: 650;
+	letter-spacing: -0.02em;
+	line-height: 1.2;
 }
 h2, .h2, h3, .h3, h4, .h4, h5, .h5 {
 	font-size: var(--vs-text-heading);
@@ -1491,13 +1564,17 @@ small, .small {
 	font-size: var(--vs-text-heading);
 }
 
-/* Section eyebrow — caption-size uppercase tracking-wide label */
+/* Section eyebrow — a caption-size label over a value or a block of text. As a heading it
+   names a section of the page, so it steps up to small text in the body colour. */
 .text-eyebrow {
 	font-size: var(--vs-text-caption);
-	font-weight: 600;
-	text-transform: uppercase;
-	letter-spacing: 0.08em;
+	font-weight: 500;
 	color: var(--bs-fg-2);
+}
+h2.text-eyebrow {
+	font-size: var(--vs-text-small);
+	font-weight: 600;
+	color: var(--bs-fg-body);
 }
 
 /* Rows that open or link read as content, not as dimmed controls: Bootstrap 6 tints
@@ -1512,22 +1589,12 @@ small, .small {
 	padding-inline-start: calc(var(--bs-list-group-item-padding-x) + var(--vs-tree-depth, 0) * 1rem);
 }
 
-/* Cards and accordions round like the grouped lists (rounded-9), so the few left
-   read as the same surface. */
-.card {
-	--bs-card-border-radius: var(--bs-radius-9);
-}
-.accordion {
-	--bs-accordion-border-radius: var(--bs-radius-9);
-	--bs-accordion-bg: transparent;
-	--bs-accordion-btn-bg: transparent;
-	--bs-accordion-active-bg: var(--bs-primary-bg-subtle);
-}
-
 /* ── Job status stepper — a reached step's marker shows a status glyph instead of its
    number (Bootstrap Icons check-lg, hourglass-split, x-lg). ── */
 .stepper:has(.stepper-item-done, .stepper-item-current, .stepper-item-failed) {
-	--bs-stepper-size: 1.5rem;
+	--bs-stepper-size: 1.375rem;
+	--bs-stepper-font-size: var(--vs-text-caption);
+	--bs-stepper-bg: var(--bs-bg-3);
 }
 .stepper-item-done::before,
 .stepper-item-current::before,
@@ -1542,7 +1609,11 @@ small, .small {
 /* ── Project marks (gradient — no Bootstrap equivalent) ── */
 
 .app-project-mark {
-	background: linear-gradient(135deg, #4c7fe3, #2d55a8);
+	background: linear-gradient(145deg, var(--vs-mark-from, #5b7cfa), var(--vs-mark-to, #3a4fc4));
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.28),
+		inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+		0 1px 3px rgba(0, 0, 0, 0.25);
 	color: #fff;
 	font-family: var(--bs-font-mono);
 	font-weight: 700;
@@ -1551,6 +1622,16 @@ small, .small {
 	place-items: center;
 	flex: none;
 }
+
+/* Each project keeps one of these for good: ProjectMark picks it from the name, so a project
+   is found by its colour before its initials are read. White reads 4.5:1 where they sit. */
+.app-mark-violet { --vs-mark-from: #8b5cf0; --vs-mark-to: #6233bd; }
+.app-mark-orchid { --vs-mark-from: #c44fb8; --vs-mark-to: #8e2f88; }
+.app-mark-rose { --vs-mark-from: #d9557a; --vs-mark-to: #a32c52; }
+.app-mark-copper { --vs-mark-from: #c8682c; --vs-mark-to: #94430f; }
+.app-mark-moss { --vs-mark-from: #3f8f5f; --vs-mark-to: #1f6540; }
+.app-mark-teal { --vs-mark-from: #26899a; --vs-mark-to: #125c6b; }
+.app-mark-slate { --vs-mark-from: #5f7088; --vs-mark-to: #3d4a5e; }
 
 /* Mark sizes — use one of these with .app-project-mark or the navbar's app icon <img>. The
    glyph sizes scale with each box; they are part of the mark, not the type scale. */
@@ -1590,10 +1671,15 @@ small, .small {
 	--bs-nav-link-padding-y: 0.4375rem;
 	--bs-nav-link-padding-x: 0.625rem;
 	--bs-nav-link-hover-color: var(--bs-fg-body);
+	--bs-nav-link-color: var(--bs-fg-1);
 	--bs-nav-link-hover-bg: var(--bs-bg-2);
 	--bs-nav-link-active-color: var(--bs-fg-body);
-	--bs-nav-link-active-bg: var(--bs-primary-bg-subtle);
+	--bs-nav-link-active-bg: var(--vs-surface-key);
 	font-size: var(--vs-text-small);
+}
+.vs-side-nav .nav-link.active {
+	box-shadow: var(--vs-shadow-key);
+	font-weight: 500;
 }
 .vs-side-nav .nav-link > i {
 	width: 18px;
@@ -1685,17 +1771,37 @@ small, .small {
 	}
 }
 
-/* Bars in a number tile: one per bucket, completed below failed. */
+/* The small graphic in a number tile. All four kinds share a height, so the notes below them line up. */
 .dashboard-spark {
 	height: 1.75rem;
 	gap: 2px;
 }
-.dashboard-spark > span {
+/* Bars, one per bucket: completed below failed. */
+.dashboard-spark-bar {
 	flex: 1 1 0;
+	gap: 1px;
 	min-width: 0;
+}
+.dashboard-spark-bar > span {
+	border-radius: 1.5px;
+	transition: height var(--vs-duration-slow) var(--vs-ease-out);
 }
 .dashboard-spark-empty {
 	height: 2px;
+}
+/* A page, and whatever replaces its placeholders, fades in rather than snapping. */
+.main-content > * {
+	animation: vs-fade var(--vs-duration-base) var(--vs-ease-out);
+}
+@keyframes vs-fade {
+	from {
+		opacity: 0;
+	}
+}
+
+/* A figure that has just changed. */
+.vs-figure {
+	animation: job-activity-rise var(--vs-duration-slow) var(--vs-ease-out);
 }
 
 /* A chart legend's colour key. */
@@ -1706,36 +1812,185 @@ small, .small {
 	flex: none;
 }
 
-/* A project's last job: filled when one ran, an empty ring when none has. */
-.dashboard-dot {
-	width: 8px;
-	height: 8px;
-	border-radius: 50%;
-	background: var(--bs-fg-2);
+/* ── The chart ── Axis, plot and labels share one grid, so every column sits over its name. */
+.vs-chart {
+	--vs-chart-height: 12.25rem;
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	column-gap: 0.5rem;
+	row-gap: 0.5rem;
+	transition: opacity var(--vs-duration-slow) var(--vs-ease-out);
+}
+.vs-chart-stale {
+	opacity: 0.55;
+}
+.vs-chart-empty {
+	min-height: 14rem;
+}
+.vs-chart-axis,
+.vs-chart-labels {
+	font-size: var(--vs-text-caption);
+	line-height: 1;
+	color: var(--bs-fg-2);
+	font-variant-numeric: tabular-nums;
+}
+/* Pulled out by half a line, so each number is centred on its rule. */
+.vs-chart-axis {
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	align-items: flex-end;
+	margin-block: -0.5em;
+}
+.vs-chart-axis > span {
+	animation: vs-fade var(--vs-duration-slow) var(--vs-ease-out);
+}
+.vs-chart-plot,
+.vs-chart-labels {
+	display: grid;
+	grid-template-columns: repeat(var(--vs-chart-count), minmax(0, 1fr));
+}
+.vs-chart-plot {
+	position: relative;
+	height: var(--vs-chart-height);
+}
+.vs-chart-labels {
+	grid-column: 2;
+	min-height: 1em;
+}
+/* A name may be wider than its column; the ones next to it are blank. */
+.vs-chart-labels > span {
+	display: flex;
+	justify-content: center;
+	white-space: nowrap;
+}
+.vs-chart-grid {
+	position: absolute;
+	inset-inline: 0;
+	height: 1px;
+	background: var(--vs-line);
+}
+/* The column is the target, not the bar: a short bar is as easy to pick as a tall one. */
+.vs-chart-slot {
+	position: relative;
+	display: flex;
+	flex-direction: column-reverse;
+	align-items: center;
+	gap: 2px;
+	min-width: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	touch-action: pan-y;
+}
+.vs-chart-slot::before {
+	content: "";
+	position: absolute;
+	inset: 0 1px;
+	border-radius: 0.375rem;
+	background: var(--bs-bg-2);
+	opacity: 0;
+	transition: opacity var(--vs-duration-fast) var(--vs-ease-out);
+}
+.vs-chart-slot.is-active::before {
+	opacity: 1;
+}
+.vs-chart-slot:focus-visible {
+	outline: 0;
+}
+.vs-chart-slot:focus-visible::before {
+	box-shadow: 0 0 0 2px var(--bs-focus-ring-color);
+}
+.vs-chart-bar {
+	position: relative;
 	flex: none;
+	width: min(62%, 1.5rem);
+	background: var(--vs-chart-primary);
+	animation: vs-chart-grow var(--vs-chart-duration) var(--vs-ease-out) backwards;
+	animation-delay: var(--vs-chart-delay);
+	transition:
+		height var(--vs-chart-duration) var(--vs-ease-out) var(--vs-chart-delay),
+		background-color var(--vs-duration-slow) var(--vs-ease-out),
+		opacity var(--vs-duration-base) var(--vs-ease-out);
+	--vs-chart-duration: calc(var(--vs-duration-slow) * 1.8);
+	--vs-chart-delay: calc(var(--vs-duration-slow) * var(--vs-chart-index) / var(--vs-chart-count) * 0.7);
 }
-.dashboard-dot-empty {
-	background: transparent;
-	box-shadow: inset 0 0 0 1.5px var(--bs-fg-2);
+.vs-chart-bar-secondary {
+	background: var(--vs-chart-secondary);
 }
-
-/* Chart bars are HTML inside each bar's button, so they keep their width however far
-   the chart stretches; the SVG behind them only draws the grid. */
-.dashboard-chart-bar {
-	width: min(60%, 2.5rem);
-	border-radius: 0.25rem;
-	flex: none;
+/* Rounded at the end the value reaches, square where it stands. */
+.vs-chart-bar-end {
+	border-start-start-radius: 4px;
+	border-start-end-radius: 4px;
 }
-.dashboard-chart-slot[aria-pressed="true"] .dashboard-chart-bar {
-	outline: 2px solid var(--bs-fg-body);
-	outline-offset: 1px;
+/* The column being read stands out by the others stepping back. */
+.vs-chart-plot:has(> .is-active) > .vs-chart-slot:not(.is-active) > .vs-chart-bar {
+	opacity: 0.4;
 }
-@media (hover: hover) {
-	.dashboard-chart-slot:hover .dashboard-chart-bar {
-		filter: brightness(1.08);
+.vs-chart-reference {
+	position: absolute;
+	inset-inline: 0;
+	border-block-start: 1.5px dashed var(--bs-border-emphasized);
+	pointer-events: none;
+	transition: bottom var(--vs-duration-slow) var(--vs-ease-out);
+	animation: vs-fade var(--vs-duration-slow) var(--vs-ease-out);
+}
+.vs-chart-reference > span {
+	position: absolute;
+	inset-inline-start: 0;
+	inset-block-end: 3px;
+	padding: 0.125rem 0.375rem;
+	border-radius: 0.375rem;
+	background: color-mix(in oklab, var(--vs-surface) 85%, transparent);
+	font-size: var(--vs-text-caption);
+	line-height: 1.2;
+	color: var(--bs-fg-1);
+	transition: opacity var(--vs-duration-base) var(--vs-ease-out);
+}
+.vs-chart-plot:has(> .is-active) > .vs-chart-reference > span {
+	opacity: 0;
+}
+/* The readout: one card that glides from column to column and stays inside the plot. */
+.vs-chart-tip {
+	--vs-chart-tip-width: 10.5rem;
+	position: absolute;
+	z-index: 2;
+	inset-inline-start: clamp(0rem, var(--vs-chart-x) - var(--vs-chart-tip-width) / 2, 100% - var(--vs-chart-tip-width));
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+	width: var(--vs-chart-tip-width);
+	padding: 0.5rem 0.75rem;
+	border-radius: 0.75rem;
+	background: var(--vs-surface-overlay);
+	box-shadow: var(--vs-shadow-overlay);
+	font-size: var(--vs-text-small);
+	line-height: 1.35;
+	white-space: nowrap;
+	pointer-events: none;
+	transition:
+		inset-inline-start var(--vs-duration-base) var(--vs-ease-out),
+		bottom var(--vs-duration-base) var(--vs-ease-out);
+	animation: job-activity-rise var(--vs-duration-base) var(--vs-ease-out);
+}
+.vs-chart-key::before {
+	content: "";
+	display: inline-block;
+	width: 0.625rem;
+	height: 0.1875rem;
+	margin-inline-end: 0.5rem;
+	border-radius: 1px;
+	vertical-align: 0.25em;
+	background: var(--vs-chart-primary);
+}
+.vs-chart-key-secondary::before {
+	background: var(--vs-chart-secondary);
+}
+@keyframes vs-chart-grow {
+	from {
+		height: 0;
 	}
 }
-
 /* Scheduler calendar: a day lights up under the finger and stays tinted while it's the one
    listed below the grid. The dot row keeps its height on empty days so the weeks line up. */
 .schedule-calendar-day {
@@ -1777,6 +2032,600 @@ small, .small {
 }
 .swarm-run-bar > span {
 	min-width: 4px;
+}
+
+/* ============================================
+   16. SURFACES
+   Bootstrap paints every component with the page colour and draws a border round it. Here
+   each takes the fill and shadow of its height (section 1), through Bootstrap's own tokens
+   wherever it has one. The shadow's ring replaces the border, so the border goes
+   transparent and stays free for a utility such as border-warning.
+============================================ */
+
+/* ── Raised: cards, grouped lists, accordions ── */
+.card {
+	--bs-card-bg: var(--vs-surface);
+	--bs-card-cap-bg: transparent;
+	--bs-card-border-color: transparent;
+	--bs-card-border-radius: var(--bs-radius-9);
+	--bs-card-box-shadow: var(--vs-shadow-raised);
+}
+.card > .card-header {
+	border-bottom: 1px solid var(--vs-line);
+}
+.card > .card-footer {
+	border-top: 1px solid var(--vs-line);
+}
+
+.list-group {
+	--bs-list-group-bg: var(--vs-surface);
+	--bs-list-group-disabled-bg: var(--vs-surface);
+	--bs-list-group-border-color: var(--vs-line);
+	--bs-list-group-active-bg: var(--bs-primary-bg-subtle);
+	--bs-list-group-active-color: var(--bs-fg-body);
+	--bs-list-group-active-border-color: transparent;
+}
+.list-group:not(.list-group-flush) {
+	box-shadow: var(--vs-shadow-raised);
+}
+.list-group:not(.list-group-flush) > .list-group-item {
+	border-inline-color: transparent;
+}
+.list-group:not(.list-group-flush) > .list-group-item:first-child {
+	border-block-start-color: transparent;
+}
+.list-group:not(.list-group-flush) > .list-group-item:last-child {
+	border-block-end-color: transparent;
+}
+/* A list inside a panel is part of it, not a second panel on top. */
+:is(.card, .menu, .accordion-body) > .list-group {
+	--bs-list-group-bg: transparent;
+	box-shadow: none;
+}
+/* Unless the panel leaves room around it: then the list is let in, like a field. */
+.card > .list-group.vs-inset {
+	--bs-list-group-bg: var(--vs-surface-field);
+	box-shadow: var(--vs-shadow-field);
+}
+
+.accordion {
+	--bs-accordion-bg: transparent;
+	--bs-accordion-btn-bg: transparent;
+	--bs-accordion-active-bg: transparent;
+	--bs-accordion-border-color: var(--vs-line);
+	--bs-accordion-border-radius: var(--bs-radius-9);
+	background: var(--vs-surface);
+	border-radius: var(--bs-radius-9);
+	box-shadow: var(--vs-shadow-raised);
+}
+.accordion > .accordion-item {
+	border-inline-color: transparent;
+}
+.accordion > .accordion-item:first-of-type {
+	border-block-start-color: transparent;
+}
+.accordion > .accordion-item:last-of-type {
+	border-block-end-color: transparent;
+}
+
+/* ── Let in: fields, meters ── A field keeps Bootstrap's border as its ring. */
+.form-control {
+	--bs-control-border-color: var(--vs-ring-field);
+	--bs-control-border-radius: var(--bs-btn-input-border-radius);
+	--bs-control-box-shadow: var(--vs-shadow-let-in);
+}
+.input-group-text {
+	--bs-input-group-addon-border-color: var(--vs-ring-field);
+	--bs-input-group-addon-bg: var(--bs-bg-1);
+}
+/* An empty box is all border, so it has to be seen: 3:1 on every surface. */
+.check:not(.is-valid, .is-invalid) {
+	--bs-check-border-color: var(--bs-fg-3);
+}
+.radio:not(.is-valid, .is-invalid) {
+	--bs-radio-border-color: var(--bs-fg-3);
+}
+.progress {
+	--bs-progress-bg: var(--bs-bg-2);
+	--bs-progress-border-radius: 50rem;
+}
+.progress > .progress-bar {
+	border-radius: inherit;
+}
+.switch {
+	--bs-switch-border-color: transparent;
+	--bs-switch-indicator-bg: #fff;
+}
+
+/* ── Standing on it: buttons ── A solid button is a key with light along its top edge. The
+   secondary one is the same key in the surface's colour, so a row of actions reads as keys
+   with one of them lit. */
+:is(.btn, .btn-link, .btn-icon, .btn-solid, .btn-outline, .btn-subtle, .btn-text) {
+	--bs-btn-border-radius: var(--bs-btn-input-border-radius);
+	--bs-btn-font-weight: 500;
+}
+.btn-sm:is(.btn-solid, .btn-outline, .btn-subtle, .btn-text) {
+	--bs-btn-border-radius: 0.5rem;
+}
+.btn-link {
+	--bs-btn-disabled-bg: transparent;
+}
+/* The shadow's ring is the edge; a border would push its inner lines off it. */
+.btn-solid,
+.btn-outline {
+	--bs-btn-border-width: 0px;
+}
+.btn-solid {
+	box-shadow: var(--vs-shadow-solid);
+}
+.btn-solid.theme-secondary {
+	--bs-btn-bg: var(--vs-surface-key);
+	--bs-btn-hover-bg: light-dark(var(--bs-bg-1), var(--bs-bg-3));
+	--bs-btn-active-bg: var(--bs-bg-2);
+	--bs-btn-disabled-bg: var(--vs-surface-key);
+	box-shadow: var(--vs-shadow-key);
+}
+/* A warning is something to notice on the way to the primary action, not a second one. */
+.btn-solid.theme-warning {
+	--bs-btn-bg: var(--bs-warning-bg-subtle);
+	--bs-btn-hover-bg: var(--bs-warning-bg-muted);
+	--bs-btn-active-bg: var(--bs-warning-bg-muted);
+	--bs-btn-disabled-bg: var(--bs-warning-bg-subtle);
+	--bs-btn-color: var(--bs-warning-fg);
+	--bs-btn-hover-color: var(--bs-warning-fg);
+	--bs-btn-active-color: var(--bs-warning-fg);
+	--bs-btn-disabled-color: var(--bs-warning-fg);
+	box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--bs-warning-base) 28%, transparent);
+}
+.btn-outline {
+	--bs-btn-hover-bg: var(--bs-theme-bg-subtle);
+	box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--bs-theme-base) 38%, transparent);
+}
+.btn-outline.theme-secondary {
+	box-shadow: inset 0 0 0 1px var(--vs-ring-strong);
+}
+/* The chosen one of a set of options. */
+.btn-outline.theme-secondary:is(.active, .btn-check:has(input:checked)) {
+	--bs-btn-active-bg: var(--bs-primary-bg-subtle);
+	--bs-btn-active-color: var(--bs-fg-body);
+	box-shadow: inset 0 0 0 1px var(--bs-primary-border);
+}
+/* Bootstrap's close glyph is a filled plate with a cross cut out of it; here it is the cross. */
+.btn-close {
+	--bs-btn-close-icon: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath d='M3.65 2.94 8 7.29l4.35-4.35a.5.5 0 0 1 .7.71L8.71 8l4.35 4.35a.5.5 0 0 1-.71.7L8 8.71l-4.35 4.35a.5.5 0 0 1-.7-.71L7.29 8 2.94 3.65a.5.5 0 0 1 .71-.7z'/%3e%3c/svg%3e");
+	--bs-btn-close-opacity: 0.65;
+	--bs-btn-close-hover-opacity: 1;
+}
+.btn-group > :is(.btn-solid, .btn-outline) + :is(.btn-solid, .btn-outline) {
+	margin-inline-start: 1px;
+}
+
+/* ── Above it all: menus, dialogs, toasts ── */
+.menu {
+	--bs-menu-bg: var(--vs-surface-overlay);
+	--bs-menu-border-color: var(--vs-ring-strong);
+	--bs-menu-box-shadow: var(--vs-shadow-overlay);
+	--bs-menu-padding-x: 0.375rem;
+	--bs-menu-padding-y: 0.375rem;
+	--bs-menu-border-radius: 0.875rem;
+	--bs-menu-item-hover-bg: var(--bs-bg-2);
+	--bs-menu-divider-bg: var(--vs-line);
+}
+.menu-header {
+	font-size: var(--vs-text-caption);
+	font-weight: 500;
+}
+.dialog {
+	--bs-dialog-bg: light-dark(#fbfbfc, #17191c);
+	--bs-dialog-border-color: transparent;
+	--bs-dialog-border-radius: 1.125rem;
+	--bs-dialog-box-shadow: var(--vs-shadow-overlay);
+	--bs-dialog-header-border-color: var(--vs-line);
+	--bs-dialog-footer-border-color: var(--vs-line);
+}
+.toast {
+	--bs-toast-bg: var(--vs-surface-overlay);
+	--bs-toast-border-color: transparent;
+	--bs-toast-border-radius: 1rem;
+	--bs-toast-box-shadow: var(--vs-shadow-overlay);
+}
+/* The glyph says what kind it is, so the header keeps the panel's fill and runs into the body. */
+.toast > .toast-header {
+	padding-block-end: 0;
+	border: 0;
+	background: transparent;
+	color: var(--bs-fg-body);
+}
+.toast > .toast-body {
+	padding-block-start: 0.25rem;
+}
+
+/* ── Tinted: badges and alerts ── The colour says what kind, so the words stay readable:
+   a badge is its tone's text on its tint, an alert is ordinary text beside a coloured glyph.
+   A count pinned to an icon is the one badge that has to shout. */
+.badge {
+	--bs-badge-font-weight: 500;
+	--bs-badge-border-radius: 0.5rem;
+}
+.badge[class*="theme-"]:not(.notification-bell-badge) {
+	color: var(--bs-theme-fg);
+	background-color: color-mix(in oklab, var(--bs-theme-base) 15%, var(--vs-surface));
+}
+.badge.theme-secondary:not(.notification-bell-badge) {
+	color: var(--bs-fg-1);
+	background-color: var(--bs-bg-2);
+}
+.alert {
+	--bs-alert-border-radius: 0.875rem;
+	--bs-alert-padding-y: 0.75rem;
+}
+.alert[class*="theme-"] {
+	color: var(--bs-fg-body);
+	background-color: color-mix(in oklab, var(--bs-theme-base) 9%, var(--vs-surface));
+	border-color: transparent;
+	box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--bs-theme-base) 24%, transparent);
+}
+.alert[class*="theme-"] > .bi {
+	color: var(--bs-theme-fg);
+}
+
+/* ============================================
+   17. PRIMITIVES OF OUR OWN
+   Looks Bootstrap has no component for. Each belongs to one file in
+   Components/Common/Primitives; pages use the component, not the class.
+============================================ */
+
+/* ── IconTile: the small square a glyph stands in ── A list row's leading icon gets it
+   without asking, so every list in the app lines up the same way. A tree's folders and files
+   are too many and too small for it. */
+.vs-tile,
+.list-group > .list-group-item:not(.tree-row) > .bi:first-child:not(.vs-status) {
+	display: inline-grid;
+	place-items: center;
+	flex: none;
+	width: 2rem;
+	height: 2rem;
+	border-radius: 0.5625rem;
+	background: color-mix(in oklab, currentColor 11%, var(--vs-surface));
+	box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 14%, transparent);
+	line-height: 1;
+}
+/* Whatever else leads a row takes the tile's width, so the titles under one another line up. */
+.vs-row-lead {
+	min-width: 2rem;
+}
+.vs-tile-lg {
+	width: 3rem;
+	height: 3rem;
+	border-radius: 0.875rem;
+	font-size: 1.375rem;
+}
+
+/* ── StatusMark: how something went, as a filled disc ── The glyph itself is the disc, so
+   nothing wraps it. Waiting has no fill yet: it's a ring that hasn't been closed. */
+.vs-status {
+	display: inline-grid;
+	place-items: center;
+	flex: none;
+	width: 1.25rem;
+	height: 1.25rem;
+	border-radius: 50%;
+	font-size: 0.75rem;
+	line-height: 1;
+	color: var(--bs-theme-contrast);
+	background: var(--bs-theme-bg);
+}
+.vs-status-sm {
+	width: 1rem;
+	height: 1rem;
+	font-size: 0.625rem;
+}
+.vs-status-hollow {
+	color: var(--bs-fg-2);
+	background: transparent;
+	box-shadow: inset 0 0 0 1.5px var(--bs-border-emphasized);
+}
+
+/* ── Marks: a project's or provider's square ── A status dot is set into the corner, with a ring
+   of the surface around it. A tone without a fill of its own is grey. */
+.vs-marked {
+	position: relative;
+	display: inline-flex;
+	flex: none;
+}
+.vs-marked-dot {
+	position: absolute;
+	inset-block-end: -3px;
+	inset-inline-end: -3px;
+	width: 0.625rem;
+	height: 0.625rem;
+	border-radius: 50%;
+	box-shadow: 0 0 0 2px var(--vs-surface);
+}
+.vs-marked-dot:not([class*="bg-"]) {
+	background: var(--bs-fg-3);
+}
+.vs-marked-live::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	background: inherit;
+	animation: vs-ripple 1.8s var(--vs-ease-out) infinite;
+}
+@keyframes vs-ripple {
+	from {
+		opacity: 0.6;
+	}
+	to {
+		opacity: 0;
+		transform: scale(2.6);
+	}
+}
+.vs-mark-off {
+	--vs-mark-from: var(--bs-bg-3);
+	--vs-mark-to: var(--bs-bg-3);
+	color: var(--bs-fg-2);
+}
+/* A glyph in a mark, against the initials the size was set for. */
+.app-project-mark > .bi {
+	font-size: 1.25em;
+	line-height: 1;
+}
+.vs-mark-stack > .app-project-mark {
+	outline: 2px solid var(--vs-surface);
+	animation: job-activity-rise var(--vs-duration-slow) var(--vs-ease-out);
+}
+.vs-mark-stack > .app-project-mark + .app-project-mark {
+	margin-inline-start: -0.25rem;
+}
+
+/* ── StatusLine: facts with a dot between them ── Each brings its dot along on its left, and
+   the line is cut just short of the ones at its start, so a wrapped row never opens with a dot. */
+.vs-status-line {
+	margin-inline-start: -1.25rem;
+	clip-path: inset(-0.25rem -0.25rem -0.25rem 1rem);
+}
+.vs-status-line > * {
+	position: relative;
+	padding-inline-start: 1.25rem;
+}
+.vs-status-line > *::before {
+	content: "·";
+	content: "·" / "";
+	position: absolute;
+	inset-inline-start: 0.5rem;
+	font-weight: 400;
+	color: var(--bs-fg-3);
+}
+
+/* A card that is a link comes up to meet the pointer. */
+.vs-lift {
+	color: inherit;
+	transition:
+		transform var(--vs-duration-base) var(--vs-ease-out),
+		box-shadow var(--vs-duration-base) var(--vs-ease-out);
+}
+.vs-lift:active {
+	transform: scale(0.985);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+	.vs-lift:hover {
+		transform: translateY(-2px);
+		box-shadow: var(--vs-shadow-overlay);
+	}
+}
+
+/* ── Sparkline: the last few readings ── The new reading slides in from the right. */
+.vs-sparkline {
+	position: relative;
+	display: block;
+	border-block-end: 1px solid var(--vs-line);
+}
+.vs-sparkline > svg {
+	display: block;
+	width: calc(100% - 3px);
+	height: 100%;
+	overflow: visible;
+	clip-path: inset(-4px 0);
+}
+.vs-sparkline > svg > g {
+	animation: vs-sparkline-step var(--vs-duration-slow) linear;
+}
+.vs-sparkline-line {
+	fill: none;
+	stroke: var(--vs-sparkline-color);
+	stroke-width: 1.5px;
+	stroke-linejoin: round;
+	vector-effect: non-scaling-stroke;
+}
+.vs-sparkline-area {
+	fill: var(--vs-sparkline-color);
+	opacity: 0.14;
+}
+.vs-sparkline-dot {
+	position: absolute;
+	inset-inline-end: 0;
+	width: 6px;
+	height: 6px;
+	margin-block-end: -3px;
+	border-radius: 50%;
+	background: var(--vs-sparkline-color);
+	box-shadow: 0 0 0 2px var(--vs-surface);
+	transition: bottom var(--vs-duration-slow) linear;
+}
+@keyframes vs-sparkline-step {
+	from {
+		transform: translateX(1px);
+	}
+}
+
+/* An empty state is a place kept for something, so it is outlined rather than filled. */
+.vs-empty {
+	border: 1px dashed var(--bs-border-emphasized);
+}
+
+/* A bar that floats over the page. */
+.card.vs-floating {
+	--bs-card-bg: var(--vs-surface-overlay);
+	--bs-card-box-shadow: var(--vs-shadow-overlay);
+}
+
+/* A spinner is a full track with a lit arc, so it holds its shape in a still frame. */
+.spinner-border {
+	border-color: color-mix(in oklab, currentColor 22%, transparent);
+	border-block-start-color: currentColor;
+}
+.vs-spinner-mark {
+	--bs-spinner-width: 1.25rem;
+	--bs-spinner-height: 1.25rem;
+	--bs-spinner-border-width: 2px;
+}
+
+/* ── Tabs: a track with one raised thumb ── */
+.vs-segmented {
+	position: relative;
+	isolation: isolate;
+	width: fit-content;
+	max-width: 100%;
+	padding: 3px;
+	border-radius: 50rem;
+	background: var(--bs-bg-2);
+	box-shadow: inset 0 0 0 1px var(--vs-ring);
+	scrollbar-width: none;
+}
+.vs-segmented .nav-link {
+	--bs-nav-link-color: var(--bs-fg-2);
+	--bs-nav-link-hover-color: var(--bs-fg-body);
+	--bs-nav-link-hover-bg: transparent;
+	--bs-nav-link-active-color: var(--bs-fg-body);
+	--bs-nav-link-active-bg: transparent;
+	padding: 0.3125rem 0.875rem;
+	font-weight: 500;
+}
+.vs-segmented .nav-link.active {
+	background: var(--vs-surface-key);
+	box-shadow: var(--vs-shadow-key);
+}
+/* Where the browser can anchor to the chosen tab, the thumb is one element that glides to
+   it. Elsewhere the tab paints its own. */
+@supports (anchor-scope: all) {
+	.vs-segmented {
+		anchor-scope: --vs-tab;
+	}
+	.vs-segmented .nav-link.active {
+		anchor-name: --vs-tab;
+		background: transparent;
+		box-shadow: none;
+	}
+	.vs-segmented:has(.nav-link.active)::before {
+		content: "";
+		position: absolute;
+		z-index: -1;
+		position-anchor: --vs-tab;
+		inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
+		border-radius: 50rem;
+		background: var(--vs-surface-key);
+		box-shadow: var(--vs-shadow-key);
+		transition: inset var(--vs-duration-slow) var(--vs-ease-out);
+	}
+}
+
+/* ── SwarmLoader: a comb whose cells light in turn ── */
+.vs-swarm {
+	display: inline-block;
+	flex: none;
+	width: 1.5em;
+	height: 1.5em;
+	color: var(--bs-primary-fg);
+}
+.vs-swarm > path {
+	fill: currentColor;
+	opacity: 0.18;
+	animation: vs-swarm-cell 1.4s ease-in-out infinite;
+	animation-delay: calc(var(--vs-cell) * 0.14s);
+}
+@keyframes vs-swarm-cell {
+	0%, 60%, 100% {
+		opacity: 0.18;
+	}
+	20% {
+		opacity: 1;
+	}
+}
+
+/* ── WorkingText: words that shimmer while they are still true ── */
+.vs-working {
+	background: linear-gradient(
+			90deg,
+			var(--bs-fg-2) 0 40%,
+			var(--bs-fg-body) 50%,
+			var(--bs-fg-2) 60% 100%
+		)
+		100% 0 / 250% 100%;
+	background-clip: text;
+	-webkit-background-clip: text;
+	color: transparent;
+	animation: vs-working 2.4s linear infinite;
+}
+@keyframes vs-working {
+	to {
+		background-position: -50% 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.vs-marked-live::after {
+		animation: none;
+		opacity: 0;
+	}
+	.vs-swarm > path {
+		animation: none;
+		opacity: 0.7;
+	}
+	.vs-working {
+		animation: none;
+		background: none;
+		color: var(--bs-fg-1);
+	}
+}
+
+/* ── Chip: a file, command or commit quoted in passing ── */
+.vs-chip {
+	min-width: 0;
+	padding: 0.125rem 0.5rem;
+	border-radius: 0.4375rem;
+	background: var(--bs-bg-1);
+	box-shadow: inset 0 0 0 1px var(--vs-ring);
+	font-family: var(--bs-font-mono);
+	font-size: var(--vs-text-caption);
+	line-height: 1.5;
+	color: var(--bs-fg-1);
+}
+
+/* ── Trace: the steps behind an agent's current move, hung on a rail ── */
+.vs-trace {
+	position: relative;
+}
+.vs-trace::before {
+	content: "";
+	position: absolute;
+	inset-block: 0.75rem -1.25rem;
+	inset-inline-start: calc(0.75rem - 0.5px);
+	width: 1px;
+	background: linear-gradient(transparent, var(--bs-border-emphasized) 40%);
+}
+.vs-trace-mark {
+	position: relative;
+	display: inline-grid;
+	place-items: center;
+	flex: none;
+	width: 1.5rem;
+	height: 1.5rem;
+	border-radius: 50%;
+	background: var(--vs-surface);
+	color: var(--bs-fg-2);
+	font-size: 0.875rem;
 }
 
 } /* @layer custom */

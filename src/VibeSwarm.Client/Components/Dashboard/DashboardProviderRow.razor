@@ -3,7 +3,7 @@
 
 <ListItem Href="/providers" Layout="ListItemLayout.Stack" Gap="Space.Small">
 	<Inline As="span" Gap="Space.Medium">
-		<Icon Name="@GetProviderTypeIcon(ProviderType)" Class="@($"flex-shrink-0 {(IsEnabled ? "fg-primary" : "fg-2")}")" />
+		<ProviderMark Type="ProviderType" IsOff="@(!IsEnabled)" Class="flex-shrink-0" />
 		<span class="flex-grow-1 min-w-0">
 			<span class="d-block fw-medium text-truncate @(IsEnabled ? "" : "fg-1")">@Name</span>
 			<Note Truncate="true" Class="d-block" title="@CliVersion">@GetSummary()</Note>
@@ -33,7 +33,7 @@
 	public string Name { get; set; } = string.Empty;
 
 	[Parameter]
-	public string ProviderType { get; set; } = string.Empty;
+	public ProviderType ProviderType { get; set; }
 
 	[Parameter]
 	public string ConnectionMode { get; set; } = string.Empty;
@@ -61,14 +61,6 @@
 			UsageSummary.IsLimitReached ||
 			!string.IsNullOrWhiteSpace(UsageSummary.LimitMessage));
 	}
-
-	private static string GetProviderTypeIcon(string type) => type switch
-	{
-		"OpenCode" => "code-slash",
-		"Claude" => "robot",
-		"Copilot" => "github",
-		_ => "cpu"
-	};
 
 	private string GetSummary()
 	{

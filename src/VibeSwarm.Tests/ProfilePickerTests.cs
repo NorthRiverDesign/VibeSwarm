@@ -140,7 +140,7 @@ public sealed class ProfilePickerTests
 		Assert.Empty(cut.FindAll("#retryReasoning"));
 
 		cut.Find("#retryProfile").Change(Second.Id.ToString());
-		cut.FindAll("button").Single(button => button.TextContent.Contains("Retry Job")).Click();
+		cut.FindAll("button").Single(button => button.TextContent.Contains("Retry job")).Click();
 
 		Assert.Equal(Second.Id, retried?.ProfileId);
 	}

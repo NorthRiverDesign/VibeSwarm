@@ -30,7 +30,7 @@
 <InferenceProviderModal @bind-IsVisible="_showModal" EditProvider="@_editingProvider"
 						OnSaved="HandleProviderSaved" OnCancelled="HandleModalCancelled" OnClosed="HandleModalClosed" />
 
-<ConfirmationModal @bind-IsVisible="_showDeleteModal" Title="Delete Provider"
+<ConfirmationModal @bind-IsVisible="_showDeleteModal" Title="Delete provider"
 				   Message="@($"Are you sure you want to remove {_providerToDelete?.Name}?")" SubMessage="This action cannot be undone."
 				   ConfirmText="Delete" IsProcessing="_isDeleting" OnConfirm="ConfirmDelete"
 				   OnCancel="CancelDelete" />

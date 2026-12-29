@@ -1,7 +1,7 @@
 @inject IProjectService ProjectService
 
 <ModalDialog IsVisible="IsVisible" IsVisibleChanged="HandleVisibilityChanged"
-			 Title="Browse GitHub Repositories" Icon="github"
+			 Title="Browse GitHub repositories" Icon="github"
 			 Size="ModalDialog.ModalSize.Large" OnClose="HandleClose">
 	<ChildContent>
 		<Stack Gap="Space.Medium">
@@ -122,7 +122,7 @@
 	</ChildContent>
 	<FooterContent>
 		<Button Text="Cancel" OnClick="HandleClose" />
-		<Button Text="Use Repository" Tone="Tone.Primary" Disabled="@string.IsNullOrWhiteSpace(_selectedRepository)" OnClick="UseSelectedRepository" />
+		<Button Text="Use repository" Tone="Tone.Primary" Disabled="@string.IsNullOrWhiteSpace(_selectedRepository)" OnClick="UseSelectedRepository" />
 	</FooterContent>
 </ModalDialog>
 

@@ -80,7 +80,7 @@ public sealed class ProjectsMergeMenuTests
 
 		MergeItem(view, "Api").Click();
 		view.WaitForAssertion(() => Assert.Contains("can be merged into 'main'", view.Find("dialog").TextContent));
-		Assert.Contains("Merge Branch · Api", view.Find("dialog").TextContent);
+		Assert.Contains("Merge branch · Api", view.Find("dialog").TextContent);
 		view.FindAll("dialog button").Single(button => button.TextContent.Trim() == "Cancel").Click();
 		view.WaitForAssertion(() => Assert.Empty(view.FindAll("dialog")));
 
@@ -88,7 +88,7 @@ public sealed class ProjectsMergeMenuTests
 
 		// Web has no release branch, so its default target branch is preselected.
 		view.WaitForAssertion(() => Assert.Contains("can be merged into 'deploy'", view.Find("dialog").TextContent));
-		Assert.Contains("Merge Branch · Web", view.Find("dialog").TextContent);
+		Assert.Contains("Merge branch · Web", view.Find("dialog").TextContent);
 		Assert.Equal(("/src/web", "develop", "deploy"), git.Previews[^1]);
 		Assert.Empty(git.Merges);
 	}

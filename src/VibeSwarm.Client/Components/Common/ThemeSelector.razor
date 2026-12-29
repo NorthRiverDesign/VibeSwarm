@@ -1,6 +1,6 @@
 
 <div class="px-5 py-3">
-	<Note As="div" Tone="Tone.Secondary" Class="text-uppercase fw-semibold mb-3">Theme</Note>
+	<div class="text-eyebrow mb-3">Theme</div>
 	<ButtonGroup Class="d-flex" aria-label="Theme selector">
 		<Button Icon="sun-fill" Text="Light" Selected="@(SelectedTheme == ThemePreference.Light)" Class="flex-fill" Disabled="@IsLoading"
 				OnClick="() => SelectThemeAsync(ThemePreference.Light)" />

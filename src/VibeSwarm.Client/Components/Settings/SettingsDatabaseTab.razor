@@ -40,179 +40,142 @@ else
 </Stack>
 
 <Stack Gap="Space.Small" Class="mb-7">
-<h2 class="text-eyebrow mb-0 px-1">Migration</h2>
-<Stack Gap="Space.Medium" Class="border rounded-9 p-5">
-@if (_databaseMigrationResult != null)
-{
-<Alert Tone="Tone.Info" Class="mb-0">
-<Stack Gap="Space.ExtraSmall">
-<span>@_databaseMigrationResult.Message</span>
-@if (!string.IsNullOrWhiteSpace(_databaseMigrationResult.ConnectionStringPreview))
-{
-<Note Break="true" Mono="true">@_databaseMigrationResult.ConnectionStringPreview</Note>
-}
-</Stack>
-</Alert>
-}
-
-@if (_isLoadingDatabaseConfiguration && _databaseConfiguration == null)
-{
-<LoadingSpinner />
-}
-else if (_databaseConfiguration != null)
-{
-@if (_databaseConfiguration.HasEnvironmentOverride)
-{
-<Alert Tone="Tone.Warning" Class="mb-0">
-Migration is disabled because the current database is controlled by environment variables. Clear
-<code>DATABASE_PROVIDER</code> and <code>ConnectionStrings__Default</code> to manage database
-switching from the UI.
-</Alert>
-}
-
-@if (!string.IsNullOrWhiteSpace(_databaseConfiguration.PendingProvider))
-{
-<Alert Tone="Tone.Info" Class="mb-0">
-<Stack Gap="Space.ExtraSmall">
-<span>Restart pending: VibeSwarm will switch to @GetDatabaseProviderDisplayName(_databaseConfiguration.PendingProvider) after restart.</span>
-@if (!string.IsNullOrWhiteSpace(_databaseConfiguration.PendingConnectionStringPreview))
-{
-<Note Break="true" Mono="true">@_databaseConfiguration.PendingConnectionStringPreview</Note>
-}
-</Stack>
-</Alert>
-}
-
-<div class="row g-5">
-<div class="col-12 lg:col-4">
-<Stack Gap="Space.Small" Class="border rounded-5 p-5 h-100 bg-2">
-<Note As="div" Class="text-uppercase fw-semibold">Current Configuration</Note>
-<div class="fw-semibold">@GetDatabaseProviderDisplayName(_databaseConfiguration.Provider)</div>
-<Note As="div">@_databaseConfiguration.ConfigurationSource</Note>
-@if (!string.IsNullOrWhiteSpace(_databaseConfiguration.ConnectionStringPreview))
-{
-<Note As="div" Break="true" Mono="true">@_databaseConfiguration.ConnectionStringPreview</Note>
-}
-<Note As="div">Runtime config path: @_databaseConfiguration.RuntimeConfigurationPath</Note>
-</Stack>
-</div>
-<div class="col-12 lg:col-8">
-<Stack Gap="Space.Medium" Class="border rounded-5 p-5 h-100">
-<div class="row g-5">
-<div class="col-12 md:col-4">
-<FieldLabel>Target Provider</FieldLabel>
-<SelectInput @bind-Value="_databaseMigrationRequest.Provider">
-<option value="sqlite">SQLite</option>
-<option value="mysql">MySQL</option>
-</SelectInput>
-</div>
-<div class="col-12 md:col-8">
-<FieldLabel>Target Connection String</FieldLabel>
-<TextInput Mono="true" @bind-Value="_databaseMigrationRequest.ConnectionString"
-placeholder="@GetDatabaseMigrationConnectionStringPlaceholder()" />
-</div>
-</div>
-
-<Note As="div">
-Copy the entire VibeSwarm database into an empty target database, then save the new provider and
-connection string to the runtime database config file. The current database is left unchanged until
-you restart the app.
-</Note>
-<Note As="div">
-For SQLite, choose a new file path. For MySQL, point to an empty
-database that the app can create tables in.
-</Note>
-
-@if (!string.IsNullOrWhiteSpace(GetDatabaseMigrationValidationMessage()))
-{
-<Note As="div" Tone="Tone.Danger">@GetDatabaseMigrationValidationMessage()</Note>
-}
-
-<Stack Gap="Space.Small" Class="sm:flex-row">
-<Button Tone="Tone.Primary" Size="ButtonSize.Small" OnClick="OpenDatabaseMigrationModal"
-Disabled="@IsDatabaseMigrationDisabled()">
-@if (_isMigratingDatabase)
-{
-<Spinner Class="me-1" />
-}
-<Icon Name="arrow-left-right" />Migrate Database
-</Button>
-<Button Icon="arrow-clockwise" Text="Refresh Config" Size="ButtonSize.Small" OnClick="RefreshDatabaseConfiguration"
-Disabled="@_isLoadingDatabaseConfiguration" />
-</Stack>
-</Stack>
-</div>
-</div>
-}
-</Stack>
+	<SectionHeader Title="Database engine">
+		<Actions>
+			<Button Icon="arrow-clockwise" IconSpin="_isLoadingDatabaseConfiguration" Text="Check again" Variant="ButtonVariant.Link" Size="ButtonSize.Small"
+					OnClick="RefreshDatabaseConfiguration" Disabled="@_isLoadingDatabaseConfiguration" />
+		</Actions>
+	</SectionHeader>
+	@if (_databaseMigrationResult != null)
+	{
+		<Alert Tone="Tone.Info" Class="mb-0">
+			<Stack Gap="Space.ExtraSmall">
+				<span>@_databaseMigrationResult.Message</span>
+				@if (!string.IsNullOrWhiteSpace(_databaseMigrationResult.ConnectionStringPreview))
+				{
+					<Note Break="true" Mono="true">@_databaseMigrationResult.ConnectionStringPreview</Note>
+				}
+			</Stack>
+		</Alert>
+	}
+	@if (!string.IsNullOrWhiteSpace(_databaseConfiguration?.PendingProvider))
+	{
+		<Alert Tone="Tone.Info" Class="mb-0">
+			<Stack Gap="Space.ExtraSmall">
+				<span>Restart pending: VibeSwarm will switch to @GetDatabaseProviderDisplayName(_databaseConfiguration.PendingProvider) after restart.</span>
+				@if (!string.IsNullOrWhiteSpace(_databaseConfiguration.PendingConnectionStringPreview))
+				{
+					<Note Break="true" Mono="true">@_databaseConfiguration.PendingConnectionStringPreview</Note>
+				}
+			</Stack>
+		</Alert>
+	}
+	@if (_databaseConfiguration != null)
+	{
+		<GroupedList>
+			<ListRow Icon="database" Title="@GetDatabaseProviderDisplayName(_databaseConfiguration.Provider)" Subtitle="@_databaseConfiguration.ConfigurationSource">
+				<FactList>
+					@if (!string.IsNullOrWhiteSpace(_databaseConfiguration.ConnectionStringPreview))
+					{
+						<Fact Label="Connection" Mono="true">@_databaseConfiguration.ConnectionStringPreview</Fact>
+					}
+					<Fact Label="Config file" Mono="true">@_databaseConfiguration.RuntimeConfigurationPath</Fact>
+				</FactList>
+			</ListRow>
+			@if (_databaseConfiguration.HasEnvironmentOverride)
+			{
+				<ListRow Icon="arrow-left-right" IconTone="Tone.Faint" Title="Move to another database" TitleTone="Tone.Muted"
+						 Subtitle="Off while environment variables choose the database">
+					<Note As="p" Class="mb-0">
+						Migration is disabled because the current database is controlled by environment variables. Clear
+						<code>DATABASE_PROVIDER</code> and <code>ConnectionStrings__Default</code> to manage database
+						switching from the UI.
+					</Note>
+				</ListRow>
+			}
+			else
+			{
+				<ListRow Icon="arrow-left-right" Title="Move to another database" Subtitle="Copy everything into an empty SQLite or MySQL database">
+					<Note As="p" Class="mb-0">
+						The current database is left unchanged, and stays in use until you restart the app. For SQLite, choose
+						a new file path. For MySQL, point to an empty database that the app can create tables in.
+					</Note>
+					<div class="row g-5">
+						<div class="col-12 md:col-4">
+							<FieldLabel>Move to</FieldLabel>
+							<SelectInput @bind-Value="_databaseMigrationRequest.Provider">
+								<option value="sqlite">SQLite</option>
+								<option value="mysql">MySQL</option>
+							</SelectInput>
+						</div>
+						<div class="col-12 md:col-8">
+							<FieldLabel>Connection string</FieldLabel>
+							<TextInput Mono="true" @bind-Value="_databaseMigrationRequest.ConnectionString"
+									   placeholder="@GetDatabaseMigrationConnectionStringPlaceholder()" />
+						</div>
+					</div>
+					@if (!string.IsNullOrWhiteSpace(GetDatabaseMigrationValidationMessage()))
+					{
+						<Note As="div" Tone="Tone.Danger">@GetDatabaseMigrationValidationMessage()</Note>
+					}
+					<div>
+						<Button Icon="arrow-left-right" Text="Migrate" IsLoading="@_isMigratingDatabase" LoadingText="Migrating..." Tone="Tone.Primary"
+								Size="ButtonSize.Small" OnClick="OpenDatabaseMigrationModal" Disabled="@IsDatabaseMigrationDisabled()" />
+					</div>
+				</ListRow>
+			}
+		</GroupedList>
+	}
+	else if (_isLoadingDatabaseConfiguration)
+	{
+		<SkeletonRows Rows="2" />
+	}
 </Stack>
 
 <Stack Gap="Space.Small" Class="mb-7">
-<h2 class="text-eyebrow mb-0 px-1">Cleanup</h2>
-<Stack Gap="Space.Medium" Class="border rounded-9 p-5">
-@if (_databaseMaintenanceResult != null)
-{
-<Alert Tone="Tone.Info" Class="mb-0">
-<Stack Gap="Space.ExtraSmall">
-<span>@_databaseMaintenanceResult.Message</span>
-@if (_databaseMaintenanceResult.SizeBeforeBytes.HasValue || _databaseMaintenanceResult.SizeAfterBytes.HasValue)
-{
-<Note>
-Size: @FormatBytes(_databaseMaintenanceResult.SizeBeforeBytes) -> @FormatBytes(_databaseMaintenanceResult.SizeAfterBytes)
-</Note>
-}
-</Stack>
-</Alert>
-}
-
-<Stack Gap="Space.Medium" Justify="Justify.Between" Class="border rounded-5 p-5 md:flex-row md:align-items-center">
-<div>
-<div class="fw-semibold">Apply critical error log retention</div>
-<Note As="div">Prune crash logs now using the retention settings configured on this page.</Note>
-</div>
-<Button Icon="filter-circle" Text="Run Cleanup" Size="ButtonSize.Small" @onclick='() => OpenDatabaseMaintenanceModal(DatabaseMaintenanceOperation.ApplyCriticalErrorLogRetention)' Disabled="@_isRunningDatabaseMaintenance" />
-</Stack>
-
-<Stack Gap="Space.Medium" Justify="Justify.Between" Class="border rounded-5 p-5 md:flex-row md:align-items-center">
-<div>
-<div class="fw-semibold">Delete finished jobs older than @DatabaseMaintenanceDefaults.HistoryRetentionDays days</div>
-<Note As="div">Removes old completed, failed and cancelled jobs with their transcripts and attachments. Current candidates: @(DatabaseSummary?.FinishedJobsOlderThanRetentionCount ?? 0).</Note>
-</div>
-<Button Icon="trash3" Text="Delete Old Jobs" Tone="Tone.Danger" Size="ButtonSize.Small" @onclick='() => OpenDatabaseMaintenanceModal(DatabaseMaintenanceOperation.DeleteFinishedJobsOlderThanRetention)' Disabled="@_isRunningDatabaseMaintenance" />
-</Stack>
-
-<Stack Gap="Space.Medium" Justify="Justify.Between" Class="border rounded-5 p-5 md:flex-row md:align-items-center">
-<div>
-<div class="fw-semibold">Delete provider usage records older than @DatabaseMaintenanceDefaults.HistoryRetentionDays days</div>
-<Note As="div">Clears historical provider usage snapshots that are no longer recent. Current candidates: @(DatabaseSummary?.ProviderUsageRecordsOlderThanRetentionCount ?? 0).</Note>
-</div>
-<Button Icon="trash3" Text="Delete Old Usage" Tone="Tone.Danger" Size="ButtonSize.Small" @onclick='() => OpenDatabaseMaintenanceModal(DatabaseMaintenanceOperation.DeleteProviderUsageOlderThanRetention)' Disabled="@_isRunningDatabaseMaintenance" />
-</Stack>
-
-<Stack Gap="Space.Medium" Justify="Justify.Between" Class="border rounded-5 p-5 md:flex-row md:align-items-center">
-<div>
-<div class="fw-semibold">Compact database</div>
-<Note As="div">Rebuilds the database to return unused space to the disk. Run it after a cleanup, while no jobs are running.</Note>
-</div>
-<Button Icon="arrows-collapse" Text="Compact" Tone="Tone.Primary" Size="ButtonSize.Small" @onclick='() => OpenDatabaseMaintenanceModal(DatabaseMaintenanceOperation.CompactDatabase)' Disabled="@(_isRunningDatabaseMaintenance || DatabaseSummary?.SupportsCompaction != true)" />
-</Stack>
-</Stack>
+	<SectionHeader Title="Cleanup" />
+	@if (_databaseMaintenanceResult != null)
+	{
+		<Alert Tone="Tone.Info" Class="mb-0">
+			<Stack Gap="Space.ExtraSmall">
+				<span>@_databaseMaintenanceResult.Message</span>
+				@if (_databaseMaintenanceResult.SizeBeforeBytes.HasValue || _databaseMaintenanceResult.SizeAfterBytes.HasValue)
+				{
+					<Note>@FormatBytes(_databaseMaintenanceResult.SizeBeforeBytes) → @FormatBytes(_databaseMaintenanceResult.SizeAfterBytes)</Note>
+				}
+			</Stack>
+		</Alert>
+	}
+	<GroupedList>
+		@foreach (var (operation, icon, title, note, action, tone, isOffered) in GetCleanupRows())
+		{
+			<ListItem @key="operation">
+				<Icon Name="@icon" Tone="@(isOffered ? Tone.Primary : Tone.Faint)" />
+				<span class="flex-grow-1 min-w-0">
+					<span class="d-block fw-medium">@title</span>
+					<Note Class="d-block">@note</Note>
+				</span>
+				<Button Text="@action" Tone="tone" Variant="@(tone == Tone.Danger ? ButtonVariant.Outline : ButtonVariant.Solid)" Size="ButtonSize.Small" Class="flex-shrink-0" OnClick="() => OpenDatabaseMaintenanceModal(operation)"
+						Disabled="@(_isRunningDatabaseMaintenance || !isOffered)" />
+			</ListItem>
+		}
+	</GroupedList>
 </Stack>
 
 <Stack Gap="Space.Small" Class="mb-7">
 <h2 class="text-eyebrow mb-0 px-1">Export</h2>
-<div class="border rounded-9 p-5">
+<Card Class="d-block p-5">
 <Note As="p" Class="mb-5">
 Download a JSON backup of your configuration including projects, ideas, skills, agents,
 and schedules. Provider credentials and job history are not included.
 </Note>
-<Button Icon="download" Text="Download Export" Href="/api/database/export" Tone="Tone.Primary" />
-</div>
+<Button Icon="download" Text="Download export" Href="/api/database/export" Tone="Tone.Primary" />
+</Card>
 </Stack>
 
 <Stack Gap="Space.Small" Class="mb-7">
 <h2 class="text-eyebrow mb-0 px-1">Import</h2>
-<div class="border rounded-9 p-5">
+<Card Class="d-block p-5">
 <Note As="p" Class="mb-5">
 Import a previously exported JSON file. Existing records with the same name will be skipped
 to avoid duplicates. New ideas will be added to existing projects.
@@ -334,14 +297,14 @@ else if (_importResult != null)
 
 <Button Icon="arrow-counterclockwise" Text="Import another file" Size="ButtonSize.Small" OnClick="ResetImport" />
 }
-</div>
+</Card>
 </Stack>
 
 <ConfirmationModal @bind-IsVisible="_showDatabaseMaintenanceModal" Title="@GetDatabaseMaintenanceModalTitle()"
 Message="@GetDatabaseMaintenanceModalMessage()" SubMessage="@GetDatabaseMaintenanceModalSubMessage()"
 ConfirmText="@GetDatabaseMaintenanceConfirmText()" Tone="GetDatabaseMaintenanceTone()"
 IsProcessing="@_isRunningDatabaseMaintenance" OnConfirm="RunDatabaseMaintenance" />
-<ConfirmationModal @bind-IsVisible="_showDatabaseMigrationModal" Title="Migrate Database"
+<ConfirmationModal @bind-IsVisible="_showDatabaseMigrationModal" Title="Migrate database"
 Message="@GetDatabaseMigrationModalMessage()" SubMessage="@GetDatabaseMigrationModalSubMessage()"
 ConfirmText="Migrate" Tone="Tone.Primary" IsProcessing="@_isMigratingDatabase"
 OnConfirm="RunDatabaseMigration" />
@@ -362,6 +325,26 @@ OnConfirm="RunDatabaseMigration" />
 			("Messages", DatabaseSummary.JobMessagesCount, "Stored session transcript rows"),
 			("Usage records", DatabaseSummary.ProviderUsageRecordsCount, $"{DatabaseSummary.ProviderUsageRecordsOlderThanRetentionCount:N0} older than {days} days"),
 			("Critical error logs", DatabaseSummary.CriticalErrorLogsCount, "Kept for the retention period set in Crash reports")
+		];
+	}
+
+	/// <summary>What can be cleared away, each with how much of it there is.</summary>
+	private List<(DatabaseMaintenanceOperation Operation, string Icon, string Title, string Note, string Action, Tone Tone, bool IsOffered)> GetCleanupRows()
+	{
+		var days = DatabaseMaintenanceDefaults.HistoryRetentionDays;
+		var oldJobs = DatabaseSummary?.FinishedJobsOlderThanRetentionCount ?? 0;
+		var oldUsage = DatabaseSummary?.ProviderUsageRecordsOlderThanRetentionCount ?? 0;
+		return
+		[
+			(DatabaseMaintenanceOperation.ApplyCriticalErrorLogRetention, "bug", "Old crash logs",
+				"Applies the retention set in Crash reports now", "Clean up", Tone.Secondary, true),
+			(DatabaseMaintenanceOperation.DeleteFinishedJobsOlderThanRetention, "archive", $"Jobs finished over {days} days ago",
+				$"{oldJobs:N0} to delete, with their transcripts and attachments", "Delete", Tone.Danger, oldJobs > 0),
+			(DatabaseMaintenanceOperation.DeleteProviderUsageOlderThanRetention, "graph-down", $"Usage records over {days} days old",
+				$"{oldUsage:N0} to delete", "Delete", Tone.Danger, oldUsage > 0),
+			(DatabaseMaintenanceOperation.CompactDatabase, "arrows-collapse", "Unused space",
+				"Compacts the database to give it back to the disk. Run it after a cleanup, while no jobs are running.",
+				"Compact", Tone.Secondary, DatabaseSummary?.SupportsCompaction == true)
 		];
 	}
 
@@ -573,11 +556,11 @@ OnConfirm="RunDatabaseMigration" />
 
 	private string GetDatabaseMaintenanceModalTitle() => _pendingDatabaseMaintenanceOperation switch
 	{
-		DatabaseMaintenanceOperation.ApplyCriticalErrorLogRetention => "Apply Log Retention",
-		DatabaseMaintenanceOperation.DeleteFinishedJobsOlderThanRetention => "Delete Old Jobs",
-		DatabaseMaintenanceOperation.DeleteProviderUsageOlderThanRetention => "Delete Old Provider Usage",
-		DatabaseMaintenanceOperation.CompactDatabase => "Compact Database",
-		_ => "Confirm Cleanup"
+		DatabaseMaintenanceOperation.ApplyCriticalErrorLogRetention => "Apply log retention",
+		DatabaseMaintenanceOperation.DeleteFinishedJobsOlderThanRetention => "Delete old jobs",
+		DatabaseMaintenanceOperation.DeleteProviderUsageOlderThanRetention => "Delete old provider usage",
+		DatabaseMaintenanceOperation.CompactDatabase => "Compact database",
+		_ => "Confirm cleanup"
 	};
 
 	private string GetDatabaseMaintenanceModalMessage() => _pendingDatabaseMaintenanceOperation switch
@@ -598,9 +581,9 @@ OnConfirm="RunDatabaseMigration" />
 
 	private string GetDatabaseMaintenanceConfirmText() => _pendingDatabaseMaintenanceOperation switch
 	{
-		DatabaseMaintenanceOperation.ApplyCriticalErrorLogRetention => "Apply Retention",
-		DatabaseMaintenanceOperation.DeleteFinishedJobsOlderThanRetention => "Delete Jobs",
-		DatabaseMaintenanceOperation.DeleteProviderUsageOlderThanRetention => "Delete Usage",
+		DatabaseMaintenanceOperation.ApplyCriticalErrorLogRetention => "Apply retention",
+		DatabaseMaintenanceOperation.DeleteFinishedJobsOlderThanRetention => "Delete jobs",
+		DatabaseMaintenanceOperation.DeleteProviderUsageOlderThanRetention => "Delete usage",
 		DatabaseMaintenanceOperation.CompactDatabase => "Compact",
 		_ => "Confirm"
 	};

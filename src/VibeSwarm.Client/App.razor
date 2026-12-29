@@ -34,7 +34,9 @@
                 <Authorized>
                     <PageTitle>Not found</PageTitle>
                     <LayoutView Layout="@typeof(MainLayout)">
-                        <p>Sorry, there's nothing at this address.</p>
+                        <EmptyState Icon="signpost-split" Title="Nothing at this address" Message="The page may have moved, or the link may be old.">
+                            <Button Icon="house" Text="Go to the dashboard" Href="/" Tone="Tone.Primary" />
+                        </EmptyState>
                     </LayoutView>
                 </Authorized>
                 <NotAuthorized>

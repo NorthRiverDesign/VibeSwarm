@@ -25,7 +25,7 @@ else if (displayWindows.Count > 0)
 		@foreach (var window in displayWindows)
 		{
 			var percentUsed = GetPercentUsed(window);
-			<div class="@(window != displayWindows[0] ? "mt-3 pt-3 border-top border-subtle-secondary" : string.Empty)">
+			<div class="@(window != displayWindows[0] ? "mt-3" : string.Empty)">
 				@if (window.MaxUsage.HasValue && window.MaxUsage > 0)
 				{
 					<Inline Justify="Justify.Between" Class="small mb-1">
@@ -167,7 +167,7 @@ else if (UsageSummary != null && ShowEmptyState)
 		{
 			UsageLimitType.PremiumRequests => Compact
 				? $"{label}: {current}/{max}"
-				: $"{label}: {current:N0} / {max:N0} Premium Requests",
+				: $"{label}: {current:N0} / {max:N0} premium requests",
 			UsageLimitType.AiCredits => Compact
 				? $"{label}: {current}/{max}"
 				: $"{label}: {current:N0} / {max:N0} AI Credits",
@@ -191,7 +191,7 @@ else if (UsageSummary != null && ShowEmptyState)
 		{
 			return Compact
 				? $"{UsageSummary.TotalPremiumRequestsConsumed:N0} premium used"
-				: $"{UsageSummary.TotalPremiumRequestsConsumed:N0} Premium Requests Used";
+				: $"{UsageSummary.TotalPremiumRequestsConsumed:N0} premium requests used";
 		}
 
 		if (UsageSummary.CurrentUsage.HasValue)
@@ -221,10 +221,10 @@ else if (UsageSummary != null && ShowEmptyState)
 				UsageLimitType.TokenLimit => $"Latest token usage: {FormatTokens(window.CurrentUsage.Value)}",
 				UsageLimitType.PremiumRequests => Compact
 					? $"{window.CurrentUsage:N0} premium used"
-					: $"{window.CurrentUsage:N0} Premium Requests Used",
+					: $"{window.CurrentUsage:N0} premium requests used",
 				UsageLimitType.AiCredits => Compact
 					? $"{window.CurrentUsage:N0} credits used"
-					: $"{window.CurrentUsage:N0} AI Credits Used",
+					: $"{window.CurrentUsage:N0} AI credits used",
 				_ => $"{GetScopeLabel(window.Scope)}: {window.CurrentUsage:N0}"
 			};
 		}

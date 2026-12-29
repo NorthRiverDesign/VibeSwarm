@@ -17,8 +17,8 @@
 else if (Job == null)
 {
     <Breadcrumb
-    Items="@(new List<Breadcrumb.BreadcrumbItem> { new("Projects", "/projects", "folder"), new("Job Not Found") })" />
-    <Alert Tone="Tone.Warning" Message="Job not found." />
+    Items="@(new List<Breadcrumb.BreadcrumbItem> { new("Projects", "/projects", "folder"), new("Job not found") })" />
+    <EmptyState Icon="search" Title="Job not found" Message="It may have been deleted, or belong to someone else." />
 }
 else
 {
@@ -61,11 +61,12 @@ else
 
     @* Main Content - Column Layout *@
     <div class="row g-5 lg:g-7">
-        <div id="job-changes-section" class="col-12 xl:col-5 order-2 xl:order-1 @(ShowSidebarContent ? string.Empty : "d-none")">
+        @* On a phone the changes follow the session, but a question comes before everything: the job waits on it. *@
+        <div id="job-changes-section" class="col-12 xl:col-5 @(IsWaitingForAnswer ? "order-1" : "order-2 xl:order-1") @(ShowSidebarContent ? string.Empty : "d-none")">
             @* User Interaction Section - shown when job is paused waiting for input *@
-            @if (Job.Status == JobStatus.Paused && !string.IsNullOrEmpty(Job.PendingInteractionPrompt))
+            @if (IsWaitingForAnswer)
             {
-                <UserInteractionPanel Prompt="@Job.PendingInteractionPrompt" Choices="@_interactionChoices"
+                <UserInteractionPanel Prompt="@(Job.PendingInteractionPrompt!)" Choices="@_interactionChoices"
                                       IsSubmitting="@_isSubmittingResponse" ErrorMessage="@_interactionError"
                                       RequestedAt="@Job.InteractionRequestedAt" OnSubmitChoice="SubmitInteractionResponse"
                                       OnSubmitResponse="SubmitInteractionResponse" />
@@ -75,14 +76,14 @@ else
             @if (_isGitRepository && _isLoadingGitDiff)
             {
                 <Card Class="mb-5 lg:mb-7">
-                    <CardHeader>
-                        <Inline>
-                            <Icon Name="git" Class="me-3 opacity-75" />
-                            <strong>Git Changes</strong>
-                        </Inline>
-                    </CardHeader>
-                    <CardBody Class="text-center py-7">
-                        <LoadingSpinner Message="Analyzing git changes..." />
+                    <PanelHeader Icon="git" Title="Changes">
+                        <Actions>
+                            <Button Icon="arrow-clockwise" IconSpin="_isCheckingGitDiff" Text="Check again" Variant="ButtonVariant.Link" Size="ButtonSize.Small"
+                                    OnClick="CheckGitDiffAsync" Disabled="_isCheckingGitDiff" />
+                        </Actions>
+                    </PanelHeader>
+                    <CardBody>
+                        <Note>This job changed no files.</Note>
                     </CardBody>
                 </Card>
             }
@@ -122,7 +123,7 @@ else
                     <CardHeader>
                         <Inline>
                             <Icon Name="git" Class="me-3 opacity-75" />
-                            <strong>Git Changes</strong>
+                            <strong>Git changes</strong>
                         </Inline>
                     </CardHeader>
                     <CardBody Class="text-center">
@@ -162,7 +163,7 @@ else
                               AttachedIdeaFiles="@(_linkedIdea?.Attachments ?? Array.Empty<IdeaAttachment>())"
                               GoalPromptTimestamp="@Job.CreatedAt" OnCopyGoalPrompt="CopyPromptToClipboard"
                               OnGoalPromptChanged="UpdateJobPrompt" OnEditQueuedJob="ShowEditJobModal"
-                              ErrorMessage="@Job.ErrorMessage" ConsoleOutput="@Job.ConsoleOutput" CommandUsed="@Job.CommandUsed"
+                              ErrorMessage="@(IsErrorInOutcome ? null : Job.ErrorMessage)" ConsoleOutput="@Job.ConsoleOutput" CommandUsed="@Job.CommandUsed"
                              PlanningCommandUsed="@Job.PlanningCommandUsed" ExecutionCommandUsed="@Job.ExecutionCommandUsed"
                              SessionId="@Job.SessionId" LiveOutputLines="@_liveOutput.ToList()"
                              LiveMessages="@_pendingSessionMessages.ToList()" MaxOutputLines="@MaxOutputLines"
@@ -222,6 +223,8 @@ else
 	private DateTime _pageLoadTime = DateTime.UtcNow;
 	private Guid? _loadedJobId;
 	private bool ShowJobOutcomeSummary => Job != null && Job.Status is JobStatus.Completed or JobStatus.Failed or JobStatus.Cancelled or JobStatus.Stalled;
+	// The outcome at the top already gives the error of a job that didn't finish.
+	private bool IsErrorInOutcome => Job?.Status is JobStatus.Failed or JobStatus.Cancelled or JobStatus.Stalled;
 	private List<JobChangeSet> _changeSets = new();
 	// The planned steps of a team job, as the steps list last loaded them.
 	private IReadOnlyList<JobStep> _steps = [];
@@ -306,8 +309,11 @@ else
 			&& !IsJobActive
 			&& !string.IsNullOrEmpty(Job?.GitDiff);
 
+    private bool IsWaitingForAnswer
+        => Job?.Status == JobStatus.Paused && !string.IsNullOrEmpty(Job.PendingInteractionPrompt);
+
     private bool ShowSidebarContent
-        => (Job?.Status == JobStatus.Paused && !string.IsNullOrEmpty(Job.PendingInteractionPrompt))
+        => IsWaitingForAnswer
             || (_isGitRepository && _isLoadingGitDiff)
             || (_isGitRepository && !IsJobActive && !string.IsNullOrEmpty(Job?.GitDiff))
             || (_isGitRepository && !IsJobActive && Job?.Status == JobStatus.Completed && string.IsNullOrEmpty(Job?.GitDiff))
@@ -498,7 +504,7 @@ else
         }
         catch (Exception ex)
         {
-            NotificationService.ShowError($"Failed to copy to clipboard: {ex.Message}", "Copy Failed");
+            NotificationService.ShowError($"Failed to copy to clipboard: {ex.Message}", "Copy failed");
         }
     }
 
@@ -513,7 +519,7 @@ else
             }
             catch (Exception ex)
             {
-                NotificationService.ShowError($"Failed to copy to clipboard: {ex.Message}", "Copy Failed");
+                NotificationService.ShowError($"Failed to copy to clipboard: {ex.Message}", "Copy failed");
             }
         }
     }
@@ -539,12 +545,12 @@ else
             }
             else
             {
-                NotificationService.ShowError("Could not update prompt. Job may have already started.", "Update Failed");
+                NotificationService.ShowError("Could not update prompt. Job may have already started.", "Update failed");
             }
         }
         catch (Exception ex)
         {
-            NotificationService.ShowError($"Failed to update prompt: {ex.Message}", "Update Failed");
+            NotificationService.ShowError($"Failed to update prompt: {ex.Message}", "Update failed");
         }
     }
 

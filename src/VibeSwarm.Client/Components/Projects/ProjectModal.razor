@@ -158,10 +158,10 @@ private bool IsEdit => EditProject != null;
 
 /// <summary>A new project says which folder it lands in, so cloning from a folder reads as such.</summary>
 private string DialogTitle => IsEdit
-? "Edit Project"
+? "Edit project"
 : _folders.FirstOrDefault(folder => folder.Id == FormModel.FolderId)?.Name is { } folderName
-	? $"New Project in {folderName}"
-	: "New Project";
+	? $"New project in {folderName}"
+	: "New project";
 
 private bool IsSaving { get; set; }
 private string? ErrorMessage { get; set; }

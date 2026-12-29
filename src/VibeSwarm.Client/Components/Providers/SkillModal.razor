@@ -4,7 +4,7 @@
 @inject NotificationService NotificationService
 
 <ModalDialog IsVisible="IsVisible" IsVisibleChanged="HandleModalVisibilityChanged"
-			 Title="@(IsEdit ? "Edit Skill" : "Add Skill")" Icon="@(IsEdit ? "pencil" : "lightbulb")"
+			 Title="@(IsEdit ? "Edit skill" : "Add skill")" Icon="@(IsEdit ? "pencil" : "lightbulb")"
 			 Size="ModalDialog.ModalSize.Large" OnClose="HandleClose">
 	<ChildContent>
 		<EditForm Model="@Skill" OnValidSubmit="HandleValidSubmit">
@@ -24,7 +24,7 @@
 			<div class="mb-5">
 				<FieldLabel For="modal-content" Class="d-flex align-items-center justify-content-between">
 					<span>Content (Markdown)</span>
-					<Button Icon="magic" Text="AI Expand" Tone="Tone.Info" Size="ButtonSize.Small" OnClick="ToggleExpansionPanel"
+					<Button Icon="magic" Text="AI expand" Tone="Tone.Info" Size="ButtonSize.Small" OnClick="ToggleExpansionPanel"
 							Disabled="@(string.IsNullOrWhiteSpace(Skill.Description))" />
 				</FieldLabel>
 
@@ -75,7 +75,7 @@
 			<Inline Gap="Space.Small" Align="Align.Stretch" Justify="Justify.End">
 				<Button Text="Cancel" OnClick="HandleCancel" />
 				<Button Type="submit" Tone="Tone.Primary"
-							  Text="@(IsEdit ? "Update Skill" : "Add Skill")" LoadingText="Saving..."
+							  Text="@(IsEdit ? "Update skill" : "Add skill")" LoadingText="Saving..."
 							  IsLoading="@IsSaving" />
 			</Inline>
 		</EditForm>

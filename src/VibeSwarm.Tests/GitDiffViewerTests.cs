@@ -143,11 +143,11 @@ public sealed class GitDiffViewerTests
 
 		var cut = context.Render<GitDiffViewer>(parameters => parameters
 			.Add(viewer => viewer.DiffFiles, CreateDiffFiles())
-			.Add(viewer => viewer.Title, "Conflicted Files")
+			.Add(viewer => viewer.Title, "Conflicted files")
 			.Add(viewer => viewer.Icon, "exclamation-triangle")
 			.Add(viewer => viewer.FileFooterTemplate, footerTemplate));
 
-		Assert.Contains("Conflicted Files", cut.Markup);
+		Assert.Contains("Conflicted files", cut.Markup);
 		Assert.Contains("Editor for src/First.cs", cut.Markup);
 	}
 

@@ -4,7 +4,13 @@
 <SectionErrorBoundary SectionTitle="job list">
 	<Stack As="section" Gap="Space.Small" aria-label="Recent jobs">
 		<Inline Gap="Space.Medium" Class="px-1">
-			<h2 class="text-eyebrow mb-0 me-auto">@SectionTitle</h2>
+			<Inline Gap="Space.Small" Class="me-auto min-w-0">
+				<h2 class="text-eyebrow mb-0">Jobs</h2>
+				@if (TotalJobsCount > 0)
+				{
+					<Badge Quiet="true" Tone="Tone.Muted" Class="tabular-nums">@TotalJobsCount</Badge>
+				}
+			</Inline>
 			@if (IsPageLoading)
 			{
 				<Spinner Tone="Tone.Muted" Label="Refreshing jobs" />
@@ -203,7 +209,6 @@
 		? Jobs.Where(job => job.Id != hiddenJobId).ToList()
 		: Jobs;
 
-	private string SectionTitle => TotalJobsCount > 0 ? $"Jobs · {TotalJobsCount}" : "Jobs";
 	private bool HasActiveFilters => !string.IsNullOrWhiteSpace(SearchQuery) || StatusFilter != "all";
 	private bool IsSearchVisible => _isSearchOpen || HasActiveFilters;
 	private bool HasBulkActions => HasActiveJobs || HasCompletedJobs;

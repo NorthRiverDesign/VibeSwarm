@@ -241,13 +241,13 @@ public sealed class QueueDropdownPanelTests
 		Assert.NotNull(rows[0].QuerySelector(".spinner-border"));
 		Assert.Contains("Editing files", rows[0].TextContent);
 		Assert.NotNull(rows[1].QuerySelector(".bi-chat-dots-fill[title='Waiting for your reply']"));
-		Assert.NotNull(rows[2].QuerySelector(".bi-exclamation-triangle-fill[title='Stalled']"));
+		Assert.NotNull(rows[2].QuerySelector(".bi-exclamation-lg[title='Stalled']"));
 		Assert.NotNull(rows[3].QuerySelector(".bi-hourglass-split[title='Queued']"));
 		Assert.Contains("Delta", rows[3].TextContent);
 	}
 
 	[Fact]
-	public void QueueDropdownPanel_ShowsStatusIcons_ForUpcomingIdeas()
+	public void QueueDropdownPanel_ShowsTheProjectAndState_OfUpcomingIdeas()
 	{
 		using var context = CreateContext(new FakeIdeaService(
 			new GlobalQueueSnapshot
@@ -280,9 +280,9 @@ public sealed class QueueDropdownPanelTests
 		var rows = cut.FindAll("a.list-group-item[href^='/projects/']");
 		Assert.Equal(2, rows.Count);
 		Assert.Empty(cut.FindAll(".list-group-item .badge"));
-		Assert.NotNull(rows[0].QuerySelector(".bi-hourglass-split"));
+		Assert.Equal("AL", rows[0].QuerySelector(".app-project-mark")?.TextContent);
 		Assert.Contains("Queued", rows[0].TextContent);
-		Assert.NotNull(rows[1].QuerySelector(".bi-lightbulb"));
+		Assert.Equal("BE", rows[1].QuerySelector(".app-project-mark")?.TextContent);
 		Assert.Contains("Pending", rows[1].TextContent);
 	}
 

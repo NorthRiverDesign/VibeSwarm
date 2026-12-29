@@ -6,7 +6,7 @@
 @inject NotificationService NotificationService
 
 <ModalDialog IsVisible="IsVisible" IsVisibleChanged="HandleModalVisibilityChanged"
-			 Title="@(IsEdit ? "Edit Schedule" : "Add Schedule")" Icon="calendar-event"
+			 Title="@(IsEdit ? "Edit schedule" : "Add schedule")" Icon="calendar-event"
 			 Size="ModalDialog.ModalSize.Large" OnClose="HandleClose">
 	<ChildContent>
 		<EditForm Model="@Schedule" OnValidSubmit="HandleValidSubmit">
@@ -24,10 +24,10 @@
 			</Field>
 
 			<div class="row g-5 mb-5">
-				<Field Label="Schedule Type" For="schedule-type" Class="col-12 lg:col-4">
+				<Field Label="Schedule type" For="schedule-type" Class="col-12 lg:col-4">
 					<SelectInput id="schedule-type" @bind-Value="Schedule.ScheduleType" @bind-Value:after="OnScheduleTypeChanged">
-						<option value="@JobScheduleType.RunJob">Run Job</option>
-						<option value="@JobScheduleType.GenerateIdeas">Generate Ideas</option>
+						<option value="@JobScheduleType.RunJob">Run job</option>
+						<option value="@JobScheduleType.GenerateIdeas">Generate ideas</option>
 					</SelectInput>
 				</Field>
 			</div>
@@ -42,7 +42,7 @@
 			}
 			else
 			{
-				<Field Label="Ideas to Generate" For="schedule-idea-count" Help="Each run will analyze the project and add fresh ideas while avoiding existing backlog duplicates.">
+				<Field Label="Ideas to generate" For="schedule-idea-count" Help="Each run will analyze the project and add fresh ideas while avoiding existing backlog duplicates.">
 					<SelectInput id="schedule-idea-count" @bind-Value="Schedule.IdeaCount">
 						@for (var count = ValidationLimits.JobScheduleIdeaCountMin; count <= ValidationLimits.JobScheduleIdeaCountMax; count++)
 						{
@@ -52,7 +52,7 @@
 				</Field>
 			}
 
-			<div class="row g-5">
+			<div class="row g-5 mb-5">
 				@if (Schedule.ScheduleType == JobScheduleType.RunJob)
 				{
 					<ProfilePicker Id="schedule-profile" Class="col-12 lg:col-4" Label="Run with" Profiles="_profiles" Allowed="ProfileRoles.CanBuild"
@@ -67,7 +67,7 @@
 				}
 			</div>
 
-			<div class="row g-5 mt-1">
+			<div class="row g-5">
 				<Field Label="Schedule" For="schedule-frequency" Class="col-12 lg:col-4">
 					<SelectInput id="schedule-frequency" @bind-Value="Schedule.Frequency">
 						@foreach (var frequency in Enum.GetValues<JobScheduleFrequency>())
@@ -130,7 +130,7 @@
 
 			<div class="mt-7">
 				<ModalFooterActions OnCancel="HandleCancel" Busy="@IsSaving" IsSubmit="true"
-									SubmitText="@(IsEdit ? "Update Schedule" : "Add Schedule")"
+									SubmitText="@(IsEdit ? "Update schedule" : "Add schedule")"
 									SubmitLoadingText="Saving..."
 									SubmitIcon="@(IsEdit ? "check-lg" : "plus-lg")" />
 			</div>

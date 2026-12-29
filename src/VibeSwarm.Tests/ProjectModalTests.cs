@@ -74,7 +74,7 @@ Assert.Contains(">Ideas<", html);
 Assert.DoesNotContain("Providers and agents", html);
 Assert.Contains("Instructions and memory", html);
 Assert.Contains("Build verification", html);
-Assert.Contains("Create Project", html);
+Assert.Contains("Create project", html);
 }
 
 [Fact]
@@ -138,7 +138,7 @@ public void BrowseGitHubRepositories_SelectingRepositoryPopulatesCloneInput()
 		.Single(button => button.TextContent.Contains("octocat/hello-world", StringComparison.Ordinal))
 		.Click();
 	cut.FindAll("button")
-		.Single(button => button.TextContent.Contains("Use Repository", StringComparison.Ordinal))
+		.Single(button => button.TextContent.Contains("Use repository", StringComparison.Ordinal))
 		.Click();
 
 	Assert.Equal("octocat/hello-world", cut.Find("#modal-githubRepo").GetAttribute("value"));
@@ -448,7 +448,7 @@ public void BrowseGitHubRepositories_AllAlreadyAddedOffersToShowThem()
 			.Add(component => component.InitialFolderId, shop.Id)
 			.Add(component => component.InitialCreationMode, ProjectCreationMode.CloneGitHubRepository));
 
-		Assert.Equal("New Project in Shop", cut.Find("dialog h2").TextContent.Trim());
+		Assert.Equal("New project in Shop", cut.Find("dialog h2").TextContent.Trim());
 		Assert.True(cut.Find($"#project-source-{ProjectCreationMode.CloneGitHubRepository}").HasAttribute("checked"));
 
 		cut.Find("#modal-githubRepo").Input("octocat/hello-world");

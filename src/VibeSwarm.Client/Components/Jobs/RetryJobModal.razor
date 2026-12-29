@@ -2,7 +2,7 @@
 @inject IProfileService ProfileService
 @inject IServiceProvider Services
 
-<ModalDialog IsVisible="IsVisible" IsVisibleChanged="HandleModalVisibilityChanged" Title="Retry Job" Icon="arrow-repeat"
+<ModalDialog IsVisible="IsVisible" IsVisibleChanged="HandleModalVisibilityChanged" Title="Retry job" Icon="arrow-repeat"
 	Size="ModalDialog.ModalSize.Default">
 	<ChildContent>
 		<div>
@@ -31,7 +31,7 @@
 	</ChildContent>
 	<FooterContent>
 		<Button Text="Cancel" OnClick="Close" Disabled="@IsSubmitting" />
-		<Button Icon="arrow-repeat" Text="Retry Job" IsLoading="IsSubmitting" LoadingText="Retrying..." Tone="Tone.Primary" OnClick="Submit" Disabled="@(IsLoading || IsSubmitting)" />
+		<Button Icon="arrow-repeat" Text="Retry job" IsLoading="IsSubmitting" LoadingText="Retrying..." Tone="Tone.Primary" OnClick="Submit" Disabled="@(IsLoading || IsSubmitting)" />
 	</FooterContent>
 </ModalDialog>
 

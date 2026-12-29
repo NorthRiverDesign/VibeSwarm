@@ -91,8 +91,12 @@ else
 				<GroupedList>
 					@foreach (var project in ProjectsWithNotes)
 					{
-						<ListRow @key="project.Id" Icon="@ProjectNoteIcon(project.Note!)" IconTone="Tone.Attention"
-								 Title="@(project.ProjectName ?? "Project")" Subtitle="@project.Note" Href="@($"/projects/{project.ProjectId}")" />
+						<ListRow @key="project.Id" Title="@(project.ProjectName ?? "Project")" Subtitle="@project.Note"
+								 Href="@($"/projects/{project.ProjectId}")">
+							<Leading>
+								<ProjectMark Name="@project.ProjectName" Status="Tone.Attention" />
+							</Leading>
+						</ListRow>
 					}
 					@foreach (var agent in Working)
 					{
@@ -309,12 +313,6 @@ else
 		MultiProject && !string.IsNullOrWhiteSpace(agent.ProjectName)
 			? string.IsNullOrWhiteSpace(line) ? agent.ProjectName! : $"{agent.ProjectName} · {line}"
 			: line;
-
-	private static string ProjectNoteIcon(string note) =>
-		note.StartsWith("Planning", StringComparison.Ordinal) || note.Contains("planning", StringComparison.Ordinal) ? "compass"
-		: note.StartsWith("Merging", StringComparison.Ordinal) ? "sign-merge-left"
-		: note.StartsWith("Polishing", StringComparison.Ordinal) ? "stars"
-		: "hourglass-split";
 
 	protected override void OnInitialized()
 	{

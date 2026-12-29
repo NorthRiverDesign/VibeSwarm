@@ -1,187 +1,61 @@
-@* Tool Detection Card - Shows status of detected CLI tools with install support *@
+@* The command-line tools VibeSwarm finds on its host, and an install button for what is missing. *@
 @inject HttpClient Http
 
 <Stack Gap="Space.Small">
-	<Inline Gap="Space.Medium" Class="px-1">
-		<h2 class="text-eyebrow mb-0 me-auto">Tools on this host</h2>
-		<Button Icon="arrow-clockwise" IconSpin="_isLoading" Text="Check again" Variant="ButtonVariant.Link" Size="ButtonSize.Small" OnClick="DetectTools" Disabled="@(_isLoading || _isInstalling != null)" />
-	</Inline>
-	<div class="border rounded-9 p-5">
-		@if (_isLoading)
-		{
-			<Inline Gap="Space.Small" Class="fg-1">
-				<Spinner />
-				<span>Detecting tools...</span>
-			</Inline>
-		}
-		else
-		{
-			<ul class="list-unstyled mb-0">
-				@* Git *@
-				<Inline As="li" Gap="Space.Small" Class="mb-3">
-					<Icon Name="git" Tone="Tone.Danger" />
-					<span class="flex-grow-1">Git</span>
-					@if (_gitAvailable)
-					{
-						<Badge Tone="Tone.Success" Subtle="true">
-							<Icon Name="check-circle" />Available
-						</Badge>
-					}
-					else
-					{
-						<Badge Tone="Tone.Danger" Subtle="true" Class="me-1">
-							<Icon Name="x-circle" />Not Found
-						</Badge>
-						<Button Icon="download" Text="Install" IsLoading="@(_isInstalling == "git")" LoadingText="Installing..." Tone="Tone.Primary" Size="ButtonSize.Small"
-								@onclick='() => InstallTool("git")'
-								Disabled="@(_isInstalling != null)" />
-					}
-				</Inline>
-
-				@* GitHub CLI *@
-				<Inline As="li" Gap="Space.Small" Class="mb-3">
-					<Icon Name="github" />
-					<span class="flex-grow-1">GitHub CLI</span>
-					@if (_ghAvailable)
-					{
-						<Badge Tone="Tone.Success" Subtle="true">
-							<Icon Name="check-circle" />Available
-						</Badge>
-					}
-					else
-					{
-						<Badge Tone="Tone.Danger" Subtle="true" Class="me-1">
-							<Icon Name="x-circle" />Not Found
-						</Badge>
-						<Button Icon="download" Text="Install" IsLoading="@(_isInstalling == "gh")" LoadingText="Installing..." Tone="Tone.Primary" Size="ButtonSize.Small"
-								@onclick='() => InstallTool("gh")'
-								Disabled="@(_isInstalling != null)" />
-					}
-				</Inline>
-
-				@* GitHub CLI Auth Status (sub-status) *@
-				@if (_ghAvailable)
-				{
-					<Inline As="li" Gap="Space.Small" Class="ps-7">
-						<Icon Name="shield-lock" Class="opacity-50" />
-						<Note Class="flex-grow-1">Authentication</Note>
-						@if (_ghAuthenticated)
-						{
-							<Badge Tone="Tone.Success" Subtle="true">
-								<Icon Name="check-circle" />Authenticated
-							</Badge>
-						}
-						else
-						{
-							<Badge Tone="Tone.Warning" Subtle="true">
-								<Icon Name="exclamation-triangle" />Not Authenticated
-							</Badge>
-						}
-					</Inline>
-				}
-
-				@* Separator *@
-				<li><hr class="my-3"></li>
-
-				@* Section header for optional browser tools *@
-				<li class="mb-3">
-					<Note Class="fw-semibold text-uppercase">Browser Tools</Note>
-					<Note Class="ms-1">(optional)</Note>
-				</li>
-
-				@* Node.js *@
-				<Inline As="li" Gap="Space.Small" Class="mb-3">
-					<Icon Name="node-plus" Tone="Tone.Success" />
-					<span class="flex-grow-1">Node.js</span>
-					@if (_nodeAvailable)
-					{
-						<Badge Tone="Tone.Success" Subtle="true">
-							<Icon Name="check-circle" />@(_nodeVersion ?? "Available")
-						</Badge>
-					}
-					else
-					{
-						<Badge Tone="Tone.Secondary" Subtle="true" Class="me-1">
-							<Icon Name="dash-circle" />Not Found
-						</Badge>
-						<Button Icon="download" Text="Install" IsLoading="@(_isInstalling == "nodejs")" LoadingText="Installing..." Size="ButtonSize.Small"
-								@onclick='() => InstallTool("nodejs")'
-								Disabled="@(_isInstalling != null)" />
-					}
-				</Inline>
-
-				@* Playwright Chromium *@
-				<Inline As="li" Gap="Space.Small" Class="mb-3">
-					<Icon Name="browser-chrome" Tone="Tone.Primary" />
-					<span class="flex-grow-1">Playwright Chromium</span>
-					@if (_playwrightInstalled)
-					{
-						<Badge Tone="Tone.Success" Subtle="true">
-							<Icon Name="check-circle" />Installed
-						</Badge>
-					}
-					else if (!_nodeAvailable)
-					{
-						<Badge Tone="Tone.Secondary" Subtle="true">
-							<Icon Name="dash-circle" />Requires Node.js
-						</Badge>
-					}
-					else
-					{
-						<Badge Tone="Tone.Secondary" Subtle="true" Class="me-1">
-							<Icon Name="dash-circle" />Not Installed
-						</Badge>
-						<Button Icon="download" Text="Install" IsLoading="@(_isInstalling == "playwright")" LoadingText="Installing..." Size="ButtonSize.Small"
-								@onclick='() => InstallTool("playwright")'
-								Disabled="@(_isInstalling != null)" />
-					}
-				</Inline>
-
-				@* Playwright status detail *@
-				@if (_playwrightStatus != null && !_playwrightInstalled)
-				{
-					<Inline As="li" Gap="Space.Small" Class="ps-7">
-						<Icon Name="info-circle" Class="opacity-50" />
-						<Note>@_playwrightStatus</Note>
-					</Inline>
-				}
-			</ul>
-
-			@if (_installResult != null)
+	<SectionHeader Title="Tools on this host">
+		<Actions>
+			<Button Icon="arrow-clockwise" IconSpin="_isLoading" Text="Check again" Variant="ButtonVariant.Link" Size="ButtonSize.Small" OnClick="DetectTools" Disabled="@(_isLoading || _isInstalling != null)" />
+		</Actions>
+	</SectionHeader>
+	@if (_isLoading)
+	{
+		<SkeletonRows Rows="4" />
+	}
+	else
+	{
+		<GroupedList>
+			@foreach (var tool in Tools)
 			{
-				<div class="mt-5 border rounded p-3 @(_installResult.Success ? "border-subtle-success bg-subtle-success" : "border-subtle-danger bg-subtle-danger")">
-					<Inline Gap="Space.Small" Class="mb-1">
-						@if (_installResult.Success)
-						{
-							<Icon Name="check-circle" Tone="Tone.Success" />
-							<Note Tone="Tone.Default" Class="fw-semibold fg-emphasis-success">Installation complete</Note>
-						}
-						else
-						{
-							<Icon Name="x-circle" Tone="Tone.Danger" />
-							<Note Tone="Tone.Default" Class="fw-semibold fg-emphasis-danger">Installation failed</Note>
-						}
-						<CloseButton Class="ms-auto" OnClick="() => _installResult = null" />
-					</Inline>
-					@if (!string.IsNullOrWhiteSpace(_installResult.Output))
+				<ListItem @key="tool.Name">
+					<Icon Name="@tool.Icon" Tone="@(tool.IsFound ? Tone.Primary : Tone.Faint)" />
+					<span class="flex-grow-1 min-w-0">
+						<span class="d-block fw-medium text-truncate">@tool.Name</span>
+						<Note Tone="@(tool.NeedsAttention ? Tone.Attention : Tone.Muted)" Class="d-block">@tool.Status</Note>
+					</span>
+					@if (tool.IsFound)
 					{
-						<pre class="mb-0 fg-body white-space-pre-wrap text-xs @(_installResult.Success ? "fg-emphasis-success" : "fg-emphasis-danger")" style="max-height: 200px; overflow-y: auto;">@_installResult.Output</pre>
+						<StatusMark Icon="@(tool.NeedsAttention ? "exclamation" : "check")" Tone="@(tool.NeedsAttention ? Tone.Warning : Tone.Success)" Class="flex-shrink-0" aria-hidden="true" />
 					}
-					@if (!_installResult.Success && !string.IsNullOrWhiteSpace(_installResult.Error))
+					else if (tool.InstallKey is { } key)
 					{
-						<pre class="mb-0 fg-emphasis-danger white-space-pre-wrap text-xs" style="max-height: 200px; overflow-y: auto;">@_installResult.Error</pre>
+						<Button Icon="download" Text="Install" IsLoading="@(_isInstalling == key)" LoadingText="Installing..." Size="ButtonSize.Small"
+								Class="flex-shrink-0" OnClick="() => InstallTool(key)" Disabled="@(_isInstalling != null)" />
 					}
-				</div>
+				</ListItem>
 			}
+		</GroupedList>
 
-			@if (_error != null)
-			{
-				<Note As="div" Tone="Tone.Danger" Class="mt-3">
-					<Icon Name="exclamation-triangle" Class="me-1" />@_error
-				</Note>
-			}
+		@if (_installResult is { } result)
+		{
+			<Alert Tone="@(result.Success ? Tone.Success : Tone.Danger)" Icon="@(result.Success ? "check-circle" : "x-circle")" Class="mb-0">
+				<Stack Gap="Space.ExtraSmall" Class="flex-grow-1 min-w-0">
+					<Inline Gap="Space.Small">
+						<strong class="me-auto">@(result.Success ? "Installation complete" : "Installation failed")</strong>
+						<CloseButton OnClick="() => _installResult = null" />
+					</Inline>
+					@foreach (var text in new[] { result.Output, result.Success ? null : result.Error }.Where(text => !string.IsNullOrWhiteSpace(text)))
+					{
+						<pre class="mb-0 white-space-pre-wrap text-xs overflow-y-auto" style="max-height: 200px;">@text</pre>
+					}
+				</Stack>
+			</Alert>
 		}
-	</div>
+
+		@if (_error != null)
+		{
+			<Alert Tone="Tone.Danger" Icon="exclamation-triangle" Class="mb-0">@_error</Alert>
+		}
+	}
 </Stack>
 
 @code {
@@ -196,6 +70,27 @@
 	private string? _error;
 	private string? _isInstalling;
 	private InstallResult? _installResult;
+
+	private sealed record HostTool(string Name, string Icon, bool IsFound, string Status, string? InstallKey = null, bool NeedsAttention = false);
+
+	private IEnumerable<HostTool> Tools
+	{
+		get
+		{
+			yield return new HostTool("Git", "git", _gitAvailable, _gitAvailable ? "Installed" : "Not found. Projects need it.", "git", !_gitAvailable);
+			yield return new HostTool("GitHub CLI", "github", _ghAvailable,
+				!_ghAvailable ? "Not found. Needed for pull requests and releases."
+					: _ghAuthenticated ? "Installed and signed in" : "Installed, but not signed in",
+				"gh", !_ghAvailable || !_ghAuthenticated);
+			yield return new HostTool("Node.js", "hexagon", _nodeAvailable,
+				_nodeAvailable ? _nodeVersion ?? "Installed" : "Not found. Optional, for browser testing.", "nodejs");
+			yield return new HostTool("Playwright Chromium", "browser-chrome", _playwrightInstalled,
+				_playwrightInstalled ? "Installed"
+					: !_nodeAvailable ? "Optional, for browser testing. Install Node.js first."
+					: _playwrightStatus ?? "Not found. Optional, for browser testing.",
+				_nodeAvailable ? "playwright" : null);
+		}
+	}
 
 	protected override async Task OnInitializedAsync()
 	{

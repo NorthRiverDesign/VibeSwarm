@@ -69,7 +69,7 @@ public sealed class JobSessionPanelTests
 		});
 
 		Assert.Contains("2 messages", html);
-		Assert.Contains("Tool Activity", html);
+		Assert.Contains("Tool activity", html);
 		Assert.Contains("git status --short", html);
 		Assert.Contains("Output", html);
 		Assert.Contains("<details class=\"chat-tool-call\">", html);
@@ -915,7 +915,7 @@ public sealed class JobSessionPanelTests
 
 		Assert.Contains("1 message", html);
 		Assert.Contains("bash", html);
-		Assert.Contains("Tool Activity", html);
+		Assert.Contains("Tool activity", html);
 		Assert.Contains("git status --short", html);
 		Assert.Contains("M src/VibeSwarm.Client/Components/Jobs/JobSessionPanel.razor", html);
 		Assert.DoesNotContain("toolu_01A2B3C4", html);
@@ -1038,7 +1038,7 @@ public sealed class JobSessionPanelTests
 		Assert.Contains("3 messages", html);
 		Assert.Contains("Reviewing the repository state", html);
 		Assert.Contains("Checking the modified files before applying a patch.", html);
-		Assert.Contains("Tool Activity", html);
+		Assert.Contains("Tool activity", html);
 		Assert.Contains("git status --short", html);
 		// The shell call reads by its description, with the command shown on its own, not as JSON.
 		Assert.Contains("Check status", html);
@@ -1085,7 +1085,7 @@ public sealed class JobSessionPanelTests
 			return output.ToHtmlString();
 		});
 
-		Assert.Contains("Tool Activity", html);
+		Assert.Contains("Tool activity", html);
 		Assert.Contains("src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAE=\"", html);
 		// The base64 appears once, as the image source, never as text or JSON.
 		Assert.Single(Regex.Matches(html, "iVBORw0KGgo"));
@@ -1441,10 +1441,10 @@ public sealed class JobSessionPanelTests
 			}));
 
 		Assert.Contains("2 messages", cut.Markup);
-		Assert.Contains("Tool Activity", cut.Markup);
+		Assert.Contains("Tool activity", cut.Markup);
 
 		cut.FindAll("button")
-			.Single(button => button.TextContent.Contains("Tool Activity", StringComparison.Ordinal))
+			.Single(button => button.TextContent.Contains("Tool activity", StringComparison.Ordinal))
 			.Click();
 
 		Assert.Contains("1 message", cut.Markup);
@@ -1538,7 +1538,7 @@ public sealed class JobSessionPanelTests
 		Assert.Contains("data-tool-group=\"true\"", cut.Markup);
 
 		cut.FindAll("button")
-			.Single(button => button.TextContent.Contains("Tool Activity", StringComparison.Ordinal))
+			.Single(button => button.TextContent.Contains("Tool activity", StringComparison.Ordinal))
 			.Click();
 
 		Assert.Contains("1 message", cut.Markup);
@@ -1792,7 +1792,7 @@ public sealed class JobSessionPanelTests
 
 		cut.Find("button[title='View full prompt']").Click();
 
-		Assert.Contains("Full Goal Prompt", cut.Markup);
+		Assert.Contains("Full goal prompt", cut.Markup);
 		Assert.Contains("Implement the feature exactly as described.", cut.Markup);
 	}
 
@@ -2430,7 +2430,7 @@ public sealed class JobSessionPanelTests
 			.Add(panel => panel.OnRunNext, () => runNextClicks++));
 
 		// Nothing suggests an agent is at work yet.
-		Assert.Empty(cut.FindAll(".typing-dot"));
+		Assert.Empty(cut.FindAll(".vs-swarm"));
 		Assert.Empty(cut.FindAll(".live-dot"));
 
 		var notice = cut.Find("[role='status']");
@@ -2465,7 +2465,7 @@ public sealed class JobSessionPanelTests
 	}
 
 	[Fact]
-	public void JobSessionPanel_Bunit_KeepsTheTypingIndicatorForARunningJob()
+	public void JobSessionPanel_Bunit_ShowsTheSwarmLoaderForARunningJob()
 	{
 		using var context = new BunitContext();
 		context.JSInterop.Mode = JSRuntimeMode.Loose;
@@ -2476,7 +2476,7 @@ public sealed class JobSessionPanelTests
 			.Add(panel => panel.GoalPrompt, "Add dark mode")
 			.Add(panel => panel.Messages, new List<JobMessage>()));
 
-		Assert.Equal(3, cut.FindAll(".typing-dot").Count);
+		Assert.Single(cut.FindAll(".vs-swarm"));
 		Assert.DoesNotContain("Queued, not running yet", cut.Markup);
 	}
 

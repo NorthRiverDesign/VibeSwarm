@@ -1,5 +1,5 @@
 
-<ModalDialog IsVisible="IsVisible" IsVisibleChanged="HandleVisibleChanged" Title="Edit User" Icon="pencil"
+<ModalDialog IsVisible="IsVisible" IsVisibleChanged="HandleVisibleChanged" Title="Edit user" Icon="pencil"
 			 Size="ModalDialog.ModalSize.Default" OnClose="HandleClose">
 	<ChildContent>
 		@if (!string.IsNullOrEmpty(UserName))
@@ -24,7 +24,7 @@
 
 			<Inline Gap="Space.Small" Align="Align.Stretch" Justify="Justify.End">
 				<Button Text="Cancel" OnClick="CloseAsync" />
-				<Button Tone="Tone.Primary" Text="Save Changes"
+				<Button Tone="Tone.Primary" Text="Save changes"
 							  OnClick="OnSubmit" IsLoading="@IsSubmitting" />
 			</Inline>
 		}

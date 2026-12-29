@@ -3,7 +3,7 @@
 @inject NotificationService NotificationService
 
 <ModalDialog IsVisible="IsVisible" IsVisibleChanged="HandleModalVisibilityChanged"
-			 Title="@(IsEdit ? "Edit Inference Provider" : "Add Inference Provider")" Icon="@(IsEdit ? "pencil" : "hdd-network")"
+			 Title="@(IsEdit ? "Edit inference provider" : "Add inference provider")" Icon="@(IsEdit ? "pencil" : "hdd-network")"
 			 Size="ModalDialog.ModalSize.Default" OnClose="HandleClose">
 	<ChildContent>
 		<EditForm Model="@Provider" OnValidSubmit="HandleValidSubmit">
@@ -16,7 +16,7 @@
 							   placeholder="Local Ollama" />
 					<ValidationMessage For="@(() => Provider.Name)" class="fg-danger small" />
 				</Field>
-				<Field Label="Provider Type" For="inference-type" Class="col-12 md:col-6">
+				<Field Label="Provider type" For="inference-type" Class="col-12 md:col-6">
 					<SelectInput id="inference-type" Value="Provider.ProviderType"
 								 ValueExpression="@(() => Provider.ProviderType)"
 								 ValueChanged="@((InferenceProviderType value) => OnProviderTypeChanged(value))">
@@ -47,21 +47,21 @@
 							   @bind-Value="Provider.Endpoint" Immediate="true"
 							   placeholder="@GetEndpointPlaceholder(Provider.ProviderType)" />
 						<Button Icon="plug" IsLoading="_isTesting" OnClick="TestConnection"
-								title="Test Connection" />
+								title="Test connection" />
 					</InputGroup>
 				</Field>
 			</div>
 
 			@if (Provider.ProviderType == InferenceProviderType.Grok)
 			{
-				<Field Label="Management Key" For="inference-management-key" Help="Shows how much prepaid credit is left. Create one in the xAI Console under Settings, Management Keys.">
+				<Field Label="Management key" For="inference-management-key" Help="Shows how much prepaid credit is left. Create one in the xAI Console under Settings, Management Keys.">
 					<TextInput type="password" id="inference-management-key" Mono="true"
 						   @bind-Value="Provider.ManagementApiKey" Immediate="true" placeholder="(optional)" />
 				</Field>
 			}
 
 			<div class="row g-5 mb-5">
-				<Field Label="Default Model" For="inference-model" Class="col-12 md:col-8">
+				<Field Label="Default model" For="inference-model" Class="col-12 md:col-8">
 					<InputGroup>
 						<SelectInput id="inference-model" @bind-Value="_selectedModelId">
 							<option value="">-- Select a model --</option>
@@ -105,7 +105,7 @@
 
 			<Inline Gap="Space.Small" Align="Align.Stretch" Justify="Justify.End">
 				<Button Text="Cancel" OnClick="HandleCancel" />
-				<Button Text="@(_isSaving ? "Saving..." : (IsEdit ? "Save" : "Add Provider"))" IsLoading="_isSaving" Type="submit" Tone="Tone.Primary" />
+				<Button Text="@(_isSaving ? "Saving..." : (IsEdit ? "Save" : "Add provider"))" IsLoading="_isSaving" Type="submit" Tone="Tone.Primary" />
 			</Inline>
 		</EditForm>
 	</ChildContent>
@@ -345,7 +345,7 @@
 			Provider.Endpoint = GetDefaultEndpoint(newType);
 		}
 
-		var defaultNames = new[] { "New Provider", "Local Ollama", "Grok (X.AI)" };
+		var defaultNames = new[] { "New provider", "Local Ollama", "Grok (X.AI)" };
 		if (defaultNames.Contains(Provider.Name, StringComparer.OrdinalIgnoreCase))
 		{
 			Provider.Name = GetDefaultName(newType);

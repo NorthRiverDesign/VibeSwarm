@@ -6,8 +6,8 @@
   "description": "VibeSwarm - AI Agent Orchestration",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#1a1d21",
-  "theme_color": "#1a1d21",
+  "background_color": "#121316",
+  "theme_color": "#121316",
   "orientation": "any",
   "scope": "/",
   "icons": [

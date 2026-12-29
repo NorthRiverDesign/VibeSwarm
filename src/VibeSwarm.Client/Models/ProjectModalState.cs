@@ -183,14 +183,14 @@ return "Saving...";
 
 if (isEdit)
 {
-return "Update Project";
+return "Update project";
 }
 
 return project.CreationMode switch
 {
 ProjectCreationMode.CloneGitHubRepository => "Clone & Create",
 ProjectCreationMode.CreateGitHubRepository => "Create Repo & Project",
-_ => "Create Project"
+_ => "Create project"
 };
 }
 
