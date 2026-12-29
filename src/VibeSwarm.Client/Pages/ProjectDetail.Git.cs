@@ -1036,6 +1036,8 @@ public partial class ProjectDetail
     {
         if (_changesTab != null)
         {
+            // The tab reads its parameters, so pass it the jobs and status that just loaded first.
+            StateHasChanged();
             await _changesTab.LoadDataAsync();
         }
     }

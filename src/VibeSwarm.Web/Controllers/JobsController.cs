@@ -57,7 +57,15 @@ public class JobsController : ControllerBase
     public async Task<IActionResult> GetByIdWithMessages(Guid id, CancellationToken ct)
     {
         var job = await _jobService.GetByIdWithMessagesAsync(id, ct);
-        return job == null ? NotFound() : Ok(job);
+        if (job == null)
+        {
+            return NotFound();
+        }
+
+        // The job page shows ConsoleOutput; the raw output beside it can be another megabyte. The job
+        // isn't tracked, so clearing it here can never reach the database.
+        job.Output = null;
+        return Ok(job);
     }
 
     /// <summary>The running job's newest output lines after <paramref name="after"/>; no content when it isn't running.</summary>

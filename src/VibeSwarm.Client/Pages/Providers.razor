@@ -114,21 +114,40 @@
 	private bool IsLoadingDefaultModels { get; set; }
 	private bool IsSettingDefaultModel { get; set; }
 
+	private sealed record ProvidersSnapshot(List<Provider> Providers, Dictionary<Guid, List<ProviderModel>> Models,
+		Dictionary<Guid, ProviderUsageSummary> UsageSummaries, List<CommonProviderSetupStatus> Statuses, List<ProviderNotice> Notices);
+
+	private const string SnapshotKey = "providers";
+	private ViewSnapshotCache? _snapshotCache;
+
 	protected override async Task OnInitializedAsync()
 	{
+		// Back on the page: draw what it last showed straight away, then reload it.
+		_snapshotCache = ServiceProvider.GetService<ViewSnapshotCache>();
+		if (_snapshotCache?.TryGet<ProvidersSnapshot>(SnapshotKey, out var snapshot) == true)
+		{
+			(ProvidersList, ProviderModels, UsageSummaries, CommonProviderStatuses, Notices) = snapshot;
+			IsLoading = false;
+		}
+
 		await LoadPageData();
 	}
 
 	private async Task LoadPageData()
 	{
-		IsLoading = true;
+		var isLoaded = false;
 		try
 		{
 			ProvidersList = (await ProviderService.GetAllAsync()).ToList();
 			await LoadModelsAsync();
 
-			UsageSummaries = await HttpProviderService.GetAllUsageSummariesAsync();
-			CommonProviderStatuses = (await CommonProviderSetupService.GetStatusesAsync()).ToList();
+			// Independent reads: one round trip instead of two in a row.
+			var usageTask = HttpProviderService.GetAllUsageSummariesAsync();
+			var statusesTask = CommonProviderSetupService.GetStatusesAsync();
+			await Task.WhenAll(usageTask, statusesTask);
+			UsageSummaries = usageTask.Result;
+			CommonProviderStatuses = statusesTask.Result.ToList();
+			isLoaded = true;
 		}
 		catch (Exception ex)
 		{
@@ -140,6 +159,10 @@
 		}
 
 		await LoadNoticesAsync();
+		if (isLoaded)
+		{
+			_snapshotCache?.Set(SnapshotKey, new ProvidersSnapshot(ProvidersList, ProviderModels, UsageSummaries, CommonProviderStatuses, Notices));
+		}
 	}
 
 	/// <summary>

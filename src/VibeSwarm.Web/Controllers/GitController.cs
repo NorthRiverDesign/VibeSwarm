@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
 using VibeSwarm.Shared.VersionControl;
 using VibeSwarm.Shared.VersionControl.Models;
 
@@ -10,9 +11,16 @@ namespace VibeSwarm.Web.Controllers;
 [Authorize]
 public class GitController : ControllerBase
 {
-    private readonly IVersionControlService _gitService;
+    private static readonly TimeSpan GitHubCliAnswerLifetime = TimeSpan.FromMinutes(5);
 
-    public GitController(IVersionControlService gitService) => _gitService = gitService;
+    private readonly IVersionControlService _gitService;
+    private readonly IMemoryCache _cache;
+
+    public GitController(IVersionControlService gitService, IMemoryCache cache)
+    {
+        _gitService = gitService;
+        _cache = cache;
+    }
 
     [HttpGet("available")]
     public async Task<IActionResult> IsAvailable(CancellationToken ct) => Ok(await _gitService.IsGitAvailableAsync(ct));
@@ -105,10 +113,30 @@ public class GitController : ControllerBase
     public async Task<IActionResult> Init([FromBody] InitRequest req, CancellationToken ct) => Ok(await _gitService.InitializeRepositoryAsync(req.Path, ct));
 
     [HttpGet("gh-available")]
-    public async Task<IActionResult> IsGitHubCliAvailable(CancellationToken ct) => Ok(await _gitService.IsGitHubCliAvailableAsync(ct));
+    public async Task<IActionResult> IsGitHubCliAvailable(CancellationToken ct) => Ok(await RememberYesAsync("gh-available", () => _gitService.IsGitHubCliAvailableAsync(ct)));
 
     [HttpGet("gh-authenticated")]
-    public async Task<IActionResult> IsGitHubCliAuthenticated(CancellationToken ct) => Ok(await _gitService.IsGitHubCliAuthenticatedAsync(ct));
+    public async Task<IActionResult> IsGitHubCliAuthenticated(CancellationToken ct) => Ok(await RememberYesAsync("gh-authenticated", () => _gitService.IsGitHubCliAuthenticatedAsync(ct)));
+
+    /// <summary>
+    /// Every project page asks this, and each answer starts the GitHub CLI. Only a yes is kept, so
+    /// installing or signing in to it shows at once.
+    /// </summary>
+    private async Task<bool> RememberYesAsync(string key, Func<Task<bool>> ask)
+    {
+        if (_cache.TryGetValue(key, out _))
+        {
+            return true;
+        }
+
+        var isYes = await ask();
+        if (isYes)
+        {
+            _cache.Set(key, true, GitHubCliAnswerLifetime);
+        }
+
+        return isYes;
+    }
 
     [HttpPost("create-github-repo")]
     public async Task<IActionResult> CreateGitHubRepo([FromBody] CreateGitHubRepoRequest req, CancellationToken ct) => Ok(await _gitService.CreateGitHubRepositoryAsync(req.Path, req.Name, req.Description, req.IsPrivate, null, ct, req.GitignoreTemplate, req.LicenseTemplate, req.InitializeReadme));

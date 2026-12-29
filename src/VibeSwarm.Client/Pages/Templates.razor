@@ -104,6 +104,9 @@ else
 	private bool _isRefreshingRuns;
 	private bool _pendingRunsRefresh;
 
+	private const string SnapshotKey = "templates";
+	private ViewSnapshotCache? _snapshotCache;
+
 	protected override async Task OnInitializedAsync()
 	{
 		// The layout raises this on every job event, after a reconnect and when the app comes back
@@ -112,6 +115,14 @@ else
 		if (_jobEvents is not null)
 		{
 			_jobEvents.RefreshRequested += RefreshShownRunsAsync;
+		}
+
+		// Back on the page: draw what it last showed straight away, then reload it.
+		_snapshotCache = ServiceProvider.GetService<ViewSnapshotCache>();
+		if (_snapshotCache?.TryGet<List<JobTemplate>>(SnapshotKey, out var templates) == true)
+		{
+			_templates = templates;
+			_isLoading = false;
 		}
 
 		await LoadTemplatesAsync();
@@ -163,6 +174,7 @@ else
 			_templates = (await JobTemplateService.GetAllAsync())
 				.OrderBy(template => template.Name, StringComparer.OrdinalIgnoreCase)
 				.ToList();
+			_snapshotCache?.Set(SnapshotKey, _templates);
 		}
 		catch (HttpRequestException ex)
 		{

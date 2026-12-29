@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @inject ISkillService SkillService
 @inject NotificationService NotificationService
+@inject IServiceProvider ServiceProvider
 
 <PageHeader Title="Skills" Subtitle="Instructions agents can load on demand during a job.">
 	<Actions>
@@ -183,17 +184,28 @@ else
 	// Local-path install modal state
 	private bool _showLocalPathModal;
 
+	private const string SnapshotKey = "skills";
+	private ViewSnapshotCache? _snapshotCache;
+
 	protected override async Task OnInitializedAsync()
 	{
+		// Back on the page: draw what it last showed straight away, then reload it.
+		_snapshotCache = ServiceProvider.GetService<ViewSnapshotCache>();
+		if (_snapshotCache?.TryGet<List<Skill>>(SnapshotKey, out var skills) == true)
+		{
+			_skillsList = skills;
+			_isLoading = false;
+		}
+
 		await LoadSkills();
 	}
 
 	private async Task LoadSkills()
 	{
-		_isLoading = true;
 		try
 		{
 			_skillsList = (await SkillService.GetAllAsync()).ToList();
+			_snapshotCache?.Set(SnapshotKey, _skillsList);
 		}
 		catch (Exception ex)
 		{

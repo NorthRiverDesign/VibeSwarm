@@ -159,12 +159,46 @@ public partial class JobService : IJobService
 
 	public async Task<IEnumerable<Job>> GetByProjectIdAsync(Guid projectId, CancellationToken cancellationToken = default)
 	{
-		return await IncludeStatistics(_dbContext.Jobs)
-			.Include(j => j.Provider)
-			.Where(j => j.ProjectId == projectId)
+		// A job's logs and diff run to megabytes each, so only what a list of jobs shows is read.
+		var projectJobs = _dbContext.Jobs
+			.AsNoTracking()
+			.Where(j => j.ProjectId == projectId);
+		var jobs = await projectJobs
 			.OrderByDescending(j => j.CreatedAt)
-            .ToListAsync(cancellationToken);
-    }
+			.Select(j => new Job
+			{
+				Id = j.Id,
+				ProjectId = j.ProjectId,
+				ProviderId = j.ProviderId,
+				Title = j.Title,
+				GoalPrompt = j.GoalPrompt,
+				Status = j.Status,
+				Branch = j.Branch,
+				CreatedAt = j.CreatedAt,
+				StartedAt = j.StartedAt,
+				CompletedAt = j.CompletedAt,
+				GitCommitBefore = j.GitCommitBefore,
+				GitCommitHash = j.GitCommitHash,
+				ChangedFilesCount = j.ChangedFilesCount
+			})
+			.ToListAsync(cancellationToken);
+
+		// The diffs ProjectChangesSectionResolver can pick: work not committed yet, and the last commit's.
+		var lastCommit = jobs
+			.Where(j => j.Status == JobStatus.Completed && !string.IsNullOrWhiteSpace(j.GitCommitHash))
+			.MaxBy(j => j.CompletedAt ?? j.StartedAt ?? j.CreatedAt)
+			?.GitCommitHash;
+		var diffs = await projectJobs
+			.Where(j => j.GitDiff != null && (j.GitCommitHash == null || j.GitCommitHash == "" || j.GitCommitHash == lastCommit))
+			.Select(j => new { j.Id, j.GitDiff })
+			.ToDictionaryAsync(j => j.Id, j => j.GitDiff, cancellationToken);
+		foreach (var job in jobs)
+		{
+			job.GitDiff = diffs.GetValueOrDefault(job.Id);
+		}
+
+		return jobs;
+	}
 
     public async Task<ProjectJobsListResult> GetPagedByProjectIdAsync(Guid projectId, int page = 1, int pageSize = DefaultProjectJobsPageSize, string? search = null, string statusFilter = "all", CancellationToken cancellationToken = default)
     {
@@ -187,9 +221,11 @@ public partial class JobService : IJobService
         var tokenAggregates = await projectQuery
             .Select(j => new
             {
-                Input = j.InputTokens ?? 0,
-                Output = j.OutputTokens ?? 0,
-                Cost = j.TotalCostUsd ?? 0m,
+                // Through Statistics: Job.InputTokens and its siblings aren't columns, and reading
+                // them here makes EF load every job in full, logs included.
+                Input = j.Statistics != null ? j.Statistics.InputTokens ?? 0 : 0,
+                Output = j.Statistics != null ? j.Statistics.OutputTokens ?? 0 : 0,
+                Cost = j.Statistics != null ? j.Statistics.TotalCostUsd ?? 0m : 0m,
             })
             .ToListAsync(cancellationToken);
 
@@ -358,7 +394,7 @@ public partial class JobService : IJobService
 
 	public async Task<Job?> GetByIdWithMessagesAsync(Guid id, CancellationToken cancellationToken = default)
 	{
-		var job = await IncludeStatistics(_dbContext.Jobs)
+		var job = await IncludeStatistics(_dbContext.Jobs.AsNoTracking())
 			.Include(j => j.Project)
 				.ThenInclude(p => p!.Environments)
 			.Include(j => j.Provider)
@@ -380,6 +416,7 @@ public partial class JobService : IJobService
 			.Take(JobDetailMessageLimit)
 			.OrderBy(message => message.CreatedAt)
 			.Include(message => message.Attachments)
+			.AsNoTracking()
 			.ToListAsync(cancellationToken);
 
 		return job;
