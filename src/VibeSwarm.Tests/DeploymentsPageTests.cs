@@ -28,6 +28,31 @@ public sealed class DeploymentsPageTests
 	}
 
 	[Fact]
+	public void ShowsTheNewestCommitsUnderEachProject_AndAllListedOnesOnceOpen()
+	{
+		using var context = CreateContext(
+			Waiting("Api", 1, deployment => deployment.LatestChanges = Commits("Fix the login")),
+			Waiting("Shop", 7, deployment => deployment.LatestChanges = Commits("Fifth", "Fourth", "Third", "Second", "First")));
+		var page = context.Render<Deployments>();
+		page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".list-group-item").Count), WaitTimeout);
+
+		Assert.Contains("Fix the login", page.FindAll(".list-group-item")[0].TextContent);
+		var shop = page.FindAll(".list-group-item")[1];
+		Assert.Equal(["7 changes for main", "Fifth", "Fourth", "Third"], shop.QuerySelectorAll(".small").Select(line => line.TextContent.Trim()));
+
+		shop.Click();
+
+		// Each commit is named once: in the panel, and no longer in the row above it.
+		var items = page.FindAll(".list-group-item");
+		Assert.Equal(3, items.Count);
+		Assert.DoesNotContain("Fifth", items[1].TextContent);
+		Assert.All(["Fifth", "Fourth", "Third", "Second", "First", "and 2 earlier changes"], text => Assert.Contains(text, items[2].TextContent));
+
+		page.FindAll(".list-group-item")[1].Click();
+		Assert.Contains("Fifth", page.FindAll(".list-group-item")[1].TextContent);
+	}
+
+	[Fact]
 	public void DeployAll_StartsEveryDeployableProjectAndReportsTheOutcome()
 	{
 		var resolvingJob = Guid.NewGuid();
@@ -76,6 +101,9 @@ public sealed class DeploymentsPageTests
 		configure?.Invoke(deployment);
 		return deployment;
 	}
+
+	private static List<ReleaseChange> Commits(params string[] subjects)
+		=> subjects.Select(subject => new ReleaseChange { Hash = $"hash-{subject}", Subject = subject }).ToList();
 
 	private static BunitContext CreateContext(params ProjectDeployment[] deployments)
 	{

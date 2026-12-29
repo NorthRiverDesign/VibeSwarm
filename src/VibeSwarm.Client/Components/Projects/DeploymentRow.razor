@@ -1,10 +1,21 @@
-@* One project with changes waiting to deploy. Opens in place for what is waiting, how it
-   auto-deploys and why its last deploy didn't go out, with a button to deploy just this one. *@
+@* One project with changes waiting to deploy, its newest commits under its name. Opens in place for
+   all that is listed as waiting, how it auto-deploys and why its last deploy didn't go out, with a
+   button to deploy just this one. *@
 
-<ListRow Title="@Deployment.ProjectName" Subtitle="@GetSummary()" AttentionLine="@GetAttention()">
+<ListRow Title="@Deployment.ProjectName" Subtitle="@GetSummary()" AttentionLine="@GetAttention()" OnClick="() => _isOpen = !_isOpen">
 	<Leading>
 		<ProjectMark Name="@Deployment.ProjectName" />
 	</Leading>
+	<Detail>
+		@* The open panel lists them in full. *@
+		@if (!_isOpen)
+		{
+			@foreach (var change in Deployment.LatestChanges.Take(PreviewedChanges))
+			{
+				<Note @key="change.Hash" Tone="Tone.Default" Truncate="true" Class="d-block">@change.Subject</Note>
+			}
+		}
+	</Detail>
 	<Trailing>
 		@if (Deployment.IsDeploying)
 		{
@@ -51,6 +62,10 @@
 </ListRow>
 
 @code {
+	private const int PreviewedChanges = 3;
+
+	private bool _isOpen;
+
 	[Parameter, EditorRequired]
 	public ProjectDeployment Deployment { get; set; } = new();
 
