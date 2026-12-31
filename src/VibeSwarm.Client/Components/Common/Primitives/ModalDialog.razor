@@ -7,7 +7,7 @@
 @if (IsVisible || _isOpen)
 {
 	<dialog @ref="_dialog" class="dialog @(FullscreenOnPhones ? "sm-down:dialog-fullscreen" : "") @SizeClass @(IsScrollable ? "dialog-scrollable" : "") @DialogClass"
-			aria-labelledby="@(ShowHeader ? _titleId : null)" aria-label="@(ShowHeader ? null : Title)">
+			aria-labelledby="@(ShowHeader ? _titleId : null)" aria-label="@(ShowHeader ? null : Title)" @onkeydown="OnKeyDown">
 		@if (ShowHeader)
 		{
 		<div class="dialog-header gap-3 min-w-0">
@@ -86,6 +86,10 @@
 
 	[Parameter]
 	public EventCallback OnClose { get; set; }
+
+	/// <summary>Keys pressed anywhere in the dialog, its title bar and footer included.</summary>
+	[Parameter]
+	public EventCallback<KeyboardEventArgs> OnKeyDown { get; set; }
 
 	/// <summary>Extra classes for the <c>&lt;dialog&gt;</c> element.</summary>
 	[Parameter]
@@ -192,6 +196,15 @@
 	{
 		IsVisible = true;
 		StateHasChanged();
+	}
+
+	/// <summary>Puts the body back at its start, for a dialog that swaps what it shows while open.</summary>
+	public async Task ScrollToTopAsync()
+	{
+		if (_isOpen && await GetInteropAsync() is { } interop)
+		{
+			await interop.InvokeVoidAsync("scrollDialogToTop", _dialog);
+		}
 	}
 
 	public async ValueTask DisposeAsync()

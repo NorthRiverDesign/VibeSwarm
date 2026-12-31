@@ -2159,6 +2159,71 @@ public sealed class JobSessionPanelTests
 		Assert.Contains("max-w-100", opened.ClassList);
 		cut.Find("dialog button[aria-label='Actual size']").Click();
 		Assert.DoesNotContain("max-w-100", cut.Find("dialog img").ClassList);
+		Assert.Equal(toolCalls > 1 ? 1 : 0, cut.FindAll("dialog button[title='Next image']").Count);
+	}
+
+	[Fact]
+	public void JobSessionPanel_Bunit_StepsThroughAllTheTranscriptsImagesInTheDialog()
+	{
+		using var context = new BunitContext();
+		context.JSInterop.Mode = JSRuntimeMode.Loose;
+		var startedAt = DateTime.UtcNow.AddMinutes(-5);
+		// A group of calls, what the agent said, a call on its own, then a picture the user attached,
+		// which is a link of its own and not one of the agent's screenshots.
+		var messages = new List<JobMessage>
+		{
+			ImageMessage(MessageRole.ToolResult, 0),
+			ImageMessage(MessageRole.ToolResult, 1),
+			ImageMessage(MessageRole.ToolResult, 2),
+			new() { Id = Guid.NewGuid(), Role = MessageRole.Assistant, Content = "Now the phone.", CreatedAt = startedAt.AddSeconds(3) },
+			ImageMessage(MessageRole.ToolResult, 4),
+			ImageMessage(MessageRole.User, 5)
+		};
+
+		var cut = context.Render<JobSessionPanel>(parameters => parameters
+			.Add(panel => panel.Status, JobStatus.Completed)
+			.Add(panel => panel.Messages, messages));
+
+		cut.Find("button[aria-label='View page-2.png']").Click();
+		AssertShows(2, "3 of 4");
+
+		// On from the group to the call after it, back at its own fit and scrolled to its top.
+		cut.Find("dialog button[aria-label='Actual size']").Click();
+		cut.Find("dialog button[title='Next image']").Click();
+		AssertShows(4, "4 of 4");
+		Assert.Contains("max-w-100", cut.Find("dialog img").ClassList);
+
+		// Round the end and back, by key from anywhere in the dialog.
+		cut.Find("dialog").KeyDown("ArrowRight");
+		AssertShows(0, "1 of 4");
+		cut.Find("dialog").KeyDown("ArrowLeft");
+		AssertShows(4, "4 of 4");
+		cut.Find("dialog button[title='Previous image']").Click();
+		AssertShows(2, "3 of 4");
+
+		// Browser shortcuts, and scrolling around an image at actual size, are left alone.
+		cut.Find("dialog").KeyDown(new KeyboardEventArgs { Key = "ArrowLeft", AltKey = true });
+		cut.Find("dialog button[aria-label='Actual size']").Click();
+		cut.Find("dialog").KeyDown("ArrowRight");
+		AssertShows(2, "3 of 4");
+
+		void AssertShows(int second, string position)
+		{
+			Assert.Equal($"/api/jobs/attachments/{messages[second].Attachments.Single().Id}", cut.Find("dialog img").GetAttribute("src"));
+			Assert.Equal($"page-{second}.png", cut.Find("dialog .dialog-title").TextContent.Trim());
+			Assert.Equal(position, cut.Find("dialog [aria-live]").TextContent);
+		}
+
+		JobMessage ImageMessage(MessageRole role, int second) => new()
+		{
+			Id = Guid.NewGuid(),
+			Role = role,
+			Content = string.Empty,
+			ToolName = role == MessageRole.User ? null : "Read",
+			ToolInput = role == MessageRole.User ? null : $$"""{"file_path":"/tmp/shots/page-{{second}}.png"}""",
+			CreatedAt = startedAt.AddSeconds(second),
+			Attachments = [new JobMessageAttachment { Id = Guid.NewGuid(), FileName = "screenshot.png", ContentType = "image/png", RelativePath = "x/screenshot.png", SizeBytes = 2048 }]
+		};
 	}
 
 	[Fact]
