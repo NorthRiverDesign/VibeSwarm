@@ -199,7 +199,7 @@ public class ClaudeSdkProvider : SdkProviderBase
 	{
 		var client = EnsureClient();
 		var model = ResolveModel(CurrentModel);
-		var effectiveWorkingDir = workingDirectory ?? WorkingDirectory ?? Environment.CurrentDirectory;
+		var effectiveWorkingDir = workingDirectory ?? WorkingDirectory ?? PlatformHelper.NeutralDirectory;
 		var result = new ExecutionResult
 		{
 			Messages = new List<ExecutionMessage>(),

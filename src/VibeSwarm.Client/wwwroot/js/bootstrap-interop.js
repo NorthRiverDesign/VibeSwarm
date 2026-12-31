@@ -76,6 +76,11 @@ export function disposeDialog(element) {
 	Dialog.getInstance(element)?.dispose();
 }
 
+// Scrolls a dialog's body back to its start, for one that swaps its content while open.
+export function scrollDialogToTop(element) {
+	element?.querySelector('.dialog-body')?.scrollTo({ top: 0, behavior: 'instant' });
+}
+
 // Toasts live in a manual popover, so they share the browser's top layer with modal
 // dialogs. The top layer stacks in the order things open, so the toast layer is shown
 // again whenever a toast arrives or a dialog opens over it, keeping toasts on top.

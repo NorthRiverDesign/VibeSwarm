@@ -121,6 +121,9 @@ else
 	die "sha256sum or shasum is required to verify the download."
 fi
 command -v git >/dev/null 2>&1 || warn "git isn't installed. $APP_NAME needs it to run jobs; install it before adding a project."
+if [ "$OS" = linux ]; then
+	command -v bwrap >/dev/null 2>&1 || warn "bubblewrap isn't installed. $APP_NAME runs code you haven't marked as your own in a sandbox made with it: sudo apt install bubblewrap (or your distribution's package)."
+fi
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT

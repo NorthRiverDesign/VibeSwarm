@@ -390,6 +390,16 @@ public class ExecutionOptions
     public Dictionary<string, string>? EnvironmentVariables { get; set; }
 
     /// <summary>
+    /// Files outside the checkout the run needs to read and no other option names, such as a
+    /// script its prompt mentions. A protected project's CLI runs in a sandbox and sees only what
+    /// it is given; other runs ignore this.
+    /// </summary>
+    public IReadOnlyList<string?>? SandboxReadOnlyPaths { get; set; }
+
+    /// <summary>Like <see cref="SandboxReadOnlyPaths"/>, for folders the run writes to.</summary>
+    public IReadOnlyList<string?>? SandboxWritablePaths { get; set; }
+
+    /// <summary>
     /// The AI model to use for execution (in provider/model format, e.g., "anthropic/claude-sonnet-4-20250514")
     /// </summary>
     public string? Model { get; set; }

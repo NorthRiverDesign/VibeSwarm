@@ -14,6 +14,7 @@ The `.env` file is the **only** configuration you need, and every setting in it 
 | `Updates__AutoCheck`         | `true`                                         | Look for a new release twice a day.                      |
 | `Updates__IncludePrereleases`| `false`                                        | Offer pre-releases (`v1.3.0-beta.1`) too.                |
 | `Updates__Repository`        | `NorthRiverDesign/VibeSwarm`                   | The GitHub repository releases come from (for forks).    |
+| `VIBESWARM_SANDBOX_PATHS`    | _(empty)_                                      | More tool folders a [protected project](security.md) may read, separated by `:`. |
 
 You can also set these as system environment variables instead of using `.env`.
 
@@ -53,6 +54,7 @@ Browsers only allow installing VibeSwarm as an app and keeping the screen awake 
 
 ## Security
 
+- Projects are treated as unsafe code until you mark them as your own. See [Security](security.md) for the sandbox and the malware scan.
 - VibeSwarm serves plain HTTP by default. Turning on Settings → Connection → Serve over HTTPS adds HTTPS with a self-signed certificate. For production, place it behind a reverse proxy with a real certificate.
 - The application calls CLI tools on the host system. Your agents authenticate through their own configurations, so VibeSwarm doesn't need their API keys.
 - Credentials and environment logins are stored encrypted. API keys you add for an agent or an inference provider are stored in the database unencrypted, so keep the database and its backups private.

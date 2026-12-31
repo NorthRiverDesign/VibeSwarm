@@ -667,10 +667,7 @@
     private readonly HashSet<string> _followUpDraftActions = new(StringComparer.Ordinal);
     private HashSet<MessageRole> _hiddenRoles = new();
 
-    // The image stays set after closing, so the dialog keeps it through its exit animation.
-    private ChatImage? _openImage;
-    private bool _isImageOpen;
-    private bool _isImageActualSize;
+    private ChatImageViewer? _imageViewer;
     private ElementReference _sessionOutputContainer;
     private string? _lastAutoScrollStateKey;
     private bool _showGoalPromptModal;
@@ -1726,16 +1723,20 @@
         return string.IsNullOrWhiteSpace(toolName) ? "unknown_tool" : toolName;
     }
 
-    private static IReadOnlyList<ChatImage> GetToolImages(SessionDisplayEntry group)
-        => group.ToolEntries!
-            .SelectMany(entry => ChatImage.FromTool(entry.Message.ToolName, entry.Message.ToolInput, entry.Message.ToolOutput, entry.Message.Attachments))
+    private static IReadOnlyList<ChatImage> GetToolImages(SessionDisplayEntry entry)
+        => (entry.ToolEntries ?? [entry])
+            .Where(toolEntry => toolEntry.IsToolActivity)
+            .SelectMany(toolEntry => ChatImage.FromTool(toolEntry.Message.ToolName, toolEntry.Message.ToolInput, toolEntry.Message.ToolOutput, toolEntry.Message.Attachments))
             .ToList();
 
+    /// <summary>
+    /// Opens an image among all the ones in view, in the order of the transcript. The list is as of
+    /// now, so it holds still when the run ends and its images move to saved addresses.
+    /// </summary>
     private void OpenImage(ChatImage image)
     {
-        _openImage = image;
-        _isImageOpen = true;
-        _isImageActualSize = false;
+        var images = _filteredEntries.SelectMany(GetToolImages).ToList();
+        _imageViewer!.Show(images, images.IndexOf(image));
     }
 
     private static string GetEntryTimestampText(SessionDisplayEntry entry)
@@ -1857,16 +1858,4 @@
     </FooterContent>
 </ModalDialog>
 
-<ModalDialog IsVisible="_isImageOpen" Title="@(_openImage?.Caption ?? "Screenshot")" Icon="image" Size="ModalDialog.ModalSize.ExtraLarge"
-             BodyClass="p-0" OnClose="() => _isImageOpen = false">
-    @if (_openImage != null)
-    {
-        @* Fits the dialog at first; a tap shows the actual size, to scroll around and read small text. *@
-        <div class="overflow-auto overscroll-contain">
-            <button type="button" class="d-block w-100 border-0 p-0 bg-transparent" aria-label="Actual size"
-                    aria-pressed="@(_isImageActualSize ? "true" : "false")" @onclick="() => _isImageActualSize = !_isImageActualSize">
-                <img src="@_openImage.Source" alt="@_openImage.Caption" class="d-block mx-auto @(_isImageActualSize ? null : "max-w-100 h-auto")" />
-            </button>
-        </div>
-    }
-</ModalDialog>
+<ChatImageViewer @ref="_imageViewer" />

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using VibeSwarm.Web.Safety;
 
 namespace VibeSwarm.Shared.Providers;
 
@@ -79,6 +80,12 @@ internal sealed class ClaudeSdkToolExecutor
 			{
 				startInfo.Environment[key] = value;
 			}
+		}
+
+		if (CheckoutSafety.Find(_root) is { } checkout)
+		{
+			// Without a provider: the API key stays with VibeSwarm, which makes the calls itself.
+			Sandbox.Wrap(startInfo, checkout, new SandboxOptions { KeepEnvironment = [.. _environment?.Keys ?? []] });
 		}
 
 		using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("bash did not start.");

@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using VibeSwarm.Shared.Data;
 using VibeSwarm.Shared.Providers;
 using VibeSwarm.Shared.Utilities;
+using VibeSwarm.Web.Safety;
 using VibeSwarm.Web.Services;
 
 namespace VibeSwarm.Shared.Services;
@@ -430,7 +431,10 @@ return HasEnabledWebEnvironment(project) || projectMcpConfig?.McpServers.Count >
 		string? workingDirectory,
 		CancellationToken cancellationToken)
 	{
-		var configPath = ResolveProjectMcpConfigPath(project, workingDirectory);
+		// The repository's own servers are commands it chose, started before the agent says a word.
+		var configPath = CheckoutSafety.Find(workingDirectory ?? project?.WorkingPath) != null
+			? null
+			: ResolveProjectMcpConfigPath(project, workingDirectory);
 		if (string.IsNullOrWhiteSpace(configPath))
 		{
 			return null;

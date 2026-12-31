@@ -68,6 +68,15 @@ public abstract class ProviderBase : IProvider
 	protected string? CurrentMcpConfigPath { get; private set; }
 	protected List<string>? CurrentAdditionalArgs { get; private set; }
 	protected Dictionary<string, string>? CurrentEnvironmentVariables { get; set; }
+	protected IReadOnlyList<string?>? CurrentSandboxReadOnlyPaths { get; private set; }
+	protected IReadOnlyList<string?>? CurrentSandboxWritablePaths { get; private set; }
+
+	/// <summary>Everything outside the checkout that this run's options name, so a caller doesn't have to list it twice.</summary>
+	protected IEnumerable<string?> SandboxReadOnlyPaths =>
+	[
+		CurrentMcpConfigPath, CurrentBashEnvPath, CurrentAppendSystemPromptFile, .. CurrentAttachedFiles ?? [],
+		.. CurrentAdditionalDirectories ?? [], .. CurrentSandboxReadOnlyPaths ?? []
+	];
 
 	/// <summary>
 	/// The most recent model this provider executed with. Unlike <see cref="CurrentModel"/>
@@ -230,6 +239,8 @@ public abstract class ProviderBase : IProvider
 		CurrentMcpConfigPath = options.McpConfigPath;
 		CurrentAdditionalArgs = options.AdditionalArgs;
 		CurrentEnvironmentVariables = options.EnvironmentVariables;
+		CurrentSandboxReadOnlyPaths = options.SandboxReadOnlyPaths;
+		CurrentSandboxWritablePaths = options.SandboxWritablePaths;
 		CurrentModel = options.Model;
 		if (!string.IsNullOrWhiteSpace(options.Model))
 		{
@@ -292,6 +303,8 @@ public abstract class ProviderBase : IProvider
 		CurrentMcpConfigPath = null;
 		CurrentAdditionalArgs = null;
 		CurrentEnvironmentVariables = null;
+		CurrentSandboxReadOnlyPaths = null;
+		CurrentSandboxWritablePaths = null;
 		CurrentModel = null;
 		CurrentTitle = null;
 		CurrentAgent = null;

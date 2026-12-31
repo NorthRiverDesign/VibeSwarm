@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using VibeSwarm.Shared.Data;
 using VibeSwarm.Shared.Models;
 using VibeSwarm.Shared.Validation;
+using VibeSwarm.Web.Safety;
 
 namespace VibeSwarm.Web.Services;
 
@@ -80,6 +81,7 @@ internal static class AttachmentFiles
 	public static async Task<List<StoredFile>> WriteAsync(string workingPath, string directory, IReadOnlyCollection<IdeaAttachmentUpload> uploads, CancellationToken cancellationToken)
 	{
 		var stored = new List<StoredFile>();
+		CheckoutSafety.EnsureStaysInside(directory, workingPath);
 		Directory.CreateDirectory(directory);
 
 		try

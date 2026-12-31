@@ -68,6 +68,11 @@ else
 						<span class="flex-shrink-0 fg-2 tabular-nums">@runningJob.ActivityProgress</span>
 					}
 				}
+				else if (Project.SafetyBlocked && !Project.IsTrusted)
+				{
+					<Icon Name="shield-exclamation" Tone="Tone.Danger" Class="flex-shrink-0" />
+					<Toned Tone="Tone.Danger" Class="text-truncate">Held: suspicious code</Toned>
+				}
 				else if ((RunningJob ?? ActiveJobs.FirstOrDefault()) is { } activeJob)
 				{
 					<Spinner Tone="Tone.Primary" Class="flex-shrink-0" aria-hidden="true" />

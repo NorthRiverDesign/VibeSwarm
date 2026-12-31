@@ -221,7 +221,7 @@ public class CopilotProvider : CliProviderBase
         }
 
         var result = new ExecutionResult { Messages = new List<ExecutionMessage>() };
-        var effectiveWorkingDir = workingDirectory ?? WorkingDirectory ?? Environment.CurrentDirectory;
+        var effectiveWorkingDir = workingDirectory ?? WorkingDirectory ?? PlatformHelper.NeutralDirectory;
 
         // Reset system error and token accumulation state for this execution
         _systemErrorDetected = false;
@@ -884,6 +884,17 @@ public class CopilotProvider : CliProviderBase
     {
         DeleteUsageOutputFile();
         base.ClearExecutionContext();
+    }
+
+    protected override IEnumerable<string?> GetSandboxWritablePaths()
+    {
+        if (_usageOutputFilePath != null && !File.Exists(_usageOutputFilePath))
+        {
+            // A sandbox can only show a file that is already there.
+            File.WriteAllText(_usageOutputFilePath, string.Empty);
+        }
+
+        return [_usageOutputFilePath];
     }
 
     private void DeleteUsageOutputFile()
@@ -1572,7 +1583,7 @@ public class CopilotProvider : CliProviderBase
 
     private CopilotClientOptions BuildMetadataClientOptions()
     {
-        var cwd = WorkingDirectory ?? Environment.CurrentDirectory;
+        var cwd = WorkingDirectory ?? PlatformHelper.NeutralDirectory;
         return new CopilotClientOptions
         {
             Mode = CopilotClientMode.CodingAgent,
@@ -1736,6 +1747,7 @@ public class CopilotProvider : CliProviderBase
             startInfo.WorkingDirectory = WorkingDirectory;
         }
 
+        ProtectCheckout(startInfo);
         using var process = new Process { StartInfo = startInfo };
         process.Start();
 

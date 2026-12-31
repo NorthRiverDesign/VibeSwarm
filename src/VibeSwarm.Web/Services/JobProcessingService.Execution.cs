@@ -5,6 +5,7 @@ using VibeSwarm.Shared.Data;
 using VibeSwarm.Shared.Providers;
 using VibeSwarm.Shared.Services;
 using VibeSwarm.Shared.Utilities;
+using VibeSwarm.Web.Safety;
 
 namespace VibeSwarm.Web.Services;
 
@@ -81,6 +82,10 @@ public partial class JobProcessingService
             }
 
             job = trackedJob;
+            if (job.Project != null)
+            {
+                CheckoutSafety.Set(job.Project);
+            }
 
             // ExecuteUpdateAsync in ClaimJobAsync doesn't sync tracked entities; reload so
             // Status, WorkerInstanceId, StartedAt, and timestamps reflect the claimed state.
@@ -188,6 +193,11 @@ public partial class JobProcessingService
             {
                 try
                 {
+                    if (job.Project is { IsTrusted: false } && (Sandbox.UnavailableReason ?? ProviderSandboxState.FindSignInProblem(job.Provider)) is { } sandboxProblem)
+                    {
+                        throw new ProjectHeldException(ProjectSafetyService.HoldPrefix + sandboxProblem);
+                    }
+
                     var isGitRepo = await _versionControlService.IsGitRepositoryAsync(workingDirectory, cancellationToken);
                     if (isGitRepo)
                     {
@@ -212,6 +222,7 @@ public partial class JobProcessingService
                             await NotifyJobActivityAsync(job.Id, branchActivity, DateTime.UtcNow);
 
                             await PrepareWorkingBranchAsync(job, workingDirectory, checkpointBaseBranch, cancellationToken);
+                            await EnsureProjectIsSafeAsync(job, cancellationToken);
                             if (RunsInSwarmWorktree(job))
                             {
                                 workingDirectory = await OpenSwarmWorktreeAsync(job, workingDirectory, executionContext, dbContext, cancellationToken);
@@ -225,13 +236,19 @@ public partial class JobProcessingService
                             executionContext.WorktreesBefore = await _workSnapshots.ListWorktreesAsync(workingDirectory, cancellationToken);
                         }
                     }
+                    else
+                    {
+                        await EnsureProjectIsSafeAsync(job, cancellationToken);
+                    }
                 }
-                catch (GitRemoteUnavailableException ex)
+                catch (Exception ex) when (ex is GitRemoteUnavailableException or ProjectHeldException)
                 {
-                    // Nothing has run yet, so wait for the remote rather than code against a stale copy.
-                    var retryAt = DateTime.UtcNow.Add(GitRemoteRetryDelay);
+                    // Nothing has run yet, so wait for the remote rather than code against a stale copy,
+                    // or for the user to look at what the project's scan found.
+                    var isHeld = ex is ProjectHeldException;
+                    var retryAt = DateTime.UtcNow.Add(isHeld ? SafetyHoldRetryDelay : GitRemoteRetryDelay);
                     _logger.LogWarning("Re-queuing job {JobId} until {RetryAt:u}: {Error}", job.Id, retryAt, ex.Message);
-                    await ReleaseJobAsync(job.Id, JobStatus.New, $"{ex.Message} Trying again at {retryAt:u}.", dbContext, cancellationToken);
+                    await ReleaseJobAsync(job.Id, JobStatus.New, isHeld ? ex.Message : $"{ex.Message} Trying again at {retryAt:u}.", dbContext, cancellationToken);
                     var waitingJob = await dbContext.Jobs.FindAsync(new object[] { job.Id }, cancellationToken);
                     if (waitingJob != null)
                     {
@@ -239,6 +256,10 @@ public partial class JobProcessingService
                         await dbContext.SaveChangesAsync(cancellationToken);
                     }
                     await NotifyStatusChangedAsync(job.Id, JobStatus.New);
+                    if (isHeld)
+                    {
+                        await AnnounceHoldAsync(job, ex.Message, cancellationToken);
+                    }
                     return;
                 }
                 catch (GitPreparationException)
@@ -817,7 +838,7 @@ public partial class JobProcessingService
 
             var helperRules = await PrepareJobHelpersAsync(job, workingDirectory, dbContext, cancellationToken);
             systemPromptRules = PromptBuilder.JoinRuleSections(
-                roleContext, systemPromptRules, projectMemoryRules, localSetupRules, priorWorkRules, branchMergeRules, helperRules);
+                roleContext, systemPromptRules, PromptBuilder.BuildProtectedProjectRules(job.Project), projectMemoryRules, localSetupRules, priorWorkRules, branchMergeRules, helperRules);
             // The read-only planner can't build, edit or commit, so it skips those rules.
             var planningSystemPromptRules = PromptBuilder.JoinRuleSections(
                 roleContext, PromptBuilder.BuildPlanningSystemPromptRules(job.Project, projectMemoryFilePath, injectRepoMap), priorWorkRules);
@@ -1003,6 +1024,10 @@ public partial class JobProcessingService
                             // personal and built-in ones would cost context in every job.
                             StrictMcpConfig = true,
                             DisableBuiltinMcps = true,
+                            SandboxReadOnlyPaths = [browserSecretsFilePath, Path.GetDirectoryName(JobHelperCommand.GetScriptPath(job.Id)),
+                                .. job.Project?.Links.Select(link => link.LinkedProject?.WorkingPath) ?? [],
+                                .. job.Project?.AvailableSkills.Where(skill => skill.IsEnabled).Select(skill => skill.StoragePath) ?? []],
+                            SandboxWritablePaths = [mcpOptions.Resources?.BrowserArtifactsDirectory],
                         },
                         progress,
                         executionCts.Token);

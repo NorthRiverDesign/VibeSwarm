@@ -2,6 +2,7 @@ using System.Text;
 using Microsoft.EntityFrameworkCore;
 using VibeSwarm.Shared.Data;
 using VibeSwarm.Shared.Validation;
+using VibeSwarm.Web.Safety;
 
 namespace VibeSwarm.Web.Services;
 
@@ -63,6 +64,7 @@ public sealed class ProjectMemoryService(
 		}
 
 		var memoryDirectory = Path.Combine(workingPath, MemoryDirectoryName);
+		CheckoutSafety.EnsureStaysInside(Path.Combine(memoryDirectory, MemoryFileName), workingPath);
 		Directory.CreateDirectory(memoryDirectory);
 		await EnsureGitExcludeEntryAsync(workingPath, cancellationToken);
 
@@ -80,6 +82,7 @@ public sealed class ProjectMemoryService(
 			return;
 		}
 
+		CheckoutSafety.EnsureStaysInside(memoryFilePath, Path.GetDirectoryName(Path.GetDirectoryName(memoryFilePath))!);
 		var updatedMemory = NormalizeMemory(await File.ReadAllTextAsync(memoryFilePath, cancellationToken));
 		if (updatedMemory != null && updatedMemory.Length > ValidationLimits.ProjectMemoryMaxLength)
 		{
@@ -134,6 +137,7 @@ public sealed class ProjectMemoryService(
 		Directory.CreateDirectory(gitInfoDirectory);
 
 		var excludeFilePath = Path.Combine(gitInfoDirectory, "exclude");
+		CheckoutSafety.EnsureStaysInside(excludeFilePath, gitDirectory);
 
 		var existingContent = File.Exists(excludeFilePath)
 			? await File.ReadAllTextAsync(excludeFilePath, cancellationToken)

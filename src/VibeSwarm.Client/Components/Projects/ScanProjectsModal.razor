@@ -61,6 +61,10 @@
 				}
 			</GroupedList>
 
+			<div class="mt-5">
+				<OwnCodeSwitch Id="scan-ownCode" Label="These are all my own code" @bind-Value="_ownCode" Disabled="@_isImporting" />
+			</div>
+
 			@if (_importResults.Count > 0)
 			{
 				<Stack Gap="Space.Small" Class="mt-5">
@@ -92,6 +96,7 @@
 	private bool _isVisible;
 	private bool _isLoading;
 	private bool _isImporting;
+	private bool _ownCode;
 	private string? _errorMessage;
 	private string _scanPath = string.Empty;
 	private List<WorkspaceInspection> _candidates = [];
@@ -102,6 +107,7 @@
 	{
 		_isVisible = true;
 		_errorMessage = null;
+		_ownCode = false;
 		_candidates.Clear();
 		_selected.Clear();
 		_importResults.Clear();
@@ -215,6 +221,7 @@
 					{
 						Name = name,
 						WorkingPath = candidate.Path,
+						Trust = _ownCode ? ProjectTrust.Trusted : ProjectTrust.Protected,
 						GitHubRepository = candidate.GitHubRepository,
 						BuildCommand = candidate.SuggestedBuildCommand,
 						TestCommand = candidate.SuggestedTestCommand

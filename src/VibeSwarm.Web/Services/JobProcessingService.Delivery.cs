@@ -5,6 +5,7 @@ using VibeSwarm.Shared.Inference;
 using VibeSwarm.Shared.Services;
 using VibeSwarm.Shared.VersionControl.Models;
 using VibeSwarm.Shared;
+using VibeSwarm.Web.Safety;
 
 namespace VibeSwarm.Web.Services;
 
@@ -413,6 +414,10 @@ public partial class JobProcessingService
         process.StartInfo.ArgumentList.Add("-c");
         process.StartInfo.ArgumentList.Add(command);
         RemoveVibeSwarmDatabaseSettings(process.StartInfo.Environment);
+        if (CheckoutSafety.Find(workingDirectory) is { } checkout)
+        {
+            Sandbox.Wrap(process.StartInfo, checkout);
+        }
 
         process.Start();
 

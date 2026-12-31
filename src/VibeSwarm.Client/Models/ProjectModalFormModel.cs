@@ -38,6 +38,8 @@ public sealed class ProjectModalFormModel : IValidatableObject
 	public string? ReleaseBranch { get; set; }
 
 	/// <summary>Whether VibeSwarm deploys by itself. Counts only while <see cref="HasReleaseBranches"/>.</summary>
+	/// <summary>Whether this is the user's own code, whose jobs run without protection.</summary>
+	public bool IsOwnCode { get; set; }
 	public bool AutoDeployEnabled { get; set; }
 
 	public AutoDeployTrigger AutoDeployTrigger { get; set; } = AutoDeployTrigger.AfterJobs;
@@ -180,6 +182,7 @@ public sealed class ProjectModalFormModel : IValidatableObject
 			DefaultTargetBranch = source.DefaultTargetBranch,
 			DevelopmentBranch = source.DevelopmentBranch,
 			ReleaseBranch = source.ReleaseBranch,
+			IsOwnCode = source.IsTrusted,
 			AutoDeployEnabled = source.AutoDeployEnabled,
 			AutoDeployTrigger = source.AutoDeployTrigger,
 			AutoDeployFrequency = source.AutoDeployFrequency,
@@ -238,6 +241,7 @@ public sealed class ProjectModalFormModel : IValidatableObject
 			DefaultTargetBranch = string.IsNullOrWhiteSpace(DefaultTargetBranch) ? null : DefaultTargetBranch.Trim(),
 			DevelopmentBranch = string.IsNullOrWhiteSpace(DevelopmentBranch) ? null : DevelopmentBranch.Trim(),
 			ReleaseBranch = string.IsNullOrWhiteSpace(ReleaseBranch) ? null : ReleaseBranch.Trim(),
+			Trust = IsOwnCode ? ProjectTrust.Trusted : ProjectTrust.Protected,
 			AutoDeployEnabled = AutoDeployEnabled && HasReleaseBranches,
 			AutoDeployTrigger = AutoDeployTrigger,
 			AutoDeployFrequency = AutoDeployFrequency,

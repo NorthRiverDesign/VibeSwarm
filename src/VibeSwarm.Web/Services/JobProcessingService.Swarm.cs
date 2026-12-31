@@ -223,7 +223,8 @@ public partial class JobProcessingService
 		using var checkoutLock = await LockCheckoutAsync(job.ProjectId, cancellationToken);
 		await ShowSwarmActivityAsync(job.Id, "Checking this agent's work...", dbContext, cancellationToken);
 
-		var verified = await VerifyRestoreConflictsResolvedAsync(job, worktree, executionContext.PriorWorkRestore, cancellationToken)
+		var verified = await VerifyWorkIsSafeAsync(job, worktree, cancellationToken)
+			&& await VerifyRestoreConflictsResolvedAsync(job, worktree, executionContext.PriorWorkRestore, cancellationToken)
 			&& await VerifyBuildAsync(job, worktree, cancellationToken);
 		if (verified)
 		{

@@ -36,10 +36,23 @@ else
                                 OnCreateBranch="ShowCreateBranchModal" OnSync="SyncWithOrigin" IsSyncing="@_isSyncingWithOrigin"
                                 OnRefresh="RefreshBranches" OnBranchSelected="RequestBranchSwitch" BranchSwitchStatus="@BranchSwitchStatus"
                                 OnUncommittedChangesClick="ShowUncommittedChangesModal"
-                                OnEdit="ShowEditProjectModal" OnPruneBranches="PruneRemoteBranches"
+                                OnEdit="ShowEditProjectModal" OnSafety="() => _showSafetyModal = true" OnPruneBranches="PruneRemoteBranches"
                                 ShowMergeBranchAction="@HasMergeBranchTargets" IsMerging="@_isMergingBranch"
                                 OnMergeBranch="ShowMergeBranchModal" IsActive="@(Project?.IsActive ?? true)"
                                 OnToggleActive="ToggleProjectActive" OnDelete="ShowDeleteProjectModal" />
+
+    @if (Project is { SafetyBlocked: true, IsTrusted: false })
+    {
+        <Alert Tone="Tone.Danger" Icon="shield-exclamation" Class="mb-5">
+            <ChildContent>
+                <div class="fw-semibold">This code looks like malware</div>
+                <div class="small">The scan only read the files; it ran nothing. Jobs wait until you have looked at what it found.</div>
+            </ChildContent>
+            <Actions>
+                <Button Text="Review" Size="ButtonSize.Small" Class="flex-shrink-0" OnClick="() => _showSafetyModal = true" />
+            </Actions>
+        </Alert>
+    }
 
     @* Tabs are Bootstrap pills; horizontally scrollable on narrow screens *@
     <div class="project-detail-tabs">
@@ -287,6 +300,8 @@ else
                        ConfirmText="Start job" Tone="Tone.Primary" IsProcessing="@_isStartingLocalSetup"
                        OnConfirm="StartLocalEnvironmentSetup" />
 
+    <ProjectSafetyModal @bind-IsVisible="_showSafetyModal" ProjectId="@(Project?.Id ?? Guid.Empty)" ProjectName="@Project?.Name" OnChanged="LoadData" />
+
     @* Edit Project Modal *@
     <ProjectModal @bind-IsVisible="_showEditProjectModal" EditProject="@Project" OnSaved="HandleProjectSaved"
                   OnCancelled="HandleProjectModalCancelled" OnClosed="HandleProjectModalClosed" />
@@ -300,6 +315,7 @@ else
     private const int IdeasPageSize = 10;
 
     private Project? Project { get; set; }
+    private bool _showSafetyModal;
     private List<JobSummary> PagedJobs { get; set; } = new();
     private List<Provider> Providers { get; set; } = new();
     private Job NewJob { get; set; } = new();

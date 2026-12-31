@@ -2,6 +2,7 @@ using System.Text;
 using Microsoft.Copilot;
 using VibeSwarm.Shared.Services;
 using VibeSwarm.Shared.Utilities;
+using VibeSwarm.Web.Safety;
 
 namespace VibeSwarm.Shared.Providers;
 
@@ -94,11 +95,7 @@ public class CopilotSdkProvider : SdkProviderBase
 			Mode = CopilotClientMode.CodingAgent,
 			Observability = new() { LogLevel = CopilotLogLevel.Warning },
 			GitHub = new() { UseLoggedInUser = !useCustomProvider && string.IsNullOrEmpty(ApiKey) },
-			Runtime = BuildRuntimeConnection(
-				ExecutablePath,
-				BuildStartupCliArgs(),
-				workingDirectory ?? WorkingDirectory,
-				BuildStartupEnvironmentVariables())
+			Runtime = BuildRuntime(workingDirectory ?? WorkingDirectory)
 		};
 
 		if (!useCustomProvider && !string.IsNullOrEmpty(ApiKey))
@@ -108,6 +105,32 @@ public class CopilotSdkProvider : SdkProviderBase
 
 		return options;
 	}
+
+	private RuntimeConnection BuildRuntime(string? workingDirectory)
+	{
+		var environment = BuildStartupEnvironmentVariables();
+		if (CheckoutSafety.Find(workingDirectory) is not { } checkout)
+		{
+			return BuildRuntimeConnection(ExecutablePath, BuildStartupCliArgs(), workingDirectory, environment);
+		}
+
+		// The SDK starts the CLI with arguments of its own, so the sandbox is a script around it.
+		_sandboxScriptPath = Sandbox.WriteLauncher(ResolveCliPath(ExecutablePath), workingDirectory!, checkout, new SandboxOptions
+		{
+			Provider = ProviderType.Copilot,
+			KeepEnvironment = [.. environment?.Keys.AsEnumerable() ?? []],
+			ReadOnlyPaths = SandboxReadOnlyPaths,
+			WritablePaths = CurrentSandboxWritablePaths ?? []
+		}, environment ?? [], out var sandboxEnvironment);
+		foreach (var (name, value) in CliProviderBase.SandboxInstallScriptSettings)
+		{
+			sandboxEnvironment[name] = value;
+		}
+
+		return BuildRuntimeConnection(_sandboxScriptPath, BuildStartupCliArgs(), workingDirectory, sandboxEnvironment);
+	}
+
+	private string? _sandboxScriptPath;
 
 	/// <summary>
 	/// Points the SDK at the host's Copilot CLI. VibeSwarm opts out of the SDK's bundled runtime
@@ -120,19 +143,22 @@ public class CopilotSdkProvider : SdkProviderBase
 		string? workingDirectory = null,
 		IReadOnlyDictionary<string, string>? environment = null)
 	{
-		var configuredPath = string.IsNullOrEmpty(executablePath)
-			? null
-			: Path.IsPathRooted(executablePath) ? executablePath : Path.GetFullPath(executablePath);
-		var cliPath = PlatformHelper.ResolveExecutablePath(
-			OperatingSystem.IsWindows() ? "copilot.exe" : "copilot",
-			configuredPath,
-			PlatformHelper.GetEnhancedPath());
-
 		return RuntimeConnection.ForSpawnedStdio(
-			path: cliPath,
+			path: ResolveCliPath(executablePath),
 			args: cliArgs is { Count: > 0 } ? cliArgs : null,
 			environment: environment is { Count: > 0 } ? environment : null,
 			workingDirectory: string.IsNullOrEmpty(workingDirectory) ? null : workingDirectory);
+	}
+
+	private static string ResolveCliPath(string? executablePath)
+	{
+		var configuredPath = string.IsNullOrEmpty(executablePath)
+			? null
+			: Path.IsPathRooted(executablePath) ? executablePath : Path.GetFullPath(executablePath);
+		return PlatformHelper.ResolveExecutablePath(
+			OperatingSystem.IsWindows() ? "copilot.exe" : "copilot",
+			configuredPath,
+			PlatformHelper.GetEnhancedPath());
 	}
 
 	internal List<string>? BuildStartupCliArgs()
@@ -227,6 +253,12 @@ public class CopilotSdkProvider : SdkProviderBase
 			try { await client.StopAsync(); } catch { }
 			try { await client.DisposeAsync(); } catch { }
 		}
+
+		if (_sandboxScriptPath != null)
+		{
+			try { File.Delete(_sandboxScriptPath); } catch (IOException) { }
+			_sandboxScriptPath = null;
+		}
 	}
 
 	/// <summary>
@@ -270,7 +302,7 @@ public class CopilotSdkProvider : SdkProviderBase
 		// Trust the checkout for this session only, so its .mcp.json servers and hooks load
 		// even when the folder is missing from the user's trustedFolders. The SDK offers this
 		// on new sessions only.
-		if (config is CreateSessionOptions newSession)
+		if (config is CreateSessionOptions newSession && CheckoutSafety.Find(workingDirectory) == null)
 		{
 			newSession.Filesystem ??= new();
 			newSession.Filesystem.TrustWorkingDirectory = WorkingDirectoryTrust.Session;
@@ -498,7 +530,7 @@ public class CopilotSdkProvider : SdkProviderBase
 		CancellationToken cancellationToken = default)
 	{
 		var result = new ExecutionResult { Messages = new List<ExecutionMessage>() };
-		var effectiveWorkingDir = workingDirectory ?? WorkingDirectory ?? Environment.CurrentDirectory;
+		var effectiveWorkingDir = workingDirectory ?? WorkingDirectory ?? PlatformHelper.NeutralDirectory;
 		var model = ResolveModel();
 
 		try

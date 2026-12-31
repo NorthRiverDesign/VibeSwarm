@@ -202,6 +202,16 @@ public class OpenCodeProvider : CliProviderBase
     ///
     /// <paramref name="defaultOutputFormat"/> applies when the caller set no OutputFormat.
     /// </summary>
+    /// <summary>
+    /// A repository's opencode.json and .opencode/ can start plugins and MCP servers and move a
+    /// model provider's address. The switch also leaves out AGENTS.md, so the job's rules ask for it.
+    /// </summary>
+    protected override void IgnoreRepositorySettings(System.Diagnostics.ProcessStartInfo startInfo)
+    {
+        startInfo.Environment["OPENCODE_DISABLE_PROJECT_CONFIG"] = "1";
+        startInfo.Environment["OPENCODE_PURE"] = "1";
+    }
+
     internal List<string> BuildRunCommandArgs(string prompt, string? sessionId, string? defaultOutputFormat = null)
     {
         var args = new List<string> { "run" };
@@ -434,7 +444,7 @@ public class OpenCodeProvider : CliProviderBase
         }
 
         var result = new ExecutionResult { Messages = new List<ExecutionMessage>() };
-        var effectiveWorkingDir = workingDirectory ?? WorkingDirectory ?? Environment.CurrentDirectory;
+        var effectiveWorkingDir = workingDirectory ?? WorkingDirectory ?? PlatformHelper.NeutralDirectory;
 
         // Build the full command using the centralized argument builder
         // Reference: https://opencode.ai/docs/cli#run

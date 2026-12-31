@@ -282,6 +282,11 @@ using (var scope = app.Services.CreateScope())
         await migrationContext.Database.MigrateAsync();
     }
 
+    // Before anything can run a job, git or a build in one of them. Not guarded: starting without
+    // knowing which projects are protected would run their code as if it were trusted.
+    await VibeSwarm.Web.Safety.ProjectSafetyService.LoadCheckoutsAsync(
+        scope.ServiceProvider.GetRequiredService<VibeSwarmDbContext>());
+
     // Every provider has a default profile; providers from before profiles get theirs here.
     try
     {

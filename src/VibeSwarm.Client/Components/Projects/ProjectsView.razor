@@ -33,6 +33,19 @@
 		</div>
 	</Inline>
 
+	@if (UndecidedProjects.Count > 0)
+	{
+		<Alert Tone="Tone.Info" Icon="shield-check" Role="status" Class="mb-0">
+			<ChildContent>
+				<div class="fw-semibold">Projects are now protected</div>
+				<div class="small">Jobs on code you haven't marked as your own run in a sandbox, after a malware scan. @UndecidedProjects.Count @(UndecidedProjects.Count == 1 ? "project is" : "projects are") waiting for your choice.</div>
+			</ChildContent>
+			<Actions>
+				<Button Text="Choose" Size="ButtonSize.Small" Class="flex-shrink-0" OnClick="() => _showTrustModal = true" />
+			</Actions>
+		</Alert>
+	}
+
 	@if (ProjectsWithInfo.Any())
 	{
 		<Stack Gap="Space.Small" Class="sm:flex-row">
@@ -119,6 +132,8 @@
 	}
 </Stack>
 
+<ProjectTrustModal @bind-IsVisible="_showTrustModal" Projects="@UndecidedProjects" OnSaved="LoadProjects" />
+
 <ProjectFolderModal @bind-IsVisible="_showFolderModal" Folder="@_folderBeingRenamed" OnSaved="HandleFolderSaved" />
 
 <AddProjectToFolderModal @bind-IsVisible="_showAddToFolderModal" Folder="@_folderAddingTo"
@@ -159,6 +174,8 @@
 @code {
 	private List<ProjectInfoWithStats> ProjectsWithInfo { get; set; } = new();
 	private List<ProjectFolder> Folders { get; set; } = new();
+	private bool _showTrustModal;
+	private List<Project> UndecidedProjects => ProjectsWithInfo.Select(info => info.Project).Where(project => project.Trust == ProjectTrust.Undecided).ToList();
 	private bool _showFolderModal;
 	private ProjectFolder? _folderBeingRenamed;
 	private bool _showAddToFolderModal;
