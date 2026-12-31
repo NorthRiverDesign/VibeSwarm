@@ -1,0 +1,100 @@
+@inject IServiceProvider Services
+
+@* Asks once, for every project added before VibeSwarm protected them, which are the user's own code. *@
+
+<ModalDialog IsVisible="IsVisible" IsVisibleChanged="IsVisibleChanged" Title="Which projects are your own?" Icon="shield-check">
+	<ChildContent>
+		<Note As="p">Select the code you wrote or fully trust: its jobs run as before. Everything else stays protected, so its code is scanned for malware and runs in a sandbox away from your files and logins.</Note>
+		<Inline Gap="Space.Small" Class="mb-5">
+			<Button Text="Select all" Size="ButtonSize.Small" OnClick="SelectAll" Disabled="@_isSaving" />
+			<Button Text="Clear" Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="_own.Clear" Disabled="@(_isSaving || _own.Count == 0)" />
+		</Inline>
+		<GroupedList id="project-trust-list">
+			@foreach (var project in _projects)
+			{
+				<ListItem @key="project.Id" As="label" Interactive="true" Class="py-5">
+					<input type="checkbox" class="@Css.Check flex-shrink-0 m-0" checked="@_own.Contains(project.Id)" disabled="@_isSaving"
+						   @onchange="args => Toggle(project.Id, args.Value is true)" />
+					<Stack As="span" Class="min-w-0 flex-grow-1">
+						<span class="fw-medium text-truncate">@project.Name</span>
+						<Note Truncate="true">@(project.GitHubRepository ?? project.WorkingPath)</Note>
+					</Stack>
+				</ListItem>
+			}
+		</GroupedList>
+		@if (_error != null)
+		{
+			<Alert Tone="Tone.Danger" Message="@_error" Class="mt-5 mb-0" />
+		}
+	</ChildContent>
+	<FooterContent>
+		<Button Text="Cancel" OnClick="() => IsVisibleChanged.InvokeAsync(false)" Disabled="@_isSaving" />
+		<Button IsLoading="_isSaving" Tone="Tone.Primary" OnClick="SaveAsync"
+				Text="@(_own.Count == 0 ? "Protect all" : $"Trust {_own.Count}, protect {_projects.Count - _own.Count}")" />
+	</FooterContent>
+</ModalDialog>
+
+@code {
+	private IProjectSafetyService SafetyService => Services.GetRequiredService<IProjectSafetyService>();
+
+	[Parameter] public bool IsVisible { get; set; }
+	[Parameter] public EventCallback<bool> IsVisibleChanged { get; set; }
+
+	/// <summary>The projects to ask about.</summary>
+	[Parameter] public IReadOnlyList<Project> Projects { get; set; } = [];
+
+	[Parameter] public EventCallback OnSaved { get; set; }
+
+	private readonly HashSet<Guid> _own = [];
+	// Held while open, so a refresh of the page can't change what Save applies to.
+	private List<Project> _projects = [];
+	private bool _wasVisible;
+	private bool _isSaving;
+	private string? _error;
+
+	protected override void OnParametersSet()
+	{
+		if (IsVisible && !_wasVisible)
+		{
+			_projects = Projects.OrderBy(project => project.Name, StringComparer.OrdinalIgnoreCase).ToList();
+			_own.Clear();
+			_error = null;
+		}
+
+		_wasVisible = IsVisible;
+	}
+
+	private void SelectAll() => _own.UnionWith(_projects.Select(project => project.Id));
+
+	private void Toggle(Guid projectId, bool selected)
+	{
+		if (selected)
+		{
+			_own.Add(projectId);
+		}
+		else
+		{
+			_own.Remove(projectId);
+		}
+	}
+
+	private async Task SaveAsync()
+	{
+		_isSaving = true;
+		_error = null;
+		try
+		{
+			await SafetyService.SetTrustAsync(_projects.Select(project => new ProjectTrustChoice(project.Id, _own.Contains(project.Id))).ToList());
+			await IsVisibleChanged.InvokeAsync(false);
+			await OnSaved.InvokeAsync();
+		}
+		catch (Exception ex)
+		{
+			_error = ex.Message;
+		}
+		finally
+		{
+			_isSaving = false;
+		}
+	}
+}

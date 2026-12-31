@@ -39,6 +39,7 @@ what to do first if you use MySQL.
 - [Installing](docs/install.md): installer options, Windows, running from source, uninstalling
 - [Updating and backups](docs/updating.md): how updates work, backing up, moving to another machine
 - [Configuration](docs/configuration.md): settings file, MySQL, HTTPS, security
+- [Security](docs/security.md): how VibeSwarm protects you from untrusted code
 - [Agents](docs/agents.md): supported versions, usage limits, models, a browser for agents
 - [Projects](docs/projects.md): environments, credentials, memory, release branches
 - [Profiles and the team](docs/team.md): who plans, builds and reviews each job
@@ -51,7 +52,8 @@ what to do first if you use MySQL.
 ## Before you use it
 
 Agents run commands and change files on the machine VibeSwarm runs on. It is for experienced developers
-who accept that risk, and it comes with **no warranty**. You are responsible for reviewing what agents
+who accept that risk, and it comes with **no warranty**. Code you haven't marked as your own is scanned and
+runs in a sandbox on Linux ([Security](docs/security.md)). You are responsible for reviewing what agents
 produce and for following your AI providers' terms.
 
 VibeSwarm is open source under the MIT license, from North River Design LLC. See

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using VibeSwarm.Shared.Data;
 using VibeSwarm.Shared.Services;
+using VibeSwarm.Web.Safety;
 
 namespace VibeSwarm.Web.Services;
 
@@ -52,6 +53,7 @@ public sealed class LocalEnvironmentSetupService(
 		string json;
 		try
 		{
+			CheckoutSafety.EnsureStaysInside(resultFilePath, workingDirectory);
 			json = await File.ReadAllTextAsync(resultFilePath, cancellationToken);
 		}
 		finally

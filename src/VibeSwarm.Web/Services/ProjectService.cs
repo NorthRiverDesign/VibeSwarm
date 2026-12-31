@@ -7,6 +7,7 @@ using VibeSwarm.Shared.Utilities;
 using VibeSwarm.Shared.Validation;
 using VibeSwarm.Shared.VersionControl;
 using VibeSwarm.Shared.VersionControl.Models;
+using VibeSwarm.Web.Safety;
 
 namespace VibeSwarm.Web.Services;
 
@@ -113,8 +114,13 @@ public class ProjectService : IProjectService
 		ValidateEnvironments(project.Environments);
 		_credentialService.PrepareForStorage(project);
 
+		// A scan's result is the server's own; a request can't bring one.
+		project.SafetyReportJson = null;
+		project.SafetyBlocked = false;
+
 		_dbContext.Projects.Add(project);
 		await _dbContext.SaveChangesAsync(cancellationToken);
+		CheckoutSafety.Set(project);
 
 		return await GetByIdAsync(project.Id, cancellationToken) ?? project;
 	}
@@ -136,6 +142,8 @@ public class ProjectService : IProjectService
 
 			case ProjectCreationMode.CreateGitHubRepository:
 				await CreateGitHubRepositoryAsync(request, cancellationToken);
+				// Empty until the user or their agents write something in it.
+				request.Project.Trust = ProjectTrust.Trusted;
 				return await CreateAsync(request.Project, cancellationToken);
 
 			default:
@@ -166,6 +174,11 @@ public class ProjectService : IProjectService
 		existing.Name = project.Name;
 		existing.Description = project.Description;
 		existing.WorkingPath = project.WorkingPath;
+		if (project.Trust != ProjectTrust.Undecided)
+		{
+			existing.Trust = project.Trust;
+			existing.SafetyBlocked &= !existing.IsTrusted;
+		}
 		existing.GitHubRepository = project.GitHubRepository;
 		existing.AutoCommitMode = project.AutoCommitMode;
 		existing.GitChangeDeliveryMode = project.GitChangeDeliveryMode;
@@ -221,6 +234,11 @@ public class ProjectService : IProjectService
 		SynchronizeEnvironments(existing, project.Environments);
 
 		await _dbContext.SaveChangesAsync(cancellationToken);
+		CheckoutSafety.Set(existing);
+		if (existing.IsTrusted)
+		{
+			await ProjectSafetyService.ReleaseHeldJobsAsync(_dbContext, existing.Id, cancellationToken);
+		}
 
 		return await GetByIdAsync(existing.Id, cancellationToken) ?? existing;
 	}
@@ -234,6 +252,7 @@ public class ProjectService : IProjectService
 		{
 			_dbContext.Projects.Remove(project);
 			await _dbContext.SaveChangesAsync(cancellationToken);
+			CheckoutSafety.Forget(id);
 		}
 	}
 

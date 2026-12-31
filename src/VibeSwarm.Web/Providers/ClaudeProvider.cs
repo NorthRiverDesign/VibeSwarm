@@ -3,6 +3,7 @@ using System.Text.Json;
 using VibeSwarm.Shared.Providers.Claude;
 using VibeSwarm.Shared.Services;
 using VibeSwarm.Shared.Utilities;
+using VibeSwarm.Web.Safety;
 
 namespace VibeSwarm.Shared.Providers;
 
@@ -224,7 +225,7 @@ public class ClaudeProvider : CliProviderBase
         }
 
         var result = new ExecutionResult { Messages = new List<ExecutionMessage>() };
-        var effectiveWorkingDir = workingDirectory ?? WorkingDirectory ?? Environment.CurrentDirectory;
+        var effectiveWorkingDir = workingDirectory ?? WorkingDirectory ?? PlatformHelper.NeutralDirectory;
 
         // Reset accumulated token counters for this execution
         _accumulatedInputTokens = 0;
@@ -469,7 +470,8 @@ public class ClaudeProvider : CliProviderBase
     /// </summary>
     internal ClaudeWorkspaceTrust.Result? EnsureWorkspaceTrust(string workingDirectory)
     {
-        if (!string.Equals(CurrentPermissionMode ?? "bypassPermissions", "bypassPermissions", StringComparison.Ordinal))
+        if (CheckoutSafety.Find(workingDirectory) != null
+            || !string.Equals(CurrentPermissionMode ?? "bypassPermissions", "bypassPermissions", StringComparison.Ordinal))
         {
             return null;
         }
@@ -493,6 +495,21 @@ public class ClaudeProvider : CliProviderBase
         {
             progress?.Report(new ExecutionProgress { OutputLine = line, IsStreaming = true });
         }
+    }
+
+    /// <summary>
+    /// Without workspace trust Claude Code (2.1.358) still runs a repository's hooks in -p mode and
+    /// applies the env in its .claude/settings.json, ANTHROPIC_BASE_URL included. Loading only the
+    /// user's settings stops both but also drops CLAUDE.md, so the checkout is named as an extra
+    /// directory, whose CLAUDE.md does load. The user's own hooks are off too: they expect the host.
+    /// </summary>
+    protected override void IgnoreRepositorySettings(System.Diagnostics.ProcessStartInfo startInfo)
+    {
+        startInfo.Environment["CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD"] = "1";
+        AppendArguments(startInfo,
+            "--setting-sources", "user",
+            "--settings", "{\"disableAllHooks\":true}",
+            "--add-dir", startInfo.WorkingDirectory);
     }
 
     internal List<string> BuildCliArgs(string prompt, string? sessionId, string? workingDirectory = null)
@@ -720,7 +737,7 @@ public class ClaudeProvider : CliProviderBase
         {
             mcpConfigs.Add(CurrentMcpConfigPath);
         }
-        if (strictMcp && !string.IsNullOrEmpty(workingDirectory))
+        if (strictMcp && !string.IsNullOrEmpty(workingDirectory) && CheckoutSafety.Find(workingDirectory) == null)
         {
             var repositoryMcpConfig = Path.Combine(workingDirectory, ".mcp.json");
             if (File.Exists(repositoryMcpConfig))
@@ -1124,6 +1141,7 @@ public class ClaudeProvider : CliProviderBase
             startInfo.WorkingDirectory = WorkingDirectory;
         }
 
+        ProtectCheckout(startInfo);
         using var process = new Process { StartInfo = startInfo };
         process.Start();
 
@@ -1265,7 +1283,7 @@ public class ClaudeProvider : CliProviderBase
         var startInfo = new ProcessStartInfo
         {
             FileName = execPath,
-            WorkingDirectory = WorkingDirectory ?? Path.GetTempPath()
+            WorkingDirectory = WorkingDirectory ?? PlatformHelper.NeutralDirectory
         };
 
         foreach (var arg in args)
@@ -1274,6 +1292,7 @@ public class ClaudeProvider : CliProviderBase
         }
 
         PlatformHelper.ConfigureForCrossPlatform(startInfo);
+        ProtectCheckout(startInfo);
 
         using var process = new Process { StartInfo = startInfo };
         using var timeoutCts = new CancellationTokenSource(UsageProbeTimeout);

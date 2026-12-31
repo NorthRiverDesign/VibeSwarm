@@ -1,6 +1,7 @@
 using System.Globalization;
 using VibeSwarm.Shared.Services;
 using VibeSwarm.Shared.VersionControl.Models;
+using VibeSwarm.Web.Safety;
 
 namespace VibeSwarm.Shared.VersionControl;
 
@@ -118,6 +119,12 @@ public sealed class ReleaseBranchGit
 		if (!commit.Success || !mergeHeadPath.Success || !mergeMsgPath.Success)
 		{
 			return BranchMergeStart.Failed("Couldn't record the merge around the restored work.");
+		}
+
+		foreach (var path in (string[])[mergeHeadPath.Output.Trim(), mergeMsgPath.Output.Trim()])
+		{
+			var fullPath = Path.Combine(workingDirectory, path);
+			CheckoutSafety.EnsureStaysInside(fullPath, Path.GetDirectoryName(fullPath)!);
 		}
 
 		await File.WriteAllTextAsync(Path.Combine(workingDirectory, mergeHeadPath.Output.Trim()), commit.Output.Trim() + "\n", cancellationToken);

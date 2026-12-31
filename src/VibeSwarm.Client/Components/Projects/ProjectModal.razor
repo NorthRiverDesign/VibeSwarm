@@ -31,6 +31,14 @@ OnGitHubRepositoryChanged="OnGitHubRepositoryChanged"
 OnSourceModeSelected="SelectSourceMode"
 OnWorkspaceInspected="HandleWorkspaceInspected" />
 
+@* A repository VibeSwarm is about to create is empty, so there is nothing in it to protect from. *@
+@if (IsEdit || FormModel.CreationMode != ProjectCreationMode.CreateGitHubRepository)
+{
+<div class="my-7">
+<OwnCodeSwitch Id="modal-ownCode" @bind-Value="FormModel.IsOwnCode" />
+</div>
+}
+
 @* Who builds, and who plans, reviews, advises and leads: always in view, since a project
    that pairs a large builder with cheaper helpers is what the app is for. *@
 <ProjectTeamSection Project="@FormModel" Profiles="@_profiles" TeamLeadProfileId="@_teamLeadProfileId" TeamReviewProfileId="@_teamReviewProfileId" />
@@ -540,6 +548,7 @@ Id = source.Id,
 Name = source.Name,
 Description = source.Description,
 WorkingPath = source.WorkingPath,
+Trust = source.Trust,
 GitHubRepository = source.GitHubRepository,
 AutoCommitMode = source.AutoCommitMode,
 GitChangeDeliveryMode = source.GitChangeDeliveryMode,

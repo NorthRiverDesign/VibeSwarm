@@ -31,6 +31,12 @@ jobs:
       - name: Build
         run: dotnet build VibeSwarm.sln --configuration Release --no-restore --nologo -warnaserror
 
+      # The sandbox tests run hostile code for real, and fail in CI when they can't.
+      - name: Set up the sandbox
+        run: |
+          sudo apt-get update && sudo apt-get install -y bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
       - name: Test
         run: dotnet test VibeSwarm.sln --configuration Release --no-build --nologo --logger "trx;LogFileName=test-results.trx"
 

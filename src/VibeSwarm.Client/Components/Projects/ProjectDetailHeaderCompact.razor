@@ -9,7 +9,7 @@
 
 	<Inline Gap="Space.Small">
 		<h1 class="mb-0 me-auto min-w-0 text-break">@Name</h1>
-		<ProjectActionsDropdown IconOnly="true" OnEdit="OnEdit" IsActive="IsActive"
+		<ProjectActionsDropdown IconOnly="true" OnEdit="OnEdit" OnSafety="OnSafety" IsActive="IsActive"
 								OnToggleActive="OnToggleActive" ShowSyncAction="@IsGitRepository"
 								ShowCreateBranchAction="@IsGitRepository" ShowMergeBranchAction="@ShowMergeBranchAction"
 								ShowRefreshAction="@IsGitRepository" ShowPruneBranchesAction="@IsGitRepository"
@@ -149,6 +149,9 @@
 
 	[Parameter]
 	public EventCallback OnEdit { get; set; }
+
+	[Parameter]
+	public EventCallback OnSafety { get; set; }
 
 	[Parameter]
 	public bool IsActive { get; set; } = true;

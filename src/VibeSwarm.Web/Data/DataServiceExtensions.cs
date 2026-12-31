@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using VibeSwarm.Shared.Services;
 using VibeSwarm.Web.Services;
+using VibeSwarm.Web.Safety;
 
 namespace VibeSwarm.Shared.Data;
 
@@ -96,6 +97,8 @@ public static class DataServiceExtensions
         services.AddScoped<AgentQuestionAnswerer>();
         services.AddScoped<IFolderManagerService, FolderManagerService>();
         services.AddScoped<IReadOnlyConsultService, ReadOnlyConsultService>();
+        services.AddScoped<ProjectSafetyService>();
+        services.AddScoped<IProjectSafetyService>(sp => sp.GetRequiredService<ProjectSafetyService>());
         services.AddSingleton<LeadReviewRunner>();
         services.AddScoped<LeadService>();
         services.AddScoped<ILeadService>(sp => sp.GetRequiredService<LeadService>());

@@ -3,6 +3,7 @@ using System.Linq;
 using System.Text;
 using VibeSwarm.Shared.Services;
 using VibeSwarm.Shared.Utilities;
+using VibeSwarm.Web.Safety;
 
 namespace VibeSwarm.Shared.Providers;
 
@@ -114,6 +115,7 @@ public abstract class CliProviderBase : ProviderBase
 				startInfo.WorkingDirectory = WorkingDirectory;
 			}
 
+			ProtectCheckout(startInfo);
 			using var process = new Process { StartInfo = startInfo };
 			using var timeoutCts = new CancellationTokenSource(TestCommandTimeout);
 			using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
@@ -384,7 +386,7 @@ public abstract class CliProviderBase : ProviderBase
 		CancellationToken cancellationToken = default)
 	{
 		var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-		var effectiveWorkingDir = workingDirectory ?? WorkingDirectory ?? Environment.CurrentDirectory;
+		var effectiveWorkingDir = workingDirectory ?? WorkingDirectory ?? PlatformHelper.NeutralDirectory;
 
 		try
 		{
@@ -396,6 +398,7 @@ public abstract class CliProviderBase : ProviderBase
 			};
 
 			PlatformHelper.ConfigureForCrossPlatform(startInfo);
+			ProtectCheckout(startInfo);
 
 			using var process = new Process { StartInfo = startInfo };
 			using var timeoutCts = new CancellationTokenSource(PromptTimeout);
@@ -454,7 +457,7 @@ public abstract class CliProviderBase : ProviderBase
 		CancellationToken cancellationToken = default)
 	{
 		var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-		var effectiveWorkingDir = workingDirectory ?? WorkingDirectory ?? Environment.CurrentDirectory;
+		var effectiveWorkingDir = workingDirectory ?? WorkingDirectory ?? PlatformHelper.NeutralDirectory;
 
 		try
 		{
@@ -507,7 +510,7 @@ public abstract class CliProviderBase : ProviderBase
 	/// </summary>
 	protected Process CreateCliProcess(string executablePath, string args, string? workingDirectory = null)
 	{
-		var effectiveWorkingDir = workingDirectory ?? WorkingDirectory ?? Environment.CurrentDirectory;
+		var effectiveWorkingDir = workingDirectory ?? WorkingDirectory ?? PlatformHelper.NeutralDirectory;
 
 		var startInfo = new ProcessStartInfo
 		{
@@ -526,6 +529,7 @@ public abstract class CliProviderBase : ProviderBase
 			}
 		}
 
+		ProtectCheckout(startInfo);
 		return new Process { StartInfo = startInfo };
 	}
 
@@ -534,7 +538,7 @@ public abstract class CliProviderBase : ProviderBase
 	/// </summary>
 	protected Process CreateCliProcess(string executablePath, IReadOnlyList<string> args, string? workingDirectory = null)
 	{
-		var effectiveWorkingDir = workingDirectory ?? WorkingDirectory ?? Environment.CurrentDirectory;
+		var effectiveWorkingDir = workingDirectory ?? WorkingDirectory ?? PlatformHelper.NeutralDirectory;
 
 		var startInfo = new ProcessStartInfo
 		{
@@ -557,8 +561,70 @@ public abstract class CliProviderBase : ProviderBase
 			}
 		}
 
+		ProtectCheckout(startInfo);
 		return new Process { StartInfo = startInfo };
 	}
+
+	/// <summary>
+	/// Puts the CLI in the sandbox when it works in a protected project. Keyed on the folder rather
+	/// than on an option, so a caller that forgets to say what the project is still gets one.
+	/// </summary>
+	protected void ProtectCheckout(ProcessStartInfo startInfo)
+	{
+		if (CheckoutSafety.Find(startInfo.WorkingDirectory) is not { } checkout)
+		{
+			return;
+		}
+
+		foreach (var (name, value) in SandboxInstallScriptSettings)
+		{
+			startInfo.Environment[name] = value;
+		}
+
+		IgnoreRepositorySettings(startInfo);
+		Sandbox.Wrap(startInfo, checkout, new SandboxOptions
+		{
+			Provider = Type,
+			KeepEnvironment = [.. GetEffectiveEnvironmentVariables()?.Keys.AsEnumerable() ?? [], .. SandboxInstallScriptSettings.Keys],
+			ReadOnlyPaths = SandboxReadOnlyPaths,
+			WritablePaths = [.. CurrentSandboxWritablePaths ?? [], .. GetSandboxWritablePaths()]
+		});
+	}
+
+	/// <summary>
+	/// Makes the CLI pass over settings the repository ships, which can run commands as it starts
+	/// or send its sign-in to another server. Instructions such as CLAUDE.md still count.
+	/// </summary>
+	protected virtual void IgnoreRepositorySettings(ProcessStartInfo startInfo)
+	{
+	}
+
+	protected static void AppendArguments(ProcessStartInfo startInfo, params string[] arguments)
+	{
+		if (startInfo.ArgumentList.Count == 0 && !string.IsNullOrEmpty(startInfo.Arguments))
+		{
+			startInfo.Arguments = $"{startInfo.Arguments} {string.Join(' ', arguments.Select(Sandbox.Quote))}";
+			return;
+		}
+
+		foreach (var argument in arguments)
+		{
+			startInfo.ArgumentList.Add(argument);
+		}
+	}
+
+	/// <summary>Files of the provider's own the sandboxed CLI writes and VibeSwarm reads.</summary>
+	protected virtual IEnumerable<string?> GetSandboxWritablePaths() => [];
+
+	/// <summary>
+	/// Packages run no scripts of their own as they are installed: the most common way malware
+	/// arrives through a dependency. The agent can still run one it needs by name.
+	/// </summary>
+	internal static readonly IReadOnlyDictionary<string, string> SandboxInstallScriptSettings = new Dictionary<string, string>
+	{
+		["npm_config_ignore_scripts"] = "true",
+		["YARN_ENABLE_SCRIPTS"] = "false"
+	};
 
 	protected void ReportProcessStarted(int processId, IProgress<ExecutionProgress>? progress, string? fullCommand = null)
 	{
@@ -718,10 +784,11 @@ public abstract class CliProviderBase : ProviderBase
 				{
 					FileName = execPath,
 					Arguments = args,
-					WorkingDirectory = workingDirectory ?? WorkingDirectory ?? Environment.CurrentDirectory
+					WorkingDirectory = workingDirectory ?? WorkingDirectory ?? PlatformHelper.NeutralDirectory
 				};
 
 				PlatformHelper.ConfigureForCrossPlatform(startInfo);
+				ProtectCheckout(startInfo);
 
 				using var process = new Process { StartInfo = startInfo };
 				using var timeoutCts = new CancellationTokenSource(SessionSummaryTimeout);

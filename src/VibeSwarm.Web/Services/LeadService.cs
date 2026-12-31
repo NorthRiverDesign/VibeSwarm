@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using VibeSwarm.Shared.Data;
 using VibeSwarm.Shared.Services;
 using VibeSwarm.Shared.VersionControl;
+using VibeSwarm.Web.Safety;
 
 namespace VibeSwarm.Web.Services;
 
@@ -265,7 +266,7 @@ public sealed class LeadService : ILeadService, ILeadAutomation
 		}
 
 		var stopwatch = Stopwatch.StartNew();
-		var snapshot = Path.Combine(SnapshotRoot, review.Id.ToString("N"));
+		var snapshot = CheckoutSafety.GetWorkPath(project.WorkingPath, $"lead-{review.Id:N}", Path.Combine(SnapshotRoot, review.Id.ToString("N")));
 		try
 		{
 			var copyError = await CopyLatestCodeAsync(project, snapshot, cancellationToken);
@@ -388,8 +389,16 @@ public sealed class LeadService : ILeadService, ILeadAutomation
 
 		TryDelete(snapshot);
 		Directory.CreateDirectory(snapshot);
-		var archive = await _commands.RunAsync($"git archive --format=tar '{gitRef}' | tar -x -C '{snapshot}'", project.WorkingPath, cancellationToken: cancellationToken);
-		return archive.Success ? null : $"Couldn't copy {gitRef} for the review: {archive.ErrorMessage}";
+		// Two steps, so git runs through the executor that knows whether the project is protected.
+		var tarball = Path.Combine(snapshot, ".vibeswarm-lead.tar");
+		var archive = await _git.ExecuteAsync($"archive --format=tar --output=\"{tarball}\" \"{gitRef}\"", project.WorkingPath, cancellationToken, timeoutSeconds: 180);
+		if (!archive.Success)
+		{
+			return $"Couldn't copy {gitRef} for the review: {archive.Error.Trim()}";
+		}
+
+		var unpack = await _commands.RunAsync($"tar -x -f '{tarball}' -C '{snapshot}' && rm -f '{tarball}'", snapshot, cancellationToken: cancellationToken);
+		return unpack.Success ? null : $"Couldn't copy {gitRef} for the review: {unpack.ErrorMessage}";
 	}
 
 	private async Task<LeadContext> BuildContextAsync(Project project, LeadReview review, CancellationToken cancellationToken)

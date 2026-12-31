@@ -2,6 +2,9 @@
 
 What jobs know about a project, what they can reach, and how their work ships.
 
+New projects are protected: their code is scanned for malware and runs in a sandbox. Turn on **This is my own
+code** for projects you wrote. See [Security](security.md).
+
 ## Project memory and session files
 
 Each agent keeps its own memory in its own place, so VibeSwarm keeps one **project memory**

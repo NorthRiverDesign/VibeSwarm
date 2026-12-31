@@ -24,6 +24,12 @@
 					<Icon Name="pencil" Tone="Tone.Primary" />Edit project
 				</MenuItem>
 		}
+		@if (OnSafety.HasDelegate)
+		{
+				<MenuItem OnClick="OnSafety">
+					<Icon Name="shield-check" Tone="Tone.Primary" />Safety
+				</MenuItem>
+		}
 		@if (OnToggleActive.HasDelegate)
 		{
 				<MenuItem OnClick="OnToggleActive">
@@ -136,6 +142,9 @@
 
 	[Parameter]
 	public EventCallback OnEdit { get; set; }
+
+	[Parameter]
+	public EventCallback OnSafety { get; set; }
 
 	[Parameter]
 	public bool IsActive { get; set; } = true;

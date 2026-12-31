@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
+using VibeSwarm.Shared.Utilities;
 using VibeSwarm.Shared.VersionControl.Models;
 using VibeSwarm.Shared;
 
@@ -31,7 +32,7 @@ public sealed partial class VersionControlService : IVersionControlService
 		{
 			var result = await _commandExecutor.ExecuteAsync(
 				"--version",
-				Directory.GetCurrentDirectory(),
+				PlatformHelper.NeutralDirectory,
 				cancellationToken,
 				timeoutSeconds: 5);
 

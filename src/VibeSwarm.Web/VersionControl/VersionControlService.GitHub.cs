@@ -1,3 +1,4 @@
+using VibeSwarm.Shared.Utilities;
 using VibeSwarm.Shared.VersionControl.Models;
 
 namespace VibeSwarm.Shared.VersionControl;
@@ -11,7 +12,7 @@ public sealed partial class VersionControlService
 			var result = await _commandExecutor.ExecuteRawAsync(
 				"gh",
 				"--version",
-				Directory.GetCurrentDirectory(),
+				PlatformHelper.NeutralDirectory,
 				cancellationToken,
 				timeoutSeconds: 5);
 
@@ -32,7 +33,7 @@ public sealed partial class VersionControlService
 			var result = await _commandExecutor.ExecuteRawAsync(
 				"gh",
 				"auth status",
-				Directory.GetCurrentDirectory(),
+				PlatformHelper.NeutralDirectory,
 				cancellationToken,
 				timeoutSeconds: 10);
 
@@ -70,7 +71,7 @@ public sealed partial class VersionControlService
 			var userResult = await _commandExecutor.ExecuteRawAsync(
 				"gh",
 				"api user",
-				Directory.GetCurrentDirectory(),
+				PlatformHelper.NeutralDirectory,
 				cancellationToken,
 				timeoutSeconds: 15);
 
@@ -94,7 +95,7 @@ public sealed partial class VersionControlService
 				var orgsResult = await _commandExecutor.ExecuteRawAsync(
 					"gh",
 					"api user/orgs --jq \".[].login\"",
-					Directory.GetCurrentDirectory(),
+					PlatformHelper.NeutralDirectory,
 					cancellationToken,
 					timeoutSeconds: 15);
 
@@ -149,7 +150,7 @@ public sealed partial class VersionControlService
 			var fetchTasks = owners.Select(owner => _commandExecutor.ExecuteRawAsync(
 				"gh",
 				$"repo list \"{EscapeCommandArgument(owner)}\" --limit 100 {repoJsonFields}",
-				Directory.GetCurrentDirectory(),
+				PlatformHelper.NeutralDirectory,
 				cancellationToken,
 				timeoutSeconds: 60)).ToArray();
 
@@ -480,7 +481,7 @@ public sealed partial class VersionControlService
 
 			progressCallback?.Invoke($"Cloning {ownerRepo} using GitHub CLI...");
 
-			var workingDir = Path.GetDirectoryName(targetDirectory) ?? Directory.GetCurrentDirectory();
+			var workingDir = Path.GetDirectoryName(targetDirectory) ?? PlatformHelper.NeutralDirectory;
 
 			var result = await _commandExecutor.ExecuteRawAsync(
 				"gh",

@@ -191,6 +191,17 @@ public sealed class BuildVerificationPromptTests
 	}
 
 	[Fact]
+	public void BuildProtectedProjectRules_AreOnlyForCodeTheUserDoesNotVouchFor()
+	{
+		Assert.Null(PromptBuilder.BuildProtectedProjectRules(new Project { Name = "Mine", Trust = ProjectTrust.Trusted }));
+
+		var rules = PromptBuilder.BuildProtectedProjectRules(new Project { Name = "Theirs" });
+		Assert.Contains("sandbox", rules);
+		Assert.Contains("--ignore-scripts=false", rules);
+		Assert.True(rules!.Length <= 1200, $"Protected project rules grew to {rules.Length} characters.");
+	}
+
+	[Fact]
 	public void BuildStructuredPrompt_KeepsProjectContextInFull_WhenGoalIsLong()
 	{
 		var goal = "Implement the idea. " + new string('g', 7900);

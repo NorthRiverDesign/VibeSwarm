@@ -1,0 +1,182 @@
+@inject IServiceProvider Services
+
+@* How a project is protected, what the malware scan found, and the ways to deal with it. Excerpts
+   and model answers come from an untrusted repository, so they only ever render as text. *@
+
+<ModalDialog IsVisible="IsVisible" IsVisibleChanged="IsVisibleChanged" Title="@($"Safety · {ProjectName}")" Icon="shield-check"
+			 Size="ModalDialog.ModalSize.Large">
+	<ChildContent>
+		@if (_error != null)
+		{
+			<Alert Tone="Tone.Danger" Message="@_error" />
+		}
+		@if (_status == null)
+		{
+			@if (_error == null)
+			{
+				<LoadingSpinner Text="Loading…" />
+			}
+		}
+		else
+		{
+			<Stack Gap="Space.Large">
+				<div>
+					<OwnCodeSwitch Id="safety-own-code" Value="@IsOwnCode" ValueChanged="SetTrustAsync" Disabled="@IsBusy" />
+				</div>
+				@if (_status.SandboxProblem != null)
+				{
+					<Alert Tone="Tone.Warning" Class="mb-0" Message="@_status.SandboxProblem" />
+				}
+				@if (!IsOwnCode)
+				{
+					<Stack As="section" Gap="Space.Small">
+						<SectionHeader Title="Malware scan">
+							<Actions>
+								@if (_status.CanReview)
+								{
+									<Button Text="Ask a model" Variant="ButtonVariant.Link" Size="ButtonSize.Small" IsLoading="@(_busy == Review)"
+											OnClick="() => RunAsync(Review, SafetyService.ReviewAsync)" Disabled="@IsBusy" />
+								}
+								<Button Text="@(_status.Report == null ? "Scan now" : "Scan again")" Variant="ButtonVariant.Link" Size="ButtonSize.Small"
+										IsLoading="@(_busy == Scan)" OnClick="() => RunAsync(Scan, SafetyService.ScanAsync)" Disabled="@IsBusy" />
+							</Actions>
+						</SectionHeader>
+						<Note As="p" Class="mb-0">@ScanSummary</Note>
+						@if (_status.ReviewError != null)
+						{
+							<Alert Tone="Tone.Warning" Compact="true" Class="small mb-0" Message="@_status.ReviewError" />
+						}
+						@if (_status.Report?.Review is { } review)
+						{
+							<Alert Tone="Tone.Info" Icon="stars" Class="mb-0">
+								<div class="fw-semibold">@(review.ReviewedBy ?? "Model")'s opinion</div>
+								<div class="small white-space-pre-wrap text-break">@review.Text</div>
+								<Note As="div" Class="mt-1">It can be wrong, or fooled by the code. The decision is yours.</Note>
+							</Alert>
+						}
+						@if (Findings.Count > 0)
+						{
+							<GroupedList id="safety-findings">
+								@foreach (var finding in Findings)
+								{
+									var allowed = _status.Report!.AllowedFingerprints.Contains(finding.Fingerprint);
+									var blocks = finding.Severity == SafetySeverity.Danger && !allowed;
+									<ListRow @key="finding.Fingerprint" Icon="@(blocks ? "shield-exclamation" : allowed ? "check-circle" : "exclamation-triangle")"
+											 IconTone="@(blocks ? Tone.Danger : allowed ? Tone.Success : Tone.Warning)" Title="@finding.Title"
+											 Subtitle="@($"{finding.File}, line {finding.Line}")" InitiallyExpanded="@(blocks && Findings[0] == finding)">
+										<Trailing>@(allowed ? "Allowed" : null)</Trailing>
+										<ChildContent>
+											<Stack Gap="Space.Small">
+												<span class="small text-break">@finding.Title, in <strong>@finding.File</strong></span>
+												@if (!string.IsNullOrEmpty(finding.Excerpt))
+												{
+													<pre class="small text-break white-space-pre-wrap bg-2 rounded p-3 mb-0">@finding.Excerpt</pre>
+												}
+												@if (blocks)
+												{
+													<div>
+														<Button Text="It's harmless, allow it" Size="ButtonSize.Small" Disabled="@IsBusy" IsLoading="@(_busy == finding.Fingerprint)"
+																OnClick="() => RunAsync(finding.Fingerprint, (id, ct) => SafetyService.AllowAsync(id, [finding.Fingerprint], ct))" />
+													</div>
+												}
+											</Stack>
+										</ChildContent>
+									</ListRow>
+								}
+							</GroupedList>
+						}
+					</Stack>
+				}
+			</Stack>
+		}
+	</ChildContent>
+	<FooterContent>
+		<Button Text="Close" OnClick="() => IsVisibleChanged.InvokeAsync(false)" />
+	</FooterContent>
+</ModalDialog>
+
+@code {
+	private IProjectSafetyService SafetyService => Services.GetRequiredService<IProjectSafetyService>();
+
+	private const string Scan = "scan";
+	private const string Review = "review";
+	private const string Trust = "trust";
+
+	[Parameter] public bool IsVisible { get; set; }
+	[Parameter] public EventCallback<bool> IsVisibleChanged { get; set; }
+	[Parameter] public Guid ProjectId { get; set; }
+	[Parameter] public string? ProjectName { get; set; }
+
+	/// <summary>Raised after anything that can hold or release the project's jobs.</summary>
+	[Parameter] public EventCallback OnChanged { get; set; }
+
+	private ProjectSafetyStatus? _status;
+	private string? _busy;
+	private string? _error;
+	private bool _wasVisible;
+
+	private bool IsBusy => _busy != null;
+	private bool IsOwnCode => _status?.Trust == ProjectTrust.Trusted;
+	private IReadOnlyList<SafetyFinding> Findings => _status?.Report?.Findings
+		.OrderByDescending(finding => finding.Severity == SafetySeverity.Danger && !_status.Report.AllowedFingerprints.Contains(finding.Fingerprint))
+		.ThenByDescending(finding => finding.Severity)
+		.ToList() ?? [];
+
+	private string ScanSummary
+	{
+		get
+		{
+			if (_status?.Report is not { } report)
+			{
+				return "Not scanned yet. The next job scans it before anything runs.";
+			}
+
+			var when = $"{report.FilesScanned:N0} {(report.FilesScanned == 1 ? "file" : "files")} scanned {report.ScannedAtUtc.FormatShortAge()} ago.";
+			var blocking = report.BlockingFindings().Count();
+			return blocking > 0
+				? $"{when} Jobs wait until you have looked at {(blocking == 1 ? "this" : $"these {blocking}")}."
+				: report.Findings.Count == 0 ? $"{when} Nothing suspicious." : $"{when} Nothing holds jobs back.";
+		}
+	}
+
+	protected override async Task OnParametersSetAsync()
+	{
+		var opened = IsVisible && !_wasVisible;
+		_wasVisible = IsVisible;
+		if (opened)
+		{
+			_status = null;
+			await RunAsync("load", SafetyService.GetStatusAsync, notify: false);
+		}
+	}
+
+	private Task SetTrustAsync(bool own) => RunAsync(Trust, async (id, ct) =>
+	{
+		await SafetyService.SetTrustAsync([new ProjectTrustChoice(id, own)], ct);
+		return await SafetyService.GetStatusAsync(id, ct);
+	});
+
+	private async Task RunAsync(string action, Func<Guid, CancellationToken, Task<ProjectSafetyStatus?>> run, bool notify = true)
+	{
+		_busy = action;
+		_error = null;
+		StateHasChanged();
+		try
+		{
+			_status = await run(ProjectId, CancellationToken.None) ?? _status;
+		}
+		catch (Exception ex)
+		{
+			_error = ex.Message;
+		}
+		finally
+		{
+			_busy = null;
+		}
+
+		if (notify && _error == null)
+		{
+			await OnChanged.InvokeAsync();
+		}
+	}
+}

@@ -1,4 +1,5 @@
 using System.Text;
+using VibeSwarm.Shared.Utilities;
 using VibeSwarm.Shared.VersionControl.Models;
 
 namespace VibeSwarm.Shared.VersionControl;
@@ -68,7 +69,7 @@ public sealed partial class VersionControlService
 			cloneArgs.Append($" \"{repositoryUrl}\" \"{targetDirectory}\"");
 
 			// Use the parent directory as working directory since target doesn't exist yet
-			var workingDir = Path.GetDirectoryName(targetDirectory) ?? Directory.GetCurrentDirectory();
+			var workingDir = Path.GetDirectoryName(targetDirectory) ?? PlatformHelper.NeutralDirectory;
 
 			// Clone can take longer, increase timeout to 5 minutes
 			var result = await _commandExecutor.ExecuteAsync(

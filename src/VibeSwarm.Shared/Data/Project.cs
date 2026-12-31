@@ -43,9 +43,43 @@ public enum AutoDeployTrigger
 	Schedule = 1
 }
 
+/// <summary>
+/// Whether the user vouches for a project's code. Only <see cref="Trusted"/> lifts the protection.
+/// </summary>
+public enum ProjectTrust
+{
+	/// <summary>Not asked yet: the project was added before VibeSwarm did. Protected.</summary>
+	Undecided = 0,
+
+	/// <summary>The user left the protection on.</summary>
+	Protected = 1,
+
+	/// <summary>The user's own code, or code they trust as much: jobs run without a sandbox or scan.</summary>
+	Trusted = 2
+}
+
 public class Project
 {
 	public Guid Id { get; set; }
+
+	/// <summary>
+	/// Whether the project's code may run on this machine as the user. Anything but
+	/// <see cref="ProjectTrust.Trusted"/> runs in a sandbox and is scanned for malware first.
+	/// </summary>
+	public ProjectTrust Trust { get; set; }
+
+	[NotMapped, JsonIgnore]
+	public bool IsTrusted => Trust == ProjectTrust.Trusted;
+
+	/// <summary>
+	/// The result of the last scan of a protected project, as JSON (<see cref="VibeSwarm.Shared.Models.ProjectSafetyReport"/>).
+	/// Kept by the server, like the one below; a project form never changes them.
+	/// </summary>
+	[JsonIgnore]
+	public string? SafetyReportJson { get; set; }
+
+	/// <summary>Whether the last scan found something that holds the project's jobs until the user has looked.</summary>
+	public bool SafetyBlocked { get; set; }
 
     [Required]
     [StringLength(ValidationLimits.ProjectNameMaxLength, MinimumLength = 1)]

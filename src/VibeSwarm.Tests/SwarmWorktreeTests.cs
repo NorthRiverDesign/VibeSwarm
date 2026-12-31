@@ -265,7 +265,7 @@ public sealed class SwarmWorktreeTests : IDisposable
 	{
 		if (projectId == null)
 		{
-			var project = new Project { Id = _projectId, Name = "Swarm Project", WorkingPath = _repo };
+			var project = new Project { Id = _projectId, Name = "Swarm Project", WorkingPath = _repo, Trust = ProjectTrust.Trusted };
 			dbContext.Add(project);
 		}
 

@@ -31,7 +31,7 @@ public sealed class AutoDeployProcessor
 	{
 		var projects = (await _dbContext.Projects
 			.AsNoTracking()
-			.Where(project => project.AutoDeployEnabled)
+			.Where(project => project.AutoDeployEnabled && !project.SafetyBlocked)
 			.Select(project => new Project
 			{
 				Id = project.Id,

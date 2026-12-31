@@ -1,4 +1,5 @@
 using VibeSwarm.Shared.VersionControl.Models;
+using VibeSwarm.Web.Safety;
 namespace VibeSwarm.Shared.VersionControl;
 
 public sealed partial class VersionControlService
@@ -175,7 +176,8 @@ public sealed partial class VersionControlService
 		IReadOnlyList<MergeConflictResolution>? conflictResolutions = null,
 		bool preferRemoteSource = false)
 	{
-		var tempWorktreePath = Path.Combine(Path.GetTempPath(), $"{TemporaryMergeWorktreePrefix}{Guid.NewGuid():N}");
+		var tempWorktreeName = $"{TemporaryMergeWorktreePrefix}{Guid.NewGuid():N}";
+		var tempWorktreePath = CheckoutSafety.GetWorkPath(workingDirectory, tempWorktreeName, Path.Combine(Path.GetTempPath(), tempWorktreeName));
 		var worktreeAdded = false;
 		GitOperationResult? operationResult = null;
 		string? cleanupFailureMessage = null;

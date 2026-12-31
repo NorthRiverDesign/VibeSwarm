@@ -2007,6 +2007,12 @@ namespace VibeSwarm.Web.Data.Migrations.Sqlite
                         .HasMaxLength(32)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("SafetyBlocked")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SafetyReportJson")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("TeamEnabled")
                         .HasColumnType("INTEGER");
 
@@ -2016,6 +2022,9 @@ namespace VibeSwarm.Web.Data.Migrations.Sqlite
                     b.Property<string>("TestCommand")
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("Trust")
+                        .HasColumnType("INTEGER");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("TEXT");

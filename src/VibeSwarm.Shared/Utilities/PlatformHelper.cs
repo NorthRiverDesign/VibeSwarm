@@ -203,8 +203,26 @@ public static class PlatformHelper
 		return currentPath;
 	}
 
+	/// <summary>
+	/// Where a command that isn't about any project runs. Not VibeSwarm's own folder: that can lie
+	/// in a project's checkout, whose files coding CLIs and git obey.
+	/// </summary>
+	public static string NeutralDirectory
+	{
+		get
+		{
+			var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+			return home.Length > 0 ? home : Path.GetTempPath();
+		}
+	}
+
 	public static void ConfigureForCrossPlatform(ProcessStartInfo startInfo, string? homeDir = null, string? pathOverride = null)
 	{
+		if (string.IsNullOrEmpty(startInfo.WorkingDirectory))
+		{
+			startInfo.WorkingDirectory = NeutralDirectory;
+		}
+
 		startInfo.UseShellExecute = false;
 		startInfo.CreateNoWindow = true;
 		startInfo.RedirectStandardOutput = true;
@@ -296,6 +314,18 @@ public static class PlatformHelper
 		}
 	}
 
+	private static bool IsBubblewrap(int processId)
+	{
+		try
+		{
+			return File.ReadAllText($"/proc/{processId}/comm").Trim() == "bwrap";
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		{
+			return false;
+		}
+	}
+
 	private static readonly TimeSpan DefaultKillGracePeriod = TimeSpan.FromSeconds(3);
 
 	/// <summary>
@@ -316,7 +346,10 @@ public static class PlatformHelper
 			.ToList();
 		var processIds = tree.Count > 0 ? tree.Select(p => p.ProcessId).ToList() : [process.Id];
 
-		SendSignal("TERM", processIds, groups);
+		// A sandbox (bwrap) that is asked to stop takes everything in it down at once. It ends by
+		// itself when the CLI inside has, so only the CLI and its children are asked.
+		var inSandbox = processIds.Where(id => !IsBubblewrap(id)).ToList();
+		SendSignal("TERM", inSandbox.Count > 0 ? inSandbox : processIds, groups);
 		logger?.Invoke($"Sent SIGTERM to process {process.Id} and {processIds.Count - 1} descendant(s)");
 
 		var deadline = DateTime.UtcNow + gracePeriod;

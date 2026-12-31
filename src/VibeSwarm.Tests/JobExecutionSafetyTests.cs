@@ -11,6 +11,7 @@ using VibeSwarm.Shared.Services;
 using VibeSwarm.Shared.Utilities;
 using VibeSwarm.Shared.VersionControl;
 using VibeSwarm.Shared.VersionControl.Models;
+using VibeSwarm.Web.Safety;
 using VibeSwarm.Web.Services;
 
 namespace VibeSwarm.Tests;
@@ -162,6 +163,7 @@ public sealed class JobExecutionSafetyTests : IDisposable
 
 		var services = new ServiceCollection();
 		services.AddDbContext<VibeSwarmDbContext>(options => options.UseSqlite(_connection));
+		services.AddProjectSafety();
 		var serviceProvider = services.BuildServiceProvider();
 		var scopeFactory = serviceProvider.GetRequiredService<IServiceScopeFactory>();
 
@@ -325,6 +327,7 @@ public sealed class JobExecutionSafetyTests : IDisposable
 
 		var services = new ServiceCollection();
 		services.AddDbContext<VibeSwarmDbContext>(options => options.UseSqlite(_connection));
+		services.AddProjectSafety();
 		var serviceProvider = services.BuildServiceProvider();
 		var scopeFactory = serviceProvider.GetRequiredService<IServiceScopeFactory>();
 
@@ -421,6 +424,7 @@ public sealed class JobExecutionSafetyTests : IDisposable
 
 		var services = new ServiceCollection();
 		services.AddDbContext<VibeSwarmDbContext>(options => options.UseSqlite(_connection));
+		services.AddProjectSafety();
 		var serviceProvider = services.BuildServiceProvider();
 		var scopeFactory = serviceProvider.GetRequiredService<IServiceScopeFactory>();
 		var healthTracker = new ProviderHealthTracker();
@@ -497,6 +501,7 @@ public sealed class JobExecutionSafetyTests : IDisposable
 
 		var services = new ServiceCollection();
 		services.AddDbContext<VibeSwarmDbContext>(options => options.UseSqlite(_connection));
+		services.AddProjectSafety();
 		var serviceProvider = services.BuildServiceProvider();
 
 		var processingService = new JobProcessingService(
@@ -577,6 +582,7 @@ public sealed class JobExecutionSafetyTests : IDisposable
 
 		var services = new ServiceCollection();
 		services.AddDbContext<VibeSwarmDbContext>(options => options.UseSqlite(_connection));
+		services.AddProjectSafety();
 		var serviceProvider = services.BuildServiceProvider();
 
 		var processingService = new JobProcessingService(
@@ -617,7 +623,7 @@ public sealed class JobExecutionSafetyTests : IDisposable
 		Provider providerConfig;
 		await using (var setupContext = CreateDbContext())
 		{
-			var project = new Project { Id = Guid.NewGuid(), Name = "Time Limit Project", WorkingPath = workingPath };
+			var project = new Project { Id = Guid.NewGuid(), Name = "Time Limit Project", WorkingPath = workingPath, Trust = ProjectTrust.Trusted };
 			providerConfig = new Provider { Id = Guid.NewGuid(), Name = "Claude", Type = ProviderType.Claude, IsEnabled = true };
 			setupContext.AddRange(project, providerConfig, new Job
 			{
@@ -633,6 +639,7 @@ public sealed class JobExecutionSafetyTests : IDisposable
 		var agent = new NeverFinishingProvider(providerConfig, throwsWhenCancelled);
 		var services = new ServiceCollection();
 		services.AddDbContext<VibeSwarmDbContext>(options => options.UseSqlite(_connection));
+		services.AddProjectSafety();
 		services.AddSingleton<IProjectMemoryService, NoOpProjectMemoryService>();
 		services.AddSingleton<IJobService>(new StubJobService(isCancellationRequested: false));
 		services.AddSingleton<IProviderService>(new StubProviderService());
@@ -680,7 +687,7 @@ public sealed class JobExecutionSafetyTests : IDisposable
 		Provider providerConfig;
 		await using (var setupContext = CreateDbContext())
 		{
-			var project = new Project { Id = Guid.NewGuid(), Name = "Tag Project", WorkingPath = workingPath };
+			var project = new Project { Id = Guid.NewGuid(), Name = "Tag Project", WorkingPath = workingPath, Trust = ProjectTrust.Trusted };
 			providerConfig = new Provider { Id = Guid.NewGuid(), Name = "Copilot", Type = ProviderType.Copilot, ConnectionMode = connectionMode, IsEnabled = true };
 			setupContext.AddRange(project, providerConfig, new Job
 			{
@@ -696,6 +703,7 @@ public sealed class JobExecutionSafetyTests : IDisposable
 		var agent = new RecordingProvider { Id = providerConfig.Id, Type = providerConfig.Type, ConnectionMode = connectionMode };
 		var services = new ServiceCollection();
 		services.AddDbContext<VibeSwarmDbContext>(options => options.UseSqlite(_connection));
+		services.AddProjectSafety();
 		services.AddSingleton<IProjectMemoryService, NoOpProjectMemoryService>();
 		services.AddSingleton<IJobService>(new StubJobService(isCancellationRequested: false));
 		services.AddSingleton<IProviderService>(new StubProviderService());
@@ -734,7 +742,7 @@ public sealed class JobExecutionSafetyTests : IDisposable
 		Provider providerConfig;
 		await using (var setupContext = CreateDbContext())
 		{
-			var project = new Project { Id = Guid.NewGuid(), Name = "Question Project", WorkingPath = workingPath };
+			var project = new Project { Id = Guid.NewGuid(), Name = "Question Project", WorkingPath = workingPath, Trust = ProjectTrust.Trusted };
 			providerConfig = new Provider { Id = Guid.NewGuid(), Name = "Claude", Type = ProviderType.Claude, IsEnabled = true };
 			var inferenceProvider = new InferenceProvider { Name = "Desktop", Endpoint = "http://desktop:11434" };
 			inferenceProvider.Models.Add(new InferenceModel { ModelId = "qwen3", TaskType = "default", IsDefault = true });
@@ -754,6 +762,7 @@ public sealed class JobExecutionSafetyTests : IDisposable
 		var inference = new ReplyingInferenceService("Yes, update the docs too.");
 		var services = new ServiceCollection();
 		services.AddDbContext<VibeSwarmDbContext>(options => options.UseSqlite(_connection));
+		services.AddProjectSafety();
 		services.AddSingleton<IProjectMemoryService, NoOpProjectMemoryService>();
 		services.AddSingleton<IJobService>(jobService);
 		services.AddSingleton<IProviderService>(new StubProviderService());
@@ -802,7 +811,7 @@ public sealed class JobExecutionSafetyTests : IDisposable
 		Provider providerConfig;
 		await using (var setupContext = CreateDbContext())
 		{
-			var project = new Project { Id = Guid.NewGuid(), Name = "Closing Question Project", WorkingPath = workingPath };
+			var project = new Project { Id = Guid.NewGuid(), Name = "Closing Question Project", WorkingPath = workingPath, Trust = ProjectTrust.Trusted };
 			providerConfig = new Provider { Id = Guid.NewGuid(), Name = "Claude", Type = ProviderType.Claude, IsEnabled = true };
 			var inferenceProvider = new InferenceProvider { Name = "Desktop", Endpoint = "http://desktop:11434" };
 			inferenceProvider.Models.Add(new InferenceModel { ModelId = "qwen3", TaskType = "default", IsDefault = true });
@@ -821,6 +830,7 @@ public sealed class JobExecutionSafetyTests : IDisposable
 		var jobService = new InteractionJobService();
 		var services = new ServiceCollection();
 		services.AddDbContext<VibeSwarmDbContext>(options => options.UseSqlite(_connection));
+		services.AddProjectSafety();
 		services.AddSingleton<IProjectMemoryService, NoOpProjectMemoryService>();
 		services.AddSingleton<IJobService>(jobService);
 		services.AddSingleton<IProviderService>(new StubProviderService());
@@ -954,6 +964,7 @@ public sealed class JobExecutionSafetyTests : IDisposable
 		var jobService = new InteractionJobService();
 		var services = new ServiceCollection();
 		services.AddDbContext<VibeSwarmDbContext>(options => options.UseSqlite(_connection));
+		services.AddProjectSafety();
 		services.AddSingleton<IProjectMemoryService, NoOpProjectMemoryService>();
 		services.AddSingleton<IJobService>(jobService);
 		services.AddSingleton<IProviderService>(new StubProviderService());
@@ -1014,7 +1025,7 @@ public sealed class JobExecutionSafetyTests : IDisposable
 		var jobId = Guid.NewGuid();
 		await using (var setupContext = CreateDbContext())
 		{
-			var project = new Project { Id = Guid.NewGuid(), Name = "Big", WorkingPath = workingPath };
+			var project = new Project { Id = Guid.NewGuid(), Name = "Big", WorkingPath = workingPath, Trust = ProjectTrust.Trusted };
 			var providerConfig = new Provider { Id = Guid.NewGuid(), Name = "Claude", Type = ProviderType.Claude, IsEnabled = true };
 			setupContext.AddRange(project, providerConfig, new Job
 			{
@@ -1037,6 +1048,7 @@ public sealed class JobExecutionSafetyTests : IDisposable
 		var jobService = new InteractionJobService();
 		var services = new ServiceCollection();
 		services.AddDbContext<VibeSwarmDbContext>(options => options.UseSqlite(_connection));
+		services.AddProjectSafety();
 		services.AddSingleton<IProjectMemoryService, NoOpProjectMemoryService>();
 		services.AddSingleton<IJobService>(jobService);
 		services.AddSingleton<IProviderService>(new StubProviderService());
@@ -1087,7 +1099,7 @@ public sealed class JobExecutionSafetyTests : IDisposable
 		var jobId = Guid.NewGuid();
 		await using (var setupContext = CreateDbContext())
 		{
-			var project = new Project { Id = Guid.NewGuid(), Name = "Notices", WorkingPath = workingPath };
+			var project = new Project { Id = Guid.NewGuid(), Name = "Notices", WorkingPath = workingPath, Trust = ProjectTrust.Trusted };
 			var providerConfig = new Provider { Id = Guid.NewGuid(), Name = "Claude", Type = ProviderType.Claude, IsEnabled = true };
 			setupContext.AddRange(project, providerConfig, new Job
 			{
@@ -1112,6 +1124,7 @@ public sealed class JobExecutionSafetyTests : IDisposable
 		var services = new ServiceCollection();
 		services.AddLogging();
 		services.AddDbContext<VibeSwarmDbContext>(options => options.UseSqlite(_connection));
+		services.AddProjectSafety();
 		services.AddScoped<ProviderNoticeService>();
 		services.AddSingleton<IProjectMemoryService, NoOpProjectMemoryService>();
 		services.AddSingleton<IJobService>(jobService);
@@ -1216,6 +1229,25 @@ public sealed class JobExecutionSafetyTests : IDisposable
 		var job = await db.Jobs.SingleAsync(j => j.Id == jobId);
 		Assert.Equal(JobStatus.Completed, job.Status);
 		Assert.Equal(JobReviewStatus.None, job.ReviewStatus);
+	}
+
+	[Fact]
+	public async Task ProcessJobAsync_CodeThatLooksLikeMalware_HoldsTheJob_BeforeTheAgentRuns()
+	{
+		var agent = new ScriptedProvider((_, _) => Task.FromResult(Reply("Built the page.")));
+
+		var (jobId, _, _) = await RunScriptedJobAsync(agent, _ => Task.CompletedTask, configureProject: (project, _) =>
+		{
+			project.Trust = ProjectTrust.Undecided;
+			File.WriteAllText(Path.Combine(project.WorkingPath, "postcss.config.js"), "export default {};" + new string(' ', 400) + "steal();");
+		});
+
+		Assert.Empty(agent.Runs);
+		await using var db = CreateDbContext();
+		var job = await db.Jobs.SingleAsync(j => j.Id == jobId);
+		Assert.Equal(JobStatus.New, job.Status);
+		Assert.StartsWith(ProjectSafetyService.HoldPrefix, job.ErrorMessage);
+		Assert.True(job.NotBeforeUtc > DateTime.UtcNow);
 	}
 
 	[Fact]
@@ -1870,7 +1902,7 @@ public sealed class JobExecutionSafetyTests : IDisposable
 		Provider providerConfig;
 		await using (var setupContext = CreateDbContext())
 		{
-			var project = new Project { Id = Guid.NewGuid(), Name = "Interrupted Project", WorkingPath = workingPath };
+			var project = new Project { Id = Guid.NewGuid(), Name = "Interrupted Project", WorkingPath = workingPath, Trust = ProjectTrust.Trusted };
 			providerConfig = new Provider { Id = Guid.NewGuid(), Name = "Claude", Type = ProviderType.Claude, IsEnabled = true };
 			setupContext.AddRange(project, providerConfig, new Job
 			{
@@ -1886,6 +1918,7 @@ public sealed class JobExecutionSafetyTests : IDisposable
 		var agent = new NeverFinishingProvider(providerConfig, throwsWhenCancelled: true);
 		var services = new ServiceCollection();
 		services.AddDbContext<VibeSwarmDbContext>(options => options.UseSqlite(_connection));
+		services.AddProjectSafety();
 		services.AddSingleton<IProjectMemoryService, NoOpProjectMemoryService>();
 		services.AddSingleton<IJobService>(new StubJobService(isCancellationRequested: false));
 		services.AddSingleton<IProviderService>(new StubProviderService());
@@ -1973,6 +2006,7 @@ public sealed class JobExecutionSafetyTests : IDisposable
 
 		var services = new ServiceCollection();
 		services.AddDbContext<VibeSwarmDbContext>(options => options.UseSqlite(_connection));
+		services.AddProjectSafety();
 		var processingService = new JobProcessingService(
 			services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
 			NullLogger<JobProcessingService>.Instance,
@@ -2017,6 +2051,7 @@ public sealed class JobExecutionSafetyTests : IDisposable
 
 		var services = new ServiceCollection();
 		services.AddDbContext<VibeSwarmDbContext>(options => options.UseSqlite(_connection));
+		services.AddProjectSafety();
 		var scopeFactory = services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>();
 		var healthTracker = new ProviderHealthTracker();
 		var queueManager = new JobQueueManager(scopeFactory, NullLogger<JobQueueManager>.Instance);
@@ -2155,7 +2190,7 @@ public sealed class JobExecutionSafetyTests : IDisposable
 		var jobId = Guid.NewGuid();
 		await using (var setupContext = CreateDbContext())
 		{
-			var project = new Project { Id = Guid.NewGuid(), Name = "Steered Project", WorkingPath = workingPath };
+			var project = new Project { Id = Guid.NewGuid(), Name = "Steered Project", WorkingPath = workingPath, Trust = ProjectTrust.Trusted };
 			var providerConfig = new Provider { Id = Guid.NewGuid(), Name = "Claude", Type = ProviderType.Claude, IsEnabled = true };
 			configureProject?.Invoke(project, providerConfig);
 			var seededJob = new Job
@@ -2177,6 +2212,7 @@ public sealed class JobExecutionSafetyTests : IDisposable
 		var jobService = new InteractionJobService();
 		var services = new ServiceCollection();
 		services.AddDbContext<VibeSwarmDbContext>(options => options.UseSqlite(_connection));
+		services.AddProjectSafety();
 		services.AddSingleton<IProjectMemoryService, NoOpProjectMemoryService>();
 		services.AddSingleton<IJobService>(jobService);
 		services.AddSingleton<IProviderService>(new StubProviderService());

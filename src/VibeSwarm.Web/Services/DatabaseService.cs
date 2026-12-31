@@ -8,6 +8,7 @@ using VibeSwarm.Shared.Data;
 using VibeSwarm.Shared.Models;
 using VibeSwarm.Shared.Providers;
 using VibeSwarm.Shared.Services;
+using VibeSwarm.Web.Safety;
 
 namespace VibeSwarm.Web.Services;
 
@@ -306,6 +307,8 @@ public class DatabaseService : IDatabaseService
 		}
 
 		await _db.SaveChangesAsync(ct);
+		// An export can't vouch for code, so imported projects start protected.
+		await ProjectSafetyService.LoadCheckoutsAsync(_db, ct);
 
 		// Import schedules (require matching project and provider by name)
 		var projectsByName = await _db.Projects.ToDictionaryAsync(p => p.Name, p => p, ct);

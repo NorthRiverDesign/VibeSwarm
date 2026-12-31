@@ -38,6 +38,7 @@ builder.Services.AddScoped<IJobService, HttpJobService>();
 builder.Services.AddScoped<IJobScheduleService, HttpJobScheduleService>();
 builder.Services.AddScoped<IJobTemplateService, HttpJobTemplateService>();
 builder.Services.AddScoped<IProjectService, HttpProjectService>();
+builder.Services.AddScoped<IProjectSafetyService, HttpProjectSafetyService>();
 builder.Services.AddScoped<IFolderManagerService, HttpFolderManagerService>();
 builder.Services.AddScoped<ILeadService, HttpLeadService>();
 builder.Services.AddScoped<HttpProviderService>();

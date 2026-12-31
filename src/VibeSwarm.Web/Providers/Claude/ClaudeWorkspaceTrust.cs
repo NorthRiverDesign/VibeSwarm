@@ -370,7 +370,7 @@ internal static class ClaudeWorkspaceTrust
 	}
 
 	/// <summary>Resolves symbolic links in every component of an absolute path.</summary>
-	private static string ResolveRealPath(string fullPath)
+	internal static string ResolveRealPath(string fullPath)
 	{
 		var root = Path.GetPathRoot(fullPath);
 		if (string.IsNullOrEmpty(root))

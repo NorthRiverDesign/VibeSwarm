@@ -2016,6 +2016,12 @@ namespace VibeSwarm.Web.Data.Migrations.MySql
                         .HasMaxLength(32)
                         .HasColumnType("varchar(32)");
 
+                    b.Property<bool>("SafetyBlocked")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("SafetyReportJson")
+                        .HasColumnType("longtext");
+
                     b.Property<bool>("TeamEnabled")
                         .HasColumnType("tinyint(1)");
 
@@ -2025,6 +2031,9 @@ namespace VibeSwarm.Web.Data.Migrations.MySql
                     b.Property<string>("TestCommand")
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
+
+                    b.Property<int>("Trust")
+                        .HasColumnType("int");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime(6)");

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Text;
 using VibeSwarm.Shared.Utilities;
 using VibeSwarm.Shared.VersionControl.Models;
+using VibeSwarm.Web.Safety;
 
 namespace VibeSwarm.Shared.VersionControl;
 
@@ -45,6 +46,12 @@ public sealed class GitCommandExecutor : IGitCommandExecutor
 
 		// Nobody can answer a credential prompt; fail fast instead of waiting out the timeout.
 		startInfo.Environment["GIT_TERMINAL_PROMPT"] = "0";
+
+		if (CheckoutSafety.Find(workingDirectory) is { } protectedCheckout
+			&& await ProtectedGit.PrepareAsync(startInfo, protectedCheckout, cancellationToken) is { } refusal)
+		{
+			return new GitCommandResult { ExitCode = -1, Output = string.Empty, Error = refusal };
+		}
 
 		using var process = new Process { StartInfo = startInfo };
 		var outputBuilder = new StringBuilder();
