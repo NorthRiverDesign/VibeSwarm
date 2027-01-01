@@ -48,7 +48,14 @@ public partial class JobDetail : ComponentBase
     {
         try
         {
-            if (Job?.Project?.WorkingPath != null)
+            if (Job is { StartsOutsideRepositories: true })
+            {
+                // Settled as the job started, so there is nothing to ask git.
+                _isGitRepository = true;
+                var branches = Job.Repositories!.Select(repository => repository.Branch).Distinct().ToList();
+                _branchName = branches.Count == 1 ? branches[0] : null;
+            }
+            else if (Job?.Project?.WorkingPath != null)
             {
                 _isGitRepository = await VersionControlService.IsGitRepositoryAsync(Job.Project.WorkingPath);
                 if (_isGitRepository)
@@ -286,7 +293,7 @@ public partial class JobDetail : ComponentBase
 
         try
         {
-            var gitDiff = await VersionControlService.GetWorkingDirectoryDiffAsync(Job.Project.WorkingPath, Job.GitCommitBefore);
+            var gitDiff = await ReadDiffAsync(checkout => VersionControlService.GetWorkingDirectoryDiffAsync(checkout.Path, checkout.CommitBefore));
             await JobService.UpdateGitDiffAsync(Job.Id, gitDiff);
             await RefreshJobSafely();
 
@@ -324,14 +331,13 @@ public partial class JobDetail : ComponentBase
 
         try
         {
-            var currentDiff = await VersionControlService.GetWorkingDirectoryDiffAsync(
-                Job.Project.WorkingPath, Job.GitCommitBefore);
-
-            if (string.IsNullOrEmpty(currentDiff) && !string.IsNullOrEmpty(Job.GitCommitBefore))
+            var currentDiff = await ReadDiffAsync(async checkout =>
             {
-                currentDiff = await VersionControlService.GetCommitRangeDiffAsync(
-                    Job.Project.WorkingPath, Job.GitCommitBefore);
-            }
+                var diff = await VersionControlService.GetWorkingDirectoryDiffAsync(checkout.Path, checkout.CommitBefore);
+                return string.IsNullOrEmpty(diff) && !string.IsNullOrEmpty(checkout.CommitBefore)
+                    ? await VersionControlService.GetCommitRangeDiffAsync(checkout.Path, checkout.CommitBefore)
+                    : diff;
+            });
 
             var jobFiles = GitDiffParser.ParseDiff(Job.GitDiff);
             var currentFiles = GitDiffParser.ParseDiff(currentDiff ?? string.Empty);
@@ -366,70 +372,41 @@ public partial class JobDetail : ComponentBase
         StateHasChanged();
 
         _pushCancellationTokenSource?.Cancel();
-        _pushCancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(PushTimeoutSeconds));
+        _pushCancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(PushTimeoutSeconds * Checkouts.Count));
 
         try
         {
-            var hasUncommitted = await VersionControlService.HasUncommittedChangesAsync(Job.Project.WorkingPath,
-                _pushCancellationTokenSource.Token);
-
-            GitOperationResult result;
-
-            if (hasUncommitted)
+            string? firstCommit = null;
+            foreach (var checkout in Checkouts)
             {
-                _pushStatus = "Committing and pushing...";
-                StateHasChanged();
-
-                result = await VersionControlService.CommitAndPushAsync(
-                    Job.Project.WorkingPath,
-                    _commitMessage,
-                    "origin",
-                    status => { _pushStatus = status; InvokeAsync(StateHasChanged); },
-                    _pushCancellationTokenSource.Token);
-            }
-            else
-            {
-                _pushStatus = "Changes already committed. Pushing...";
-                StateHasChanged();
-
-                result = await VersionControlService.PushAsync(
-                    Job.Project.WorkingPath,
-                    "origin",
-                    null,
-                    _pushCancellationTokenSource.Token);
-
-                if (result.Success)
+                var result = await CommitAndPushAsync(checkout, _pushCancellationTokenSource.Token);
+                if (result == null)
                 {
-                    var currentHash = await VersionControlService.GetCurrentCommitHashAsync(Job.Project.WorkingPath,
-                        _pushCancellationTokenSource.Token);
-                    result = new GitOperationResult
-                    {
-                        Success = true,
-                        CommitHash = currentHash,
-                        BranchName = result.BranchName,
-                        RemoteName = result.RemoteName,
-                        Output = result.Output
-                    };
+                    continue;
                 }
-            }
 
-            if (result.Success)
-            {
-                _changesPushed = true;
-                _pushedCommitHash = result.CommitHash;
-                _branchName = result.BranchName ?? _branchName;
-                NotificationService.ShowProjectSuccess(Job?.Project?.Name, "Changes committed and pushed successfully!");
-
-                if (!string.IsNullOrEmpty(result.CommitHash) && Job != null)
+                if (!result.Success)
                 {
-                    await JobService.UpdateGitCommitHashAsync(Job.Id, result.CommitHash);
-                    Job.GitCommitHash = result.CommitHash;
+                    _pushError = checkout.Describe(result.Error ?? "An unknown error occurred");
+                    NotificationService.ShowProjectError(Job?.Project?.Name, _pushError);
+                    return;
                 }
+
+                firstCommit ??= result.CommitHash;
+                if (checkout.Name == null)
+                {
+                    _branchName = result.BranchName ?? _branchName;
+                }
+
+                await RecordCommitAsync(checkout, result.CommitHash);
             }
-            else
+
+            _changesPushed = true;
+            _pushedCommitHash = firstCommit;
+            NotificationService.ShowProjectSuccess(Job?.Project?.Name, "Changes committed and pushed successfully!");
+            if (!string.IsNullOrEmpty(firstCommit) && Job != null)
             {
-                _pushError = result.Error ?? "An unknown error occurred";
-                NotificationService.ShowProjectError(Job?.Project?.Name, _pushError);
+                Job.GitCommitHash = firstCommit;
             }
         }
         catch (OperationCanceledException)

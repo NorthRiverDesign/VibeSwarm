@@ -35,7 +35,7 @@ Copy these two folders. Stop VibeSwarm first, so the database isn't written to h
 | Folder | Holds |
 | --- | --- |
 | `~/.vibeswarm/data` | Settings (`.env`), the SQLite database and the HTTPS certificate |
-| `~/.local/share/VibeSwarm` | The keys that decrypt saved credentials, the SSH key for servers, skills, and a database chosen in Settings |
+| `~/.local/share/VibeSwarm` | The keys that decrypt saved credentials, the SSH key for servers, skills, each project's attachments and screenshots, and a database chosen in Settings |
 
 On macOS the second folder is `~/Library/Application Support/VibeSwarm`, and on Windows
 `%LOCALAPPDATA%\VibeSwarm`. Without its keys, saved credentials can't be read and have to be entered

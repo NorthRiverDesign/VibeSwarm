@@ -433,6 +433,7 @@ public partial class JobService : IJobService
         await ApplyJobProfileAsync(job, cancellationToken);
         NormalizeJobForPersistence(job);
         await ValidateRequestedExecutionAsync(job, cancellationToken);
+        await NormalizeRepositoriesAsync(job, cancellationToken);
 
         // Drop deserialized navigation graphs so EF doesn't try to re-track stub entities
         // that may collide with already-tracked instances loaded during validation above.
@@ -690,6 +691,30 @@ public partial class JobService : IJobService
 			.Take(CredentialService.MaxPerJob)
 			.ToList();
 		job.CredentialNames = null;
+	}
+
+	/// <summary>
+	/// Keeps the repositories asked for that the project has. Null stays "all of them", which is also
+	/// what a project with one repository gets.
+	/// </summary>
+	private async Task NormalizeRepositoriesAsync(Job job, CancellationToken cancellationToken)
+	{
+		job.Repositories = null;
+		if (job.RepositoryIds is not { Count: > 0 } requested)
+		{
+			return;
+		}
+
+		var others = await _dbContext.ProjectRepositories.AsNoTracking()
+			.Where(repository => repository.ProjectId == job.ProjectId)
+			.OrderBy(repository => repository.SortOrder)
+			.Select(repository => repository.Id)
+			.ToListAsync(cancellationToken);
+		job.RepositoryIds = others.Count == 0 ? null : others.Prepend(job.ProjectId).Where(requested.Contains).ToList();
+		if (job.RepositoryIds is { Count: 0 })
+		{
+			throw new InvalidOperationException("None of the chosen repositories belongs to the project any more. Choose at least one.");
+		}
 	}
 
 	private static IQueryable<Job> IncludeStatistics(IQueryable<Job> query)

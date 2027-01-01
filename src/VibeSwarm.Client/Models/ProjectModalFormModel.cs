@@ -121,6 +121,9 @@ public sealed class ProjectModalFormModel : IValidatableObject
 
 	public ICollection<ProjectEnvironment> Environments { get; set; } = new List<ProjectEnvironment>();
 
+	/// <summary>The repositories besides the working folder (see <see cref="Project.AdditionalRepositories"/>).</summary>
+	public List<ProjectRepository> Repositories { get; set; } = [];
+
 	public Guid? FolderId { get; set; }
 
 	/// <summary>
@@ -215,6 +218,7 @@ public sealed class ProjectModalFormModel : IValidatableObject
 			UpdatedAt = source.UpdatedAt,
 			ProviderSelections = source.ProviderSelections.ToList(),
 			Environments = source.Environments.ToList(),
+			Repositories = (source.AdditionalRepositories ?? []).OrderBy(repository => repository.SortOrder).ToList(),
 			FolderId = source.FolderId,
 			LinkedProjectIds = (source.Links ?? []).Select(link => link.LinkedProjectId).ToHashSet(),
 			PromptContext = source.PromptContext,
@@ -286,6 +290,7 @@ public sealed class ProjectModalFormModel : IValidatableObject
 				UpdatedAt = s.UpdatedAt
 			}).ToList(),
 			Environments = Environments.ToList(),
+			AdditionalRepositories = Repositories.Where(repository => !IsBlank(repository)).ToList(),
 			FolderId = FolderId,
 			PromptContext = string.IsNullOrWhiteSpace(PromptContext) ? null : PromptContext.Trim(),
 			Memory = string.IsNullOrWhiteSpace(Memory) ? null : Memory.Trim(),
@@ -319,6 +324,11 @@ public sealed class ProjectModalFormModel : IValidatableObject
 				[nameof(BuildCommand)]);
 		}
 
+		if (Repositories.Any(repository => string.IsNullOrWhiteSpace(repository.Path) && !IsBlank(repository)))
+		{
+			yield return new ValidationResult("Pick a folder for each repository.", [nameof(Repositories)]);
+		}
+
 		if (!string.IsNullOrWhiteSpace(DevelopmentBranch) &&
 			string.Equals(DevelopmentBranch.Trim(), ReleaseBranch?.Trim(), StringComparison.Ordinal))
 		{
@@ -342,6 +352,38 @@ public sealed class ProjectModalFormModel : IValidatableObject
 				[nameof(GitHubRepositoryInput)]);
 		}
 	}
+
+	/// <summary>
+	/// Puts a repository in another folder. It is named after its folder, so the server picks the name again.
+	/// </summary>
+	public static void SetRepositoryPath(ProjectRepository repository, string? path)
+	{
+		var trimmed = path?.Trim() ?? string.Empty;
+		if (trimmed != repository.Path)
+		{
+			repository.Path = trimmed;
+			repository.Name = string.Empty;
+		}
+	}
+
+	/// <summary>Suggests where a repository from GitHub is cloned to, while no folder is picked.</summary>
+	public static void SuggestRepositoryFolder(ProjectRepository repository, string? defaultProjectsDirectory)
+	{
+		var name = ProjectRepository.GetFolderName(repository.GitHubRepository);
+		if (name.EndsWith(".git", StringComparison.OrdinalIgnoreCase))
+		{
+			name = name[..^4];
+		}
+
+		if (name.Length > 0 && string.IsNullOrWhiteSpace(repository.Path) && !string.IsNullOrWhiteSpace(defaultProjectsDirectory))
+		{
+			SetRepositoryPath(repository, $"{defaultProjectsDirectory.TrimEnd('/', '\\')}/{name}");
+		}
+	}
+
+	/// <summary>A row that was added and never filled in, which is left out rather than refused.</summary>
+	private static bool IsBlank(ProjectRepository repository) =>
+		string.IsNullOrWhiteSpace(repository.Path) && string.IsNullOrWhiteSpace(repository.GitHubRepository);
 
 	private string? ResolvePersistedGitHubRepository()
 	{

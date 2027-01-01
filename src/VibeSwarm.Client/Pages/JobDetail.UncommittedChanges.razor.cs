@@ -31,11 +31,11 @@ public partial class JobDetail : ComponentBase
 
         try
         {
-            _hasUncommittedChanges = await VersionControlService.HasUncommittedChangesAsync(Job.Project.WorkingPath);
+            _hasUncommittedChanges = (await FindUncommittedAsync()).Count > 0;
 
             if (_hasUncommittedChanges)
             {
-                var diff = await VersionControlService.GetWorkingDirectoryDiffAsync(Job.Project.WorkingPath, null);
+                var diff = await ReadDiffAsync(checkout => VersionControlService.GetWorkingDirectoryDiffAsync(checkout.Path, null));
                 if (!string.IsNullOrEmpty(diff))
                 {
                     _uncommittedDiffFiles = GitDiffParser.ParseDiff(diff);
@@ -74,22 +74,24 @@ public partial class JobDetail : ComponentBase
 
         try
         {
-            var commitResult = await VersionControlService.CommitAllChangesAsync(Job.Project.WorkingPath,
-                _uncommittedCommitMessage);
+            var commits = new List<string>();
+            foreach (var checkout in WorksInSeveralRepositories ? await FindUncommittedAsync() : Checkouts)
+            {
+                var commitResult = await VersionControlService.CommitAllChangesAsync(checkout.Path, _uncommittedCommitMessage);
+                if (!commitResult.Success)
+                {
+                    _uncommittedChangesError = $"Failed to commit: {checkout.Describe(commitResult.Error ?? "unknown error")}";
+                    return;
+                }
 
-            if (commitResult.Success)
-            {
-                NotificationService.ShowSuccess($"Changes committed successfully: {commitResult.CommitHash?[..7] ?? "unknown"}",
-                    "Committed");
-                _hasUncommittedChanges = false;
-                _uncommittedDiffFiles.Clear();
-                _uncommittedCommitMessage = string.Empty;
-                _hasCheckedUncommittedChanges = false;
+                commits.Add(checkout.Describe(commitResult.CommitHash?[..7] ?? "unknown"));
             }
-            else
-            {
-                _uncommittedChangesError = $"Failed to commit: {commitResult.Error}";
-            }
+
+            NotificationService.ShowSuccess($"Changes committed successfully: {string.Join(", ", commits)}", "Committed");
+            _hasUncommittedChanges = false;
+            _uncommittedDiffFiles.Clear();
+            _uncommittedCommitMessage = string.Empty;
+            _hasCheckedUncommittedChanges = false;
         }
         catch (Exception ex)
         {
@@ -112,20 +114,21 @@ public partial class JobDetail : ComponentBase
 
         try
         {
-            var result = await VersionControlService.DiscardAllChangesAsync(Job.Project.WorkingPath);
+            foreach (var checkout in Checkouts)
+            {
+                var result = await VersionControlService.DiscardAllChangesAsync(checkout.Path);
+                if (!result.Success)
+                {
+                    _uncommittedChangesError = $"Failed to discard changes: {checkout.Describe(result.Error ?? "unknown error")}";
+                    return;
+                }
+            }
 
-            if (result.Success)
-            {
-                NotificationService.ShowSuccess("All uncommitted changes have been discarded.", "Changes discarded");
-                _hasUncommittedChanges = false;
-                _uncommittedDiffFiles.Clear();
-                _uncommittedCommitMessage = string.Empty;
-                _hasCheckedUncommittedChanges = false;
-            }
-            else
-            {
-                _uncommittedChangesError = $"Failed to discard changes: {result.Error}";
-            }
+            NotificationService.ShowSuccess("All uncommitted changes have been discarded.", "Changes discarded");
+            _hasUncommittedChanges = false;
+            _uncommittedDiffFiles.Clear();
+            _uncommittedCommitMessage = string.Empty;
+            _hasCheckedUncommittedChanges = false;
         }
         catch (Exception ex)
         {

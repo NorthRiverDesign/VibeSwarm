@@ -6,6 +6,7 @@ using VibeSwarm.Shared.Providers;
 using VibeSwarm.Shared.Services;
 using VibeSwarm.Shared.Utilities;
 using VibeSwarm.Shared.Validation;
+using VibeSwarm.Web.Safety;
 using VibeSwarm.Web.Services;
 
 namespace VibeSwarm.Tests;
@@ -17,7 +18,7 @@ public sealed class JobScreenshotsTests : IDisposable
 	private readonly VibeSwarmDbContext _dbContext;
 	private readonly string _workingPath;
 	private readonly Guid _jobId = Guid.NewGuid();
-	private readonly RecordingProjectMemoryService _memory = new();
+	private readonly Guid _projectId = Guid.NewGuid();
 
 	public JobScreenshotsTests()
 	{
@@ -28,7 +29,7 @@ public sealed class JobScreenshotsTests : IDisposable
 		_workingPath = Path.Combine(Path.GetTempPath(), $"vibeswarm-screenshots-{Guid.NewGuid():N}");
 		Directory.CreateDirectory(_workingPath);
 
-		var project = new Project { Id = Guid.NewGuid(), Name = "Screenshots Project", WorkingPath = _workingPath };
+		var project = new Project { Id = _projectId, Name = "Screenshots Project", WorkingPath = _workingPath };
 		var provider = new Provider { Id = Guid.NewGuid(), Name = "Claude", Type = ProviderType.Claude };
 		_dbContext.Projects.Add(project);
 		_dbContext.Providers.Add(provider);
@@ -55,13 +56,13 @@ public sealed class JobScreenshotsTests : IDisposable
 
 		_dbContext.ChangeTracker.Clear();
 		var messages = (await jobService.GetByIdWithMessagesAsync(_jobId))!.Messages.ToList();
-		Assert.Equal([_workingPath], _memory.ExcludedPaths);
+		Assert.Empty(Directory.EnumerateFileSystemEntries(_workingPath));
 		Assert.Equal([[1, 2, 3]], ReadFiles(messages.Single(message => message.Attachments.Count == 1)));
 		Assert.Equal([[4, 5], [6]], ReadFiles(messages.Single(message => message.Attachments.Count == 2)));
 		Assert.All(messages.SelectMany(message => message.Attachments), attachment => Assert.True(attachment.IsImage));
 
 		await jobService.DeleteAsync(_jobId);
-		Assert.False(Directory.Exists(AttachmentFiles.GetJobDirectory(_workingPath, _jobId)));
+		Assert.False(Directory.Exists(AttachmentFiles.GetJobDirectory(ProjectFiles.GetFolder(_projectId), _jobId)));
 	}
 
 	[Fact]
@@ -74,7 +75,7 @@ public sealed class JobScreenshotsTests : IDisposable
 		await AttachAsync(result);
 
 		Assert.Empty(result.Message.Attachments);
-		Assert.Empty(Directory.EnumerateFileSystemEntries(_workingPath));
+		Assert.False(Directory.Exists(ProjectFiles.GetFolder(_projectId)));
 	}
 
 	[Fact]
@@ -100,11 +101,11 @@ public sealed class JobScreenshotsTests : IDisposable
 	}
 
 	private Task AttachAsync(params (JobMessage Message, IReadOnlyList<ToolResultImage> Images)[] results)
-		=> JobScreenshots.AttachAsync(_dbContext, _memory, _jobId, results, CancellationToken.None);
+		=> JobScreenshots.AttachAsync(_dbContext, _jobId, results, CancellationToken.None);
 
 	private List<byte[]> ReadFiles(JobMessage message)
 		=> message.Attachments
-			.Select(attachment => File.ReadAllBytes(AttachmentFiles.ResolvePath(_workingPath, attachment.RelativePath)!))
+			.Select(attachment => File.ReadAllBytes(ProjectFiles.Resolve(_projectId, _workingPath, attachment.RelativePath)!))
 			.OrderBy(content => content[0])
 			.ToList();
 
@@ -112,19 +113,4 @@ public sealed class JobScreenshotsTests : IDisposable
 		=> (new JobMessage { Role = MessageRole.ToolResult, ToolName = "Read", CreatedAt = DateTime.UtcNow }, images.Select(Image).ToList());
 
 	private static ToolResultImage Image(byte[] content) => ToolResultImage.Create("image/png", Convert.ToBase64String(content))!;
-
-	private sealed class RecordingProjectMemoryService : IProjectMemoryService
-	{
-		public List<string> ExcludedPaths { get; } = [];
-
-		public Task EnsureGitExcludeAsync(string workingPath, CancellationToken cancellationToken = default)
-		{
-			ExcludedPaths.Add(workingPath);
-			return Task.CompletedTask;
-		}
-
-		public Task<string?> PrepareMemoryFileAsync(Project? project, CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
-
-		public Task SyncMemoryFromFileAsync(Guid projectId, string? memoryFilePath, CancellationToken cancellationToken = default) => Task.CompletedTask;
-	}
 }

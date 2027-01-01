@@ -1,0 +1,48 @@
+@* Which of a project's repositories a job works in, as checkboxes. Shows nothing for a project with
+   only one. At least one stays ticked. *@
+
+@if (Repositories.Count > 1)
+{
+	<Inline Wrap="true" Class="@Ui.Classes("row-gap-3 column-gap-5", Class)" role="group" aria-label="Repositories">
+		@foreach (var repository in Repositories)
+		{
+			var isSelected = IsSelected(repository);
+			<CheckField @key="repository.Id" Id="@($"{Id}-{repository.Id:N}")" Small="Small" LabelClass="text-break"
+						Value="isSelected" ValueChanged="isOn => ToggleAsync(repository, isOn)"
+						Disabled="@(isSelected && SelectedCount == 1)" Label="@repository.Name" title="@repository.Path" />
+		}
+	</Inline>
+}
+
+@code {
+	/// <summary>Leads the checkboxes' ids, so two pickers can share a page.</summary>
+	[Parameter, EditorRequired]
+	public string Id { get; set; } = string.Empty;
+
+	/// <summary>Every repository of the project (<see cref="Project.GetRepositories"/>).</summary>
+	[Parameter]
+	public IReadOnlyList<ProjectRepository> Repositories { get; set; } = [];
+
+	/// <summary>The ones ticked. Null is all of them, whichever they are when the job runs.</summary>
+	[Parameter]
+	public List<Guid>? Selected { get; set; }
+
+	[Parameter]
+	public EventCallback<List<Guid>?> SelectedChanged { get; set; }
+
+	[Parameter]
+	public bool Small { get; set; }
+
+	[Parameter]
+	public string? Class { get; set; }
+
+	private int SelectedCount => Repositories.Count(IsSelected);
+
+	private bool IsSelected(ProjectRepository repository) => Selected is not { Count: > 0 } || Selected.Contains(repository.Id);
+
+	private Task ToggleAsync(ProjectRepository repository, bool isOn)
+	{
+		var ticked = Repositories.Where(other => other.Id == repository.Id ? isOn : IsSelected(other)).Select(other => other.Id).ToList();
+		return SelectedChanged.InvokeAsync(ticked.Count == 0 || ticked.Count == Repositories.Count ? null : ticked);
+	}
+}

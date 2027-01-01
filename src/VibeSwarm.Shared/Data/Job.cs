@@ -700,6 +700,24 @@ public class Job
     public List<Guid>? CredentialIds { get; set; }
 
     /// <summary>
+    /// The repositories this job works in, by id (<see cref="Project.GetRepositories"/>). Null gives
+    /// it all of the project's. An empty list means it works in the project's own folder alone and
+    /// starts there, which is how every job of a project with one repository runs; it is set as
+    /// such a job starts, so a follow-up starts where the job did even if the project grew since.
+    /// </summary>
+    public List<Guid>? RepositoryIds { get; set; }
+
+    /// <summary>
+    /// What became of the work in each repository, for a job that started in the project's own
+    /// VibeSwarm folder. Null for a job that works in a single repository.
+    /// </summary>
+    public List<JobRepository>? Repositories { get; set; }
+
+    /// <summary>Whether the job starts in the project's VibeSwarm folder, outside the repositories it works in.</summary>
+    [NotMapped, JsonIgnore]
+    public bool StartsOutsideRepositories => Repositories is { Count: > 0 };
+
+    /// <summary>
     /// The names of the credentials the latest run was given, for the record. Never their values.
     /// </summary>
     [StringLength(1000)]

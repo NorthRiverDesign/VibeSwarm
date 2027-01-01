@@ -127,7 +127,14 @@ public partial class JobService
             var (reviewCost, reviewer) = (job.ReviewCostUsd, job.ReviewProviderName);
             JobReview.Reset(job);
             (job.ReviewCostUsd, job.ReviewProviderName) = (reviewCost, reviewer);
-            job.WorkSnapshotCommit = steps.LastOrDefault(step => step.Status == JobStepStatus.Done && step.SnapshotCommit != null)?.SnapshotCommit;
+            var lastFinished = steps.LastOrDefault(step => step.Status == JobStepStatus.Done && step.SnapshotCommit != null);
+            job.WorkSnapshotCommit = lastFinished?.SnapshotCommit;
+            foreach (var repository in job.Repositories ?? [])
+            {
+                repository.WorkSnapshotCommit = lastFinished?.Repositories?
+                    .FirstOrDefault(saved => saved.RepositoryId == repository.RepositoryId)?.WorkSnapshotCommit;
+            }
+
             return;
         }
 
@@ -390,6 +397,7 @@ public partial class JobService
         job.GitCommitBefore = null;
         job.GitCommitHash = null;
         job.WorkSnapshotCommit = null;
+        job.Repositories = job.Repositories?.Select(repository => repository.StartOver(keepSavedWork: false)).ToList();
         job.PullRequestNumber = null;
         job.PullRequestUrl = null;
         job.PullRequestCreatedAt = null;

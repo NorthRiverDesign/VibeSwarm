@@ -1,0 +1,66 @@
+@* What became of a job's work in each of its repositories. A job that works in only one has nothing
+   to tell apart, and shows nothing here. *@
+
+@if (Repositories is { Count: > 0 })
+{
+	<Stack As="section" Gap="Space.Small" Class="mb-5" aria-label="Repositories">
+		<SectionHeader Title="Repositories" />
+		<GroupedList>
+			@foreach (var repository in Repositories)
+			{
+				<ListRow @key="repository.RepositoryId" Icon="git" Title="@repository.Name" Subtitle="@SubtitleFor(repository)" AttentionLine="@repository.Problem">
+					@if (!string.IsNullOrWhiteSpace(repository.Problem))
+					{
+						<Note As="div" Tone="Tone.Attention" Break="true">@repository.Problem</Note>
+					}
+					<FactList>
+						<Fact Label="Folder" Mono="true">@repository.Path</Fact>
+						@if (!string.IsNullOrWhiteSpace(repository.Branch))
+						{
+							<Fact Label="Branch" Mono="true">@repository.Branch</Fact>
+						}
+						@if (repository.ChangedFilesCount is int files)
+						{
+							<Fact Label="Changed files">@files</Fact>
+						}
+						@if (!string.IsNullOrWhiteSpace(repository.GitCommitHash))
+						{
+							<Fact Label="Commit" Mono="true">@Shorten(repository.GitCommitHash)</Fact>
+						}
+						@if (!string.IsNullOrWhiteSpace(repository.PullRequestUrl))
+						{
+							<Fact Label="Pull request">
+								<a href="@repository.PullRequestUrl" target="_blank" rel="noreferrer">@(repository.PullRequestNumber.HasValue ? $"#{repository.PullRequestNumber.Value}" : "Open")</a>
+							</Fact>
+						}
+						@if (!string.IsNullOrWhiteSpace(repository.RecoveryBranch))
+						{
+							<Fact Label="Saved on" Mono="true">@repository.RecoveryBranch</Fact>
+						}
+					</FactList>
+				</ListRow>
+			}
+		</GroupedList>
+	</Stack>
+}
+
+@code {
+	/// <summary>See <see cref="Job.Repositories"/>.</summary>
+	[Parameter]
+	public IReadOnlyList<JobRepository>? Repositories { get; set; }
+
+	private static string Shorten(string commit) => commit[..Math.Min(7, commit.Length)];
+
+	private static string SubtitleFor(JobRepository repository)
+	{
+		var changes = repository.ChangedFilesCount switch
+		{
+			null => null,
+			0 => "No changes",
+			1 => "1 file changed",
+			int count => $"{count} files changed"
+		};
+		var commit = string.IsNullOrWhiteSpace(repository.GitCommitHash) ? null : Shorten(repository.GitCommitHash);
+		return string.Join(" · ", new[] { repository.Branch, changes, commit }.Where(part => !string.IsNullOrWhiteSpace(part)));
+	}
+}

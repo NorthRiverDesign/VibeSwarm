@@ -24,7 +24,14 @@
 					</Trailing>
 					<ChildContent>
 						<FactList>
-							@if (!string.IsNullOrWhiteSpace(cs.GitCommitHash))
+							@if (cs.Repositories is { Count: > 0 } repositories)
+							{
+								@foreach (var repository in repositories.Where(repository => !string.IsNullOrWhiteSpace(repository.GitCommitHash)))
+								{
+									<Fact Label="@repository.Name" Mono="true">@repository.GitCommitHash![..Math.Min(7, repository.GitCommitHash!.Length)]</Fact>
+								}
+							}
+							else if (!string.IsNullOrWhiteSpace(cs.GitCommitHash))
 							{
 								<Fact Label="Commit" Mono="true">@cs.GitCommitHash[..Math.Min(7, cs.GitCommitHash.Length)]</Fact>
 							}

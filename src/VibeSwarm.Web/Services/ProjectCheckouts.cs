@@ -4,8 +4,8 @@ using VibeSwarm.Shared.Data;
 namespace VibeSwarm.Web.Services;
 
 /// <summary>
-/// Projects that share a checkout: the same folder, or one inside another's. Every job resets and
-/// cleans its project's folder before it starts, so jobs in projects that share one would wipe or
+/// Projects that share a checkout: a repository in the same folder, or one inside another's. Every job resets and
+/// cleans its project's folders before it starts, so jobs in projects that share one would wipe or
 /// conflict with each other's work. <see cref="ProjectJobSlots"/> gives them one slot between them.
 /// </summary>
 internal sealed class ProjectCheckouts
@@ -34,9 +34,16 @@ internal sealed class ProjectCheckouts
 			.Select(project => new { project.Id, project.WorkingPath })
 			.ToListAsync(cancellationToken);
 
-		return From(projects.Select(project => (project.Id, (string?)project.WorkingPath)));
+		var others = await dbContext.ProjectRepositories
+			.AsNoTracking()
+			.Select(repository => new { repository.ProjectId, repository.Path })
+			.ToListAsync(cancellationToken);
+
+		return From(projects.Select(project => (project.Id, (string?)project.WorkingPath))
+			.Concat(others.Select(repository => (repository.ProjectId, (string?)repository.Path))));
 	}
 
+	/// <param name="projects">Each project's folders, one entry for each of its repositories.</param>
 	public static ProjectCheckouts From(IEnumerable<(Guid ProjectId, string? WorkingPath)> projects)
 	{
 		var folders = projects
@@ -51,7 +58,7 @@ internal sealed class ProjectCheckouts
 		{
 			for (var j = i + 1; j < folders.Count; j++)
 			{
-				if (Shares(folders[i].Folder!, folders[j].Folder!))
+				if (folders[i].ProjectId != folders[j].ProjectId && Shares(folders[i].Folder!, folders[j].Folder!))
 				{
 					Join(checkoutOf, folders[i].ProjectId, folders[j].ProjectId);
 				}

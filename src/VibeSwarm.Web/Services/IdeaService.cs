@@ -8,6 +8,7 @@ using VibeSwarm.Shared.Providers;
 using VibeSwarm.Shared.Validation;
 using VibeSwarm.Shared.VersionControl;
 using VibeSwarm.Web.Services;
+using VibeSwarm.Web.Safety;
 
 namespace VibeSwarm.Shared.Services;
 
@@ -20,7 +21,6 @@ public partial class IdeaService : IIdeaService
 	private readonly IJobService _jobService;
 	private readonly IProviderService _providerService;
 	private readonly IVersionControlService _versionControlService;
-	private readonly IProjectMemoryService _projectMemoryService;
 	private readonly IInferenceService? _inferenceService;
 	private readonly IJobUpdateService? _jobUpdateService;
 	private readonly ICriticalErrorLogService? _criticalErrorLogService;
@@ -107,7 +107,6 @@ public partial class IdeaService : IIdeaService
 		IJobService jobService,
 		IProviderService providerService,
 		IVersionControlService versionControlService,
-		IProjectMemoryService projectMemoryService,
 		ILogger<IdeaService> logger,
 		IInferenceService? inferenceService = null,
 		IJobUpdateService? jobUpdateService = null,
@@ -118,7 +117,6 @@ public partial class IdeaService : IIdeaService
 		_jobService = jobService;
 		_providerService = providerService;
 		_versionControlService = versionControlService;
-		_projectMemoryService = projectMemoryService;
 		_logger = logger;
 		_inferenceService = inferenceService;
 		_jobUpdateService = jobUpdateService;
@@ -176,7 +174,8 @@ public partial class IdeaService : IIdeaService
 		return await CreateAsync(new CreateIdeaRequest
 		{
 			ProjectId = idea.ProjectId,
-			Description = idea.Description
+			Description = idea.Description,
+			RepositoryIds = idea.RepositoryIds
 		}, cancellationToken);
 	}
 
@@ -188,7 +187,8 @@ public partial class IdeaService : IIdeaService
 		var idea = new Idea
 		{
 			ProjectId = request.ProjectId,
-			Description = trimmedDescription
+			Description = trimmedDescription,
+			RepositoryIds = request.RepositoryIds is { Count: > 0 } ? request.RepositoryIds.Distinct().ToList() : null
 		};
 
 		ValidateIdea(idea);
@@ -288,7 +288,7 @@ public partial class IdeaService : IIdeaService
 			{
 				idea.Project.UpdatedAt = DateTime.UtcNow;
 			}
-			await DeleteAttachmentFilesAsync(idea.Attachments, idea.Project?.WorkingPath);
+			DeleteAttachmentFiles(idea);
 
 			// Cancel the associated job if it is still queued (not yet running)
 			if (idea.JobId.HasValue)
@@ -375,16 +375,9 @@ public partial class IdeaService : IIdeaService
 			return persisted;
 		}
 
-		var workingPath = project.WorkingPath?.Trim();
-		if (string.IsNullOrWhiteSpace(workingPath) || !Directory.Exists(workingPath))
-		{
-			throw new ValidationException("Project working directory was not found, so idea attachments cannot be stored.");
-		}
-
-		await _projectMemoryService.EnsureGitExcludeAsync(workingPath, cancellationToken);
-
-		var rootDirectory = Path.Combine(workingPath, ".vibeswarm", "idea-attachments", ideaId.ToString("N"));
-		foreach (var file in await AttachmentFiles.WriteAsync(workingPath, rootDirectory, attachments, cancellationToken))
+		var root = ProjectFiles.Open(project.Id);
+		var directory = Path.Combine(root, AttachmentFiles.IdeaAttachmentsFolder, ideaId.ToString("N"));
+		foreach (var file in await AttachmentFiles.WriteAsync(root, directory, attachments, cancellationToken))
 		{
 			persisted.Add(new IdeaAttachment
 			{
@@ -401,45 +394,22 @@ public partial class IdeaService : IIdeaService
 		return persisted;
 	}
 
-	private Task DeleteAttachmentFilesAsync(IEnumerable<IdeaAttachment>? attachments, string? workingPath)
+	private void DeleteAttachmentFiles(Idea idea)
 	{
-		if (attachments == null || string.IsNullOrWhiteSpace(workingPath))
+		foreach (var attachment in idea.Attachments)
 		{
-			return Task.CompletedTask;
-		}
-
-		var normalizedRoot = Path.GetFullPath(workingPath);
-		foreach (var attachment in attachments)
-		{
-			if (string.IsNullOrWhiteSpace(attachment.RelativePath))
-			{
-				continue;
-			}
-
 			try
 			{
-				var fullPath = Path.GetFullPath(Path.Combine(normalizedRoot, attachment.RelativePath));
-				if (!fullPath.StartsWith(normalizedRoot, StringComparison.Ordinal))
+				foreach (var file in ProjectFiles.FindAll(idea.ProjectId, idea.Project?.WorkingPath, attachment.RelativePath).Where(File.Exists))
 				{
-					continue;
-				}
+					File.Delete(file);
 
-				if (File.Exists(fullPath))
-				{
-					File.Delete(fullPath);
-				}
-
-				var directory = Path.GetDirectoryName(fullPath);
-				while (!string.IsNullOrWhiteSpace(directory) && !string.Equals(directory, normalizedRoot, StringComparison.Ordinal))
-				{
-					if (Directory.Exists(directory) && !Directory.EnumerateFileSystemEntries(directory).Any())
+					// The folder is the idea's own; the one above it holds every idea's.
+					var directory = Path.GetDirectoryName(file)!;
+					if (!Directory.EnumerateFileSystemEntries(directory).Any())
 					{
 						Directory.Delete(directory);
-						directory = Path.GetDirectoryName(directory);
-						continue;
 					}
-
-					break;
 				}
 			}
 			catch (Exception ex)
@@ -447,7 +417,5 @@ public partial class IdeaService : IIdeaService
 				_logger.LogWarning(ex, "Failed to delete idea attachment file {AttachmentRelativePath}", attachment.RelativePath);
 			}
 		}
-
-		return Task.CompletedTask;
 	}
 }

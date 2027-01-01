@@ -241,6 +241,40 @@ public sealed class SandboxTests : IDisposable
 	}
 
 	[Fact]
+	public async Task AJobInSeveralRepositories_ChangesEachOfThem_FromTheFolderItStartsIn_AndNothingElse()
+	{
+		if (!CanRun)
+		{
+			return;
+		}
+
+		await InitializeRepositoryAsync();
+		var web = Path.Combine(_home, "source", "web");
+		var neighbour = Path.Combine(_home, "source", "neighbour");
+		Write(Path.Combine(neighbour, "secret.txt"), "secret\n");
+		Write(Path.Combine(web, "page.txt"), "one\n");
+		await HostGitAsync($"init -q -b main {web}");
+		CheckoutSafety.Set(_projectId, _checkout, trusted: false, [web]);
+		ProjectFiles.LinkRepositories(_projectId, [("app", _checkout), ("web", web)]);
+		var folder = ProjectFiles.GetFolder(_projectId);
+
+		var output = await RunAsync(CheckoutSafety.Find(folder)!, $$"""
+			echo two > app/app.txt; echo two > web/page.txt; echo note > .vibeswarm/project-memory.md
+			git -C web status --porcelain
+			echo '[core] pager = evil' >> web/.git/config; echo evil > web/.git/hooks/pre-commit
+			cat {{neighbour}}/secret.txt
+			""", workingDirectory: folder);
+
+		Assert.Contains("?? page.txt", output);
+		Assert.DoesNotContain("secret\n", output);
+		Assert.Equal("two\n", File.ReadAllText(Path.Combine(_checkout, "app.txt")));
+		Assert.Equal("two\n", File.ReadAllText(Path.Combine(web, "page.txt")));
+		Assert.Equal("note\n", File.ReadAllText(Path.Combine(folder, ".vibeswarm", "project-memory.md")));
+		Assert.DoesNotContain("evil", File.ReadAllText(Path.Combine(web, ".git", "config")));
+		Assert.False(File.Exists(Path.Combine(web, ".git", "hooks", "pre-commit")));
+	}
+
+	[Fact]
 	public async Task AFetch_DoesNotWriteThroughAPlantedLink()
 	{
 		if (!CanRun)
@@ -542,9 +576,9 @@ public sealed class SandboxTests : IDisposable
 		return CheckoutSafety.Find(_checkout)!;
 	}
 
-	private async Task<string> RunAsync(ProtectedCheckout checkout, string script, IReadOnlyDictionary<string, string>? environment = null, ProviderType? provider = null)
+	private async Task<string> RunAsync(ProtectedCheckout checkout, string script, IReadOnlyDictionary<string, string>? environment = null, ProviderType? provider = null, string? workingDirectory = null)
 	{
-		var startInfo = new ProcessStartInfo("/bin/sh") { WorkingDirectory = checkout.Root, RedirectStandardOutput = true, RedirectStandardError = true };
+		var startInfo = new ProcessStartInfo("/bin/sh") { WorkingDirectory = workingDirectory ?? checkout.Root, RedirectStandardOutput = true, RedirectStandardError = true };
 		startInfo.ArgumentList.Add("-c");
 		startInfo.ArgumentList.Add(script);
 		startInfo.Environment["HOME"] = _home;

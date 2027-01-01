@@ -7,6 +7,7 @@ using VibeSwarm.Shared.Providers;
 using VibeSwarm.Shared.Validation;
 using VibeSwarm.Shared.VersionControl;
 using VibeSwarm.Web.Services;
+using VibeSwarm.Web.Safety;
 
 namespace VibeSwarm.Shared.Services;
 
@@ -252,6 +253,7 @@ public partial class JobService
             ChangedFilesCount = job.ChangedFilesCount,
             GitDiff = job.GitDiff,
             WorkSnapshotCommit = job.WorkSnapshotCommit,
+            Repositories = job.Repositories?.Select(repository => repository.Clone()).ToList(),
             SessionSummary = job.SessionSummary,
             PullRequestNumber = job.PullRequestNumber,
             PullRequestUrl = job.PullRequestUrl,
@@ -271,31 +273,18 @@ public partial class JobService
 
     /// <summary>
     /// Writes a follow-up's files to <c>.vibeswarm/job-attachments/&lt;job&gt;/&lt;message&gt;</c> in the
-    /// project's checkout, adds them to the message, and returns the folder and the prompt section
+    /// project's VibeSwarm folder, adds them to the message, and returns the folder and the prompt section
     /// listing them by absolute path.
     /// </summary>
     private async Task<(string? Directory, string? PromptSection)> StoreFollowUpAttachmentsAsync(
         Job job, JobMessage message, IReadOnlyCollection<IdeaAttachmentUpload> uploads, CancellationToken cancellationToken)
     {
-        var workingPath = (await _dbContext.Projects
-            .Where(p => p.Id == job.ProjectId)
-            .Select(p => p.WorkingPath)
-            .FirstOrDefaultAsync(cancellationToken))?.Trim();
-        if (string.IsNullOrWhiteSpace(workingPath) || !Directory.Exists(workingPath))
-        {
-            throw new ValidationException("Project working directory was not found, so follow-up attachments cannot be stored.");
-        }
-
-        // The files sit in the checkout, so it must ignore .vibeswarm/ before any is written.
-        var projectMemoryService = _serviceProvider.GetService<IProjectMemoryService>()
-            ?? throw new ValidationException("Follow-up attachments cannot be stored right now.");
-        await projectMemoryService.EnsureGitExcludeAsync(workingPath, cancellationToken);
-
-        var directory = AttachmentFiles.GetJobDirectory(workingPath, job.Id, message.Id);
+        var root = ProjectFiles.Open(job.ProjectId);
+        var directory = AttachmentFiles.GetJobDirectory(root, job.Id, message.Id);
         List<AttachmentFiles.StoredFile> files;
         try
         {
-            files = await AttachmentFiles.WriteAsync(workingPath, directory, uploads, cancellationToken);
+            files = await AttachmentFiles.WriteAsync(root, directory, uploads, cancellationToken);
         }
         catch
         {
@@ -516,6 +505,7 @@ public partial class JobService
         job.GitDiff = null;
         job.GitCommitBefore = null;
         job.GitCommitHash = null;
+        job.Repositories = job.Repositories?.Select(repository => repository.StartOver(keepSavedWork: true)).ToList();
         job.GitCheckpointStatus = GitCheckpointStatus.None;
         job.GitCheckpointBranch = null;
         job.GitCheckpointBaseBranch = null;

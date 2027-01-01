@@ -1,0 +1,100 @@
+@* Project settings: the repositories a project works on besides its working folder, which is always
+   the first. Most projects have none, so adding one is a single button rather than a form. *@
+@using VibeSwarm.Shared.Validation
+
+<Stack Gap="Space.Small">
+	<Note As="p" Class="mb-0">
+		The working folder above is the project's first repository. Add others the project is built from, and
+		each job can pick which of them to work in. Jobs then start in a folder that holds them all.
+	</Note>
+	@if (Project.Repositories.Count > 0)
+	{
+		<GroupedList>
+			@foreach (var repository in Project.Repositories)
+			{
+				<ListRow @key="repository.Id" Icon="git" Title="@TitleOf(repository)" Subtitle="@repository.Path"
+						 AttentionLine="@(string.IsNullOrWhiteSpace(repository.Path) ? "Needs a folder" : null)"
+						 InitiallyExpanded="@string.IsNullOrWhiteSpace(repository.Path)">
+					<Field Label="GitHub repository (optional)" For="@($"modal-repository-github-{repository.Id:N}")" Class=""
+						   Help="Cloned into the folder below when there is nothing there yet.">
+						<InputGroup>
+							<TextInput id="@($"modal-repository-github-{repository.Id:N}")" @bind-Value="repository.GitHubRepository"
+									   @bind-Value:after="() => SuggestFolder(repository)" placeholder="owner/repo"
+									   maxlength="@ValidationLimits.ProjectGitHubRepositoryMaxLength" />
+							<Button Icon="search" OnClick="() => OnBrowseGitHubRepositories.InvokeAsync(repository)"
+									title="Browse your repositories" aria-label="Browse your repositories" />
+						</InputGroup>
+					</Field>
+					<Field Label="Folder" For="@($"modal-repository-path-{repository.Id:N}")" Class="">
+						<InputGroup>
+							<TextInput id="@($"modal-repository-path-{repository.Id:N}")" Mono="true" Value="@repository.Path"
+									   ValueChanged="path => SetPath(repository, path)" ValueExpression="() => repository.Path"
+									   placeholder="@PathPlaceholder" maxlength="@ValidationLimits.ProjectWorkingPathMaxLength" />
+							<Button Icon="folder2-open" OnClick="() => OnBrowseFolder.InvokeAsync(repository)"
+									title="Browse folders" aria-label="Browse folders" />
+						</InputGroup>
+					</Field>
+					<Field Label="Branch (optional)" For="@($"modal-repository-branch-{repository.Id:N}")" Class=""
+						   Help="The branch jobs work on here. Left empty, it's the one the folder is on when you save.">
+						<TextInput id="@($"modal-repository-branch-{repository.Id:N}")" @bind-Value="repository.Branch"
+								   placeholder="main" maxlength="@ValidationLimits.ProjectBranchMaxLength" />
+					</Field>
+					<div>
+						<Button Text="Remove from project" Variant="ButtonVariant.Link" Tone="Tone.Danger" OnClick="() => RemoveAsync(repository)" />
+						<HelpText>Its folder and everything in it stay where they are.</HelpText>
+					</div>
+				</ListRow>
+			}
+		</GroupedList>
+	}
+	@if (Project.Repositories.Count < ProjectRepository.MaxPerProject)
+	{
+		<div>
+			<Button id="modal-addRepository" Icon="plus-lg" Text="Add a repository" OnClick="AddAsync" />
+		</div>
+	}
+</Stack>
+
+@code {
+	[Parameter, EditorRequired]
+	public ProjectModalFormModel Project { get; set; } = default!;
+
+	/// <summary>Where a repository cloned from GitHub goes unless another folder is picked.</summary>
+	[Parameter]
+	public string? DefaultProjectsDirectory { get; set; }
+
+	[Parameter]
+	public EventCallback<ProjectRepository> OnBrowseFolder { get; set; }
+
+	[Parameter]
+	public EventCallback<ProjectRepository> OnBrowseGitHubRepositories { get; set; }
+
+	/// <summary>Raised when a repository is added or removed, for the sections that list them.</summary>
+	[Parameter]
+	public EventCallback OnChanged { get; set; }
+
+	private string PathPlaceholder => $"{(string.IsNullOrWhiteSpace(DefaultProjectsDirectory) ? "/path/to" : DefaultProjectsDirectory.TrimEnd('/', '\\'))}/repo";
+
+	private static string TitleOf(ProjectRepository repository)
+	{
+		var name = string.IsNullOrWhiteSpace(repository.Name) ? ProjectRepository.GetFolderName(repository.Path) : repository.Name;
+		return name.Length == 0 ? "New repository" : name;
+	}
+
+	private Task AddAsync()
+	{
+		Project.Repositories.Add(new ProjectRepository { Id = Guid.NewGuid() });
+		return OnChanged.InvokeAsync();
+	}
+
+	private Task RemoveAsync(ProjectRepository repository)
+	{
+		Project.Repositories.Remove(repository);
+		return OnChanged.InvokeAsync();
+	}
+
+	private void SuggestFolder(ProjectRepository repository) =>
+		ProjectModalFormModel.SuggestRepositoryFolder(repository, DefaultProjectsDirectory);
+
+	private static void SetPath(ProjectRepository repository, string? path) => ProjectModalFormModel.SetRepositoryPath(repository, path);
+}

@@ -322,6 +322,12 @@ public partial class JobProcessingService
         string reason,
         CancellationToken cancellationToken)
     {
+        if (job.StartsOutsideRepositories)
+        {
+            await PreserveRepositoriesAsync(job, dbContext, captureJobDiff, reason, cancellationToken);
+            return null;
+        }
+
         var hasUncommittedChanges = await _versionControlService.HasUncommittedChangesAsync(workingDirectory, cancellationToken);
         if (!hasUncommittedChanges)
         {
@@ -535,6 +541,11 @@ public partial class JobProcessingService
     /// </summary>
     private async Task<string?> SaveRunWorkSnapshotAsync(Job job, string workingDirectory, string? baseCommit, CancellationToken cancellationToken)
     {
+        if (job.StartsOutsideRepositories)
+        {
+            return await SaveRepositorySnapshotsAsync(job, cancellationToken);
+        }
+
         if (_workSnapshots == null || string.IsNullOrWhiteSpace(baseCommit))
         {
             return null;
@@ -592,6 +603,24 @@ public partial class JobProcessingService
     /// </summary>
     private async Task CollectLeftoverWorktreesAsync(Job job, string? workingDirectory, JobExecutionContext executionContext)
     {
+        if (!job.StartsOutsideRepositories)
+        {
+            await CollectLeftoverWorktreesAsync(job, workingDirectory, executionContext.WorktreesBefore, executionContext.GitCommitBefore, executionContext);
+            return;
+        }
+
+        foreach (var repository in job.Repositories!)
+        {
+            if (executionContext.RepositoryWorktreesBefore.TryGetValue(repository.RepositoryId, out var worktreesBefore))
+            {
+                await CollectLeftoverWorktreesAsync(job, repository.Path, worktreesBefore, repository.GitCommitBefore, executionContext);
+            }
+        }
+    }
+
+    private async Task CollectLeftoverWorktreesAsync(
+        Job job, string? workingDirectory, IReadOnlyList<string> worktreesBefore, string? commitBefore, JobExecutionContext executionContext)
+    {
         if (_workSnapshots == null || string.IsNullOrEmpty(workingDirectory) || !Directory.Exists(workingDirectory))
         {
             return;
@@ -601,7 +630,7 @@ public partial class JobProcessingService
         {
             var checkout = Path.GetFullPath(workingDirectory).TrimEnd(Path.DirectorySeparatorChar);
             var leftovers = (await _workSnapshots.ListWorktreesAsync(workingDirectory, CancellationToken.None))
-                .Where(path => !executionContext.WorktreesBefore.Contains(path, StringComparer.Ordinal))
+                .Where(path => !worktreesBefore.Contains(path, StringComparer.Ordinal))
                 .Where(path => !string.Equals(Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar), checkout, StringComparison.Ordinal))
                 .Where(path => _swarmWorktrees?.IsSwarmWorktree(path) != true)
                 .ToList();
@@ -623,7 +652,7 @@ public partial class JobProcessingService
                     !await _versionControlService.HasUncommittedChangesAsync(workingDirectory, CancellationToken.None) &&
                     string.Equals(
                         await _versionControlService.GetCurrentCommitHashAsync(workingDirectory, CancellationToken.None),
-                        executionContext.GitCommitBefore,
+                        commitBefore,
                         StringComparison.OrdinalIgnoreCase);
                 if (checkoutUntouched && await _workSnapshots.MergeIntoCleanCheckoutAsync(workingDirectory, branch, CancellationToken.None))
                 {

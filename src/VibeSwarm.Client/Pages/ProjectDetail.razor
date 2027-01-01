@@ -28,7 +28,8 @@ else if (Project == null)
 else
 {
     <ProjectDetailHeaderCompact Name="@Project.Name"
-                                GitHubRepository="@Project.GitHubRepository" IsGitRepository="@IsGitRepository"
+                                GitHubRepository="@SelectedRepository?.GitHubRepository" IsGitRepository="@IsGitRepository"
+                                Repositories="@Repositories" SelectedRepositoryId="@SelectedRepository?.Id" OnRepositorySelected="SelectRepositoryAsync"
                                 IsLoadingGitInfo="@_isLoadingGitInfo" Branches="@Branches" CurrentBranch="@CurrentBranch"
                                 CurrentCommitHash="@CurrentCommitHash" IsGitOperationInProgress="@IsGitOperationInProgress"
                                 GitProgressMessage="@GitProgressMessage" HasUncommittedChanges="@_hasUncommittedChangesHeader"
@@ -98,7 +99,7 @@ else
                                 IsTogglingProcessing="@_isTogglingIdeasProcessing" HasDefaultProvider="@HasDefaultProvider"
                                 HasActiveJobs="@HasActiveJobs" IsAddingIdea="@_isAddingIdea" ProcessingIdeaIds="@ProcessingIdeaIds"
                                 CurrentAutoCommitMode="@(Project?.AutoCommitMode ?? AutoCommitMode.Off)"
-                                IsGitRepository="@IsGitRepository"
+                                IsGitRepository="@IsGitRepository" Repositories="@Repositories"
                                 OnStartProcessing="StartIdeasProcessing" OnStartProcessingWithOptions="StartIdeasProcessingWithOptions"
                                 OnStopProcessing="StopIdeasProcessing" OnAddIdea="AddIdea" OnUpdateIdea="UpdateIdea"
                                 OnDeleteIdea="DeleteIdea" OnCopyIdea="CopyIdea" OnMoveIdea="MoveIdea" OnStartSingleIdea="StartSingleIdea"
@@ -206,7 +207,7 @@ else
         @if (_activeTab == "changes")
         {
             <div class="tab-pane fade show active">
-                <ProjectChangesTab @ref="_changesTab" WorkingPath="@(Project?.WorkingPath ?? string.Empty)"
+                <ProjectChangesTab @ref="_changesTab" WorkingPath="@RepositoryPath" RepositoryId="@SelectedRepository?.Id"
                                    Jobs="@(_changesJobs ?? new List<Job>())" IsGitRepository="@IsGitRepository"
                                    HasUncommittedChanges="@_hasUncommittedChangesHeader"
                                    UncommittedFilesCount="@_uncommittedFilesCount"
@@ -272,7 +273,7 @@ else
 
     @* Create Job Modal *@
     <CreateJobModal @bind-IsVisible="_showCreateJobModal" JobModel="@NewJob" Project="@Project"
-                    Branches="@Branches" CurrentBranch="@CurrentBranch"
+                    Branches="@(IsFirstRepositorySelected ? Branches : [])" CurrentBranch="@CurrentBranch"
                     ShowBranchSelector="@(IsGitRepository && Branches.Any())" IsSaving="@IsSaving"
                     ErrorMessage="@ErrorMessage"
                     TemplateLibrary="@JobTemplates" OnTemplateLibraryChanged="LoadJobTemplates" OnSubmit="HandleCreateJob" />
@@ -285,7 +286,7 @@ else
                  Size="ModalDialog.ModalSize.Small">
         <ChildContent>
             <p>Delete <strong>@Project?.Name</strong> and all of its jobs and ideas from VibeSwarm?</p>
-            <Note As="p" Class="mb-0">The folder <code class="text-break">@Project?.WorkingPath</code> stays on disk.</Note>
+            <Note As="p" Class="mb-0">The folder <code class="text-break">@Project?.WorkingPath</code> stays on disk@(Repositories.Count > 1 ? ", and so do its other repositories." : ".")</Note>
         </ChildContent>
         <FooterContent>
             <Button Text="Cancel" OnClick="@(() => _showDeleteProjectModal = false)" />

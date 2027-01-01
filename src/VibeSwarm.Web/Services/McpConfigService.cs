@@ -432,14 +432,32 @@ return HasEnabledWebEnvironment(project) || projectMcpConfig?.McpServers.Count >
 		CancellationToken cancellationToken)
 	{
 		// The repository's own servers are commands it chose, started before the agent says a word.
-		var configPath = CheckoutSafety.Find(workingDirectory ?? project?.WorkingPath) != null
-			? null
-			: ResolveProjectMcpConfigPath(project, workingDirectory);
-		if (string.IsNullOrWhiteSpace(configPath))
+		if (CheckoutSafety.Find(workingDirectory ?? project?.WorkingPath) != null)
 		{
 			return null;
 		}
 
+		McpConfig? merged = null;
+		foreach (var configPath in FindProjectMcpConfigPaths(project, workingDirectory))
+		{
+			var config = await ReadProjectMcpConfigAsync(configPath, cancellationToken);
+			if (merged == null)
+			{
+				merged = config;
+				continue;
+			}
+
+			foreach (var (name, server) in config?.McpServers ?? [])
+			{
+				merged.McpServers.TryAdd(name, server);
+			}
+		}
+
+		return merged;
+	}
+
+	private async Task<McpConfig?> ReadProjectMcpConfigAsync(string configPath, CancellationToken cancellationToken)
+	{
 		try
 		{
 			var json = await File.ReadAllTextAsync(configPath, cancellationToken);
@@ -468,32 +486,25 @@ return HasEnabledWebEnvironment(project) || projectMcpConfig?.McpServers.Count >
 		}
 	}
 
-	private static string? ResolveProjectMcpConfigPath(Project? project, string? workingDirectory)
+	/// <summary>
+	/// The repository's own MCP config: the one the run starts in or the project's. A run that starts
+	/// outside the project's repositories takes every one's.
+	/// </summary>
+	private static IEnumerable<string> FindProjectMcpConfigPaths(Project? project, string? workingDirectory)
 	{
-		var searchRoots = new[]
+		var startsOutside = project != null && workingDirectory == ProjectFiles.GetFolder(project.Id);
+		IEnumerable<string?> roots = [workingDirectory, project?.WorkingPath];
+		if (startsOutside)
 		{
-			workingDirectory,
-			project?.WorkingPath
+			roots = project!.GetRepositories().Select(repository => repository.Path);
 		}
+
+		var found = roots
 			.Where(path => !string.IsNullOrWhiteSpace(path))
-			.Select(path => Path.GetFullPath(path!))
-			.Distinct(StringComparer.OrdinalIgnoreCase);
-
-		foreach (var root in searchRoots)
-		{
-			if (!Directory.Exists(root))
-			{
-				continue;
-			}
-
-			var configPath = Path.Combine(root, ProjectMcpConfigFileName);
-			if (File.Exists(configPath))
-			{
-				return configPath;
-			}
-		}
-
-		return null;
+			.Select(path => Path.Combine(Path.GetFullPath(path!), ProjectMcpConfigFileName))
+			.Distinct(StringComparer.OrdinalIgnoreCase)
+			.Where(File.Exists);
+		return startsOutside ? found : found.Take(1);
 	}
 
 	private static string CreateConfigFilePath(ProviderType providerType, string? workingDirectory)

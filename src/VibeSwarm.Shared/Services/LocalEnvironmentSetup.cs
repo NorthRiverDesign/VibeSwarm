@@ -15,7 +15,7 @@ public static class LocalEnvironmentSetup
 	public const string JobTitle = "Set up local environment";
 	public const string EnvironmentName = "Local";
 
-	/// <summary>Written by the agent under the working directory's .vibeswarm/, which git ignores.</summary>
+	/// <summary>Written by the agent in the project's VibeSwarm folder, outside the repository.</summary>
 	public const string ResultFileName = "local-environment.json";
 
 	public const string GoalPrompt =

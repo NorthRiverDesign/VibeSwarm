@@ -390,8 +390,11 @@ public class JobCompletionMonitorService : BackgroundService
 
 	private async Task<bool> TryCaptureGitResultAsync(Job job, CancellationToken cancellationToken)
 	{
-		var workingDirectory = job.Project?.WorkingPath;
-		if (string.IsNullOrWhiteSpace(workingDirectory) || !Directory.Exists(workingDirectory))
+		var checkouts = job.Repositories is { Count: > 0 } repositories
+			? repositories.Select(repository => (repository.Name, repository.Path, Base: repository.GitCommitBefore)).ToList()
+			: [(Name: string.Empty, Path: job.Project?.WorkingPath ?? string.Empty, Base: job.GitCommitBefore)];
+		checkouts.RemoveAll(checkout => string.IsNullOrWhiteSpace(checkout.Path) || !Directory.Exists(checkout.Path));
+		if (checkouts.Count == 0)
 		{
 			job.ChangedFilesCount ??= 0;
 			return false;
@@ -399,52 +402,30 @@ public class JobCompletionMonitorService : BackgroundService
 
 		try
 		{
-			var baseCommit = job.GitCommitBefore;
-			string? gitDiff;
-			IReadOnlyList<string> commitLog = [];
-
-			if (!string.IsNullOrWhiteSpace(baseCommit))
+			var diffs = new List<(string Name, string? Diff)>();
+			var commitLog = new List<string>();
+			var changedFiles = 0;
+			foreach (var checkout in checkouts)
 			{
-				var committedDiff = await _versionControlService.GetCommitRangeDiffAsync(
-					workingDirectory,
-					baseCommit,
-					null,
-					cancellationToken);
-				commitLog = await _versionControlService.GetCommitLogAsync(
-					workingDirectory,
-					baseCommit,
-					null,
-					cancellationToken);
-				var uncommittedDiff = await _versionControlService.GetWorkingDirectoryDiffAsync(
-					workingDirectory,
-					null,
-					cancellationToken);
-
-				gitDiff = !string.IsNullOrEmpty(committedDiff) && !string.IsNullOrEmpty(uncommittedDiff)
-					? $"=== Committed changes since {baseCommit} ===\n{committedDiff}\n\n=== Uncommitted changes ===\n{uncommittedDiff}"
-					: committedDiff ?? uncommittedDiff;
-			}
-			else
-			{
-				gitDiff = await _versionControlService.GetWorkingDirectoryDiffAsync(
-					workingDirectory,
-					null,
-					cancellationToken);
+				var diff = await ReadDiffAsync(checkout.Path, checkout.Base, commitLog, cancellationToken);
+				if (!string.IsNullOrWhiteSpace(diff))
+				{
+					diffs.Add((checkout.Name, diff));
+					var count = (await _versionControlService.GetChangedFilesAsync(checkout.Path, checkout.Base, cancellationToken)).Count;
+					changedFiles += count;
+					if (job.Repositories?.FirstOrDefault(repository => repository.Path == checkout.Path) is { } changed)
+					{
+						changed.ChangedFilesCount = count;
+					}
+				}
 			}
 
-			if (string.IsNullOrWhiteSpace(gitDiff))
+			job.ChangedFilesCount = changedFiles;
+			job.GitDiff = job.Repositories is { Count: > 0 } ? RepositoryDiff.Combine(diffs) : diffs.FirstOrDefault().Diff;
+			if (diffs.Count == 0)
 			{
-				job.GitDiff = null;
-				job.ChangedFilesCount = 0;
 				return false;
 			}
-
-			job.GitDiff = gitDiff;
-			var changedFiles = await _versionControlService.GetChangedFilesAsync(
-				workingDirectory,
-				baseCommit,
-				cancellationToken);
-			job.ChangedFilesCount = changedFiles.Count;
 
 			if (string.IsNullOrWhiteSpace(job.SessionSummary))
 			{
@@ -462,6 +443,21 @@ public class JobCompletionMonitorService : BackgroundService
 			_logger.LogWarning(ex, "Failed to capture git result for job {JobId}", job.Id);
 			return !string.IsNullOrWhiteSpace(job.GitDiff);
 		}
+	}
+
+	private async Task<string?> ReadDiffAsync(string workingDirectory, string? baseCommit, List<string> commitLog, CancellationToken cancellationToken)
+	{
+		var uncommittedDiff = await _versionControlService.GetWorkingDirectoryDiffAsync(workingDirectory, null, cancellationToken);
+		if (string.IsNullOrWhiteSpace(baseCommit))
+		{
+			return uncommittedDiff;
+		}
+
+		var committedDiff = await _versionControlService.GetCommitRangeDiffAsync(workingDirectory, baseCommit, null, cancellationToken);
+		commitLog.AddRange(await _versionControlService.GetCommitLogAsync(workingDirectory, baseCommit, null, cancellationToken));
+		return !string.IsNullOrEmpty(committedDiff) && !string.IsNullOrEmpty(uncommittedDiff)
+			? $"=== Committed changes since {baseCommit} ===\n{committedDiff}\n\n=== Uncommitted changes ===\n{uncommittedDiff}"
+			: string.IsNullOrEmpty(committedDiff) ? uncommittedDiff : committedDiff;
 	}
 
 	/// <summary>

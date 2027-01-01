@@ -76,6 +76,8 @@
 						OnClick="AddIdea" Disabled="@(!CanAddIdea)" title="Add idea" aria-label="Add idea" />
 			</Inline>
 
+		<RepositoryPicker Id="idea-repository" Repositories="Repositories" @bind-Selected="_repositoryIds" Small="true" Class="px-5 pb-5" />
+
 		@if (_pendingAttachments.Any())
 		{
 			<Inline Gap="Space.Small" Align="Align.Stretch" Wrap="true" Class="px-5 pb-5">
@@ -248,6 +250,10 @@
 	[Parameter]
 	public int TotalIdeasCount { get; set; }
 
+	/// <summary>The project's repositories. With several, a new idea picks which of them its job works in.</summary>
+	[Parameter]
+	public IReadOnlyList<ProjectRepository> Repositories { get; set; } = [];
+
 	[Parameter]
 	public bool ShowEmptyState { get; set; } = true;
 
@@ -406,6 +412,7 @@
 	}
 
 	private bool _isSubmitting;
+	private List<Guid>? _repositoryIds;
 	private string? AddIdeaValidationMessage => ValidateAddIdeaInput();
 	private bool CanAddIdea => string.IsNullOrWhiteSpace(AddIdeaValidationMessage) &&
 		!string.IsNullOrWhiteSpace(NewIdeaDescription) &&
@@ -436,6 +443,7 @@
 			{
 				ProjectId = CurrentProjectId,
 				Description = NewIdeaDescription.Trim(),
+				RepositoryIds = _repositoryIds,
 				Attachments = _pendingAttachments
 					.Select(attachment => new IdeaAttachmentUpload
 					{

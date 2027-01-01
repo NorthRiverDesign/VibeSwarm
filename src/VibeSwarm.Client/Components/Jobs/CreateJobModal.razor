@@ -39,6 +39,17 @@ Placeholder="Describe what you want the AI agent to accomplish..." />
 <ValidationMessage For="@(() => FormModel.GoalPrompt)" class="fg-danger small" />
 </div>
 
+@if (Repositories.Count > 1)
+{
+<div class="mb-5">
+<FieldLabel As="div">Repositories</FieldLabel>
+<RepositoryPicker Id="job-repository" Repositories="Repositories" @bind-Selected="FormModel.RepositoryIds" />
+<HelpText>@(FormModel.Instances > 1
+	? $"Copies run side by side, so they only work in {Repositories[0].Name}."
+	: "The job starts in a folder holding these, and can change each of them.")</HelpText>
+</div>
+}
+
 <ProfilePicker Id="jobProfile" Class="mb-5" Label="Run with" Profiles="JobProfiles" Allowed="ProfileRoles.CanBuild"
 			   SelectedProfileId="FormModel.ProfileId" OnSelected="profile => FormModel.ProfileId = profile?.Id" />
 
@@ -67,7 +78,7 @@ Summary="Where the job works and where the changes land"
 Badge="@DeliverySummary" @bind-IsOpen="_openDeliverySection">
 @if (ShowBranchSelector && Branches.Any())
 {
-<Field Label="Branch" For="branch" Help="The branch where the AI agent will operate.">
+<Field Label="Branch" For="branch" Help="@(Repositories.Count > 1 ? $"The branch the job works on in {Repositories[0].Name}. The others use the branch in the project's settings." : "The branch where the AI agent will operate.")">
 <SelectInput id="branch" @bind-Value="FormModel.Branch">
 @foreach (var branch in Branches.Where(b => !b.IsRemote).OrderByDescending(b => b.Name == CurrentBranch))
 {
@@ -201,6 +212,9 @@ private List<Profile> _profiles = [];
 // The project as the server has it now. The page's own copy may be a list row without its
 // Build order, and that order decides which profile a new job starts on.
 private Project? _buildProject;
+
+/// <summary>The project's repositories: a job of a project with several picks which to work in.</summary>
+private IReadOnlyList<ProjectRepository> Repositories => (_buildProject ?? Project)?.GetRepositories() ?? [];
 
 /// <summary>Profiles a job can run on, the project's own Build order first.</summary>
 private IReadOnlyList<Profile> JobProfiles => ProjectExecutionDefaults.OrderJobProfiles(_buildProject ?? Project, _profiles);

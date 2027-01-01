@@ -2,7 +2,9 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using VibeSwarm.Shared.Data;
+using VibeSwarm.Shared.Services;
 using VibeSwarm.Shared.VersionControl;
+using VibeSwarm.Web.Safety;
 using VibeSwarm.Web.Services;
 
 namespace VibeSwarm.Tests;
@@ -75,6 +77,49 @@ public sealed class ProjectMemoryServiceTests : IDisposable
 			.SingleAsync();
 
 		Assert.Equal("Always run build verification.\nRemember to update migrations after schema changes.", persistedMemory);
+	}
+
+	[Fact]
+	public async Task PrepareMemoryFile_WhenAnOlderReleaseLeftOneInTheCheckout_UsesTheProjectsFolderAndRemovesIt()
+	{
+		var project = new Project
+		{
+			Id = Guid.NewGuid(),
+			Name = "Memory Project",
+			WorkingPath = _workingDirectory,
+			Memory = "Current memory."
+		};
+		await using (var seedContext = CreateDbContext())
+		{
+			seedContext.Projects.Add(project);
+			await seedContext.SaveChangesAsync();
+		}
+
+		var oldFolder = Path.Combine(_workingDirectory, ".vibeswarm");
+		var oldFile = Path.Combine(oldFolder, "project-memory.md");
+		var attachment = Path.Combine(oldFolder, "job-attachments", "sketch.png");
+		Directory.CreateDirectory(Path.GetDirectoryName(attachment)!);
+		await File.WriteAllTextAsync(oldFile, "Stale memory.");
+		await File.WriteAllTextAsync(attachment, "image");
+
+		await using (var context = CreateDbContext())
+		{
+			var service = CreateService(context);
+			var memoryFilePath = await service.PrepareMemoryFileAsync(project);
+
+			Assert.Equal(Path.Combine(ProjectFiles.GetFolder(project.Id), ".vibeswarm", "project-memory.md"), memoryFilePath);
+			Assert.Equal("Current memory.", await File.ReadAllTextAsync(memoryFilePath!));
+			Assert.Contains(memoryFilePath!, PromptBuilder.BuildProjectMemoryRules(project, memoryFilePath));
+			Assert.False(File.Exists(oldFile));
+			Assert.Equal(attachment, ProjectFiles.Resolve(project.Id, _workingDirectory, Path.Combine(".vibeswarm", "job-attachments", "sketch.png")));
+			Assert.True(File.Exists(attachment));
+
+			await File.WriteAllTextAsync(memoryFilePath!, "Current memory.\nLearned something.");
+			await service.SyncMemoryFromFileAsync(project.Id, memoryFilePath);
+		}
+
+		await using var verifyContext = CreateDbContext();
+		Assert.Equal("Current memory.\nLearned something.", (await verifyContext.Projects.SingleAsync(saved => saved.Id == project.Id)).Memory);
 	}
 
 	[Fact]

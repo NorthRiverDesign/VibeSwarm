@@ -176,7 +176,7 @@ public sealed class ProjectGitNotificationTests
 	{
 		public List<(Guid JobId, string CommitHash)> GitCommitHashUpdates { get; } = [];
 
-		public override Task<bool> UpdateGitCommitHashAsync(Guid id, string commitHash, CancellationToken cancellationToken = default)
+		public override Task<bool> UpdateGitCommitHashAsync(Guid id, string commitHash, Guid? repositoryId = null, CancellationToken cancellationToken = default)
 		{
 			GitCommitHashUpdates.Add((id, commitHash));
 			return Task.FromResult(true);

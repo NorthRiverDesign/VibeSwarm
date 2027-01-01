@@ -36,6 +36,9 @@ public class Idea
 	/// </summary>
 	public int SortOrder { get; set; }
 
+	/// <summary>The repositories its job works in (see <see cref="Job.RepositoryIds"/>). Null is all of the project's.</summary>
+	public List<Guid>? RepositoryIds { get; set; }
+
 	/// <summary>Who came up with the idea.</summary>
 	public IdeaSource Source { get; set; } = IdeaSource.User;
 

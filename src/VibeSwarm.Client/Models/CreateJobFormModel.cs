@@ -40,6 +40,9 @@ public sealed class CreateJobFormModel : IValidatableObject
 	/// </summary>
 	public List<Guid>? CredentialIds { get; set; }
 
+	/// <summary>The repositories the job works in (see <see cref="Job.RepositoryIds"/>). Null is all of the project's.</summary>
+	public List<Guid>? RepositoryIds { get; set; }
+
 	/// <summary>How many copies of the job run side by side (see <see cref="Job.RequestedInstances"/>).</summary>
 	[Range(1, ValidationLimits.JobInstancesMax, ErrorMessage = "Instances must be between {1} and {2}.")]
 	public int Instances { get; set; } = 1;
@@ -56,6 +59,7 @@ public sealed class CreateJobFormModel : IValidatableObject
 			GitChangeDeliveryMode = job.GitChangeDeliveryMode,
 			TargetBranch = job.TargetBranch,
 			CredentialIds = job.CredentialIds?.ToList(),
+			RepositoryIds = job.RepositoryIds?.ToList(),
 			Instances = Math.Clamp(job.RequestedInstances, 1, ValidationLimits.JobInstancesMax)
 		};
 	}
@@ -75,6 +79,7 @@ public sealed class CreateJobFormModel : IValidatableObject
 		job.TargetBranch = string.IsNullOrWhiteSpace(TargetBranch) ? null : TargetBranch.Trim();
 		job.RequestedInstances = Math.Clamp(Instances, 1, ValidationLimits.JobInstancesMax);
 		job.CredentialIds = CredentialIds?.ToList();
+		job.RepositoryIds = RepositoryIds?.ToList();
 	}
 
 	public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)

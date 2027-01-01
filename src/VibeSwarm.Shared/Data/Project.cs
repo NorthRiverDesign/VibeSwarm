@@ -282,6 +282,34 @@ public class Project
     public ICollection<ProjectEnvironment> Environments { get; set; } = new List<ProjectEnvironment>();
 
 	/// <summary>
+	/// The repositories this project works on besides <see cref="WorkingPath"/>, which is always the
+	/// first. With any here, jobs start in the project's own VibeSwarm folder rather than in a repository.
+	/// </summary>
+	public ICollection<ProjectRepository> AdditionalRepositories { get; set; } = new List<ProjectRepository>();
+
+	[NotMapped, JsonIgnore]
+	public bool HasSeveralRepositories => AdditionalRepositories.Count > 0;
+
+	/// <summary>
+	/// Every repository of the project, its own folder first, which goes by the project's id.
+	/// </summary>
+	public List<ProjectRepository> GetRepositories() =>
+	[
+		new ProjectRepository
+		{
+			Id = Id,
+			ProjectId = Id,
+			Name = ProjectRepository.GetFolderName(WorkingPath),
+			Path = WorkingPath,
+			GitHubRepository = GitHubRepository,
+			Branch = DevelopmentBranch,
+			BuildCommand = BuildCommand,
+			TestCommand = TestCommand
+		},
+		.. AdditionalRepositories.OrderBy(repository => repository.SortOrder)
+	];
+
+	/// <summary>
 	/// The skills a job on this project can load: every skill that is switched on. Filled in when
 	/// a job starts; not stored.
 	/// </summary>

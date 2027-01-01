@@ -138,8 +138,9 @@
 			_scanPath = projectsDirectory;
 
 			var existingPaths = (await ProjectService.GetAllAsync())
-				.Where(project => !string.IsNullOrWhiteSpace(project.WorkingPath))
-				.Select(project => project.WorkingPath.TrimEnd('/', '\\'))
+				.SelectMany(project => project.GetRepositories())
+				.Where(repository => !string.IsNullOrWhiteSpace(repository.Path))
+				.Select(repository => repository.Path.TrimEnd('/', '\\'))
 				.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
 			var scanned = await FileSystemService.ScanWorkspacesAsync(projectsDirectory);

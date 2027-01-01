@@ -10,6 +10,12 @@ namespace VibeSwarm.Web.Safety;
 /// </summary>
 public sealed record ProtectedCheckout(Guid ProjectId, string Root)
 {
+	/// <summary>The project's other repositories, each in a folder of its own.</summary>
+	public IReadOnlyList<string> OtherRoots { get; init; } = [];
+
+	/// <summary>Every repository of the project.</summary>
+	public IEnumerable<string> Roots => OtherRoots.Prepend(Root);
+
 	private string SandboxDirectory => Path.Combine(CheckoutSafety.DataRoot, "sandbox", ProjectId.ToString("N"));
 
 	/// <summary>The project's home folder inside the sandbox: package caches and tool state, kept between jobs.</summary>
@@ -20,6 +26,9 @@ public sealed record ProtectedCheckout(Guid ProjectId, string Root)
 
 	/// <summary>Where the project's swarm worktrees go (see <c>SwarmWorktrees</c>).</summary>
 	public string WorktreesDirectory => Path.Combine(CheckoutSafety.DataRoot, "worktrees", ProjectId.ToString("N")[..8]);
+
+	/// <summary>The project's VibeSwarm folder (see <see cref="ProjectFiles"/>).</summary>
+	public string FilesDirectory => ProjectFiles.GetFolder(ProjectId);
 }
 
 /// <summary>
@@ -30,7 +39,7 @@ public sealed record ProtectedCheckout(Guid ProjectId, string Root)
 /// </summary>
 public static class CheckoutSafety
 {
-	private sealed record Entry(ProtectedCheckout Checkout, string RealRoot, bool Trusted);
+	private sealed record Entry(ProtectedCheckout Checkout, IReadOnlyList<string> RealRoots, bool Trusted);
 
 	private static readonly ConcurrentDictionary<Guid, Entry> Entries = new();
 
@@ -38,39 +47,54 @@ public static class CheckoutSafety
 	internal static string DataRoot { get; set; } = Path.Combine(
 		Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create), "VibeSwarm");
 
-	public static void Set(Project project) => Set(project.Id, project.WorkingPath, project.IsTrusted);
+	/// <param name="project">Loaded with its <see cref="Project.AdditionalRepositories"/>: one left out isn't protected.</param>
+	public static void Set(Project project) =>
+		Set(project.Id, project.WorkingPath, project.IsTrusted, project.AdditionalRepositories.Select(repository => repository.Path));
 
-	public static void Set(Guid projectId, string? workingPath, bool trusted)
+	public static void Set(Guid projectId, string? workingPath, bool trusted, IEnumerable<string>? otherRepositories = null)
 	{
 		if (projectId == Guid.Empty || string.IsNullOrWhiteSpace(workingPath))
 		{
 			return;
 		}
 
-		Entries[projectId] = new Entry(new ProtectedCheckout(projectId, Normalize(workingPath)), RealPath(workingPath), trusted);
+		var checkout = new ProtectedCheckout(projectId, Normalize(workingPath))
+		{
+			OtherRoots = (otherRepositories ?? []).Where(path => !string.IsNullOrWhiteSpace(path)).Select(Normalize).ToList()
+		};
+		Entries[projectId] = new Entry(checkout, checkout.Roots.Select(RealPath).ToList(), trusted);
 	}
 
-	/// <summary>Forgets a deleted project and deletes its sandbox home.</summary>
+	/// <summary>Forgets a deleted project and deletes its sandbox home and its VibeSwarm folder.</summary>
 	public static void Forget(Guid projectId)
 	{
 		Entries.TryRemove(projectId, out _);
 		var sandbox = Path.GetDirectoryName(new ProtectedCheckout(projectId, string.Empty).HomeDirectory)!;
-		try
+		TryDelete(() => ProjectFiles.Delete(projectId));
+		TryDelete(() =>
 		{
 			if (Directory.Exists(sandbox))
 			{
 				Directory.Delete(sandbox, recursive: true);
 			}
-		}
-		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		});
+
+		static void TryDelete(Action delete)
 		{
-			// Package caches can hold read-only folders. What is left is out of every project's reach.
+			try
+			{
+				delete();
+			}
+			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+			{
+				// Package caches can hold read-only folders. What is left is out of every project's reach.
+			}
 		}
 	}
 
 	/// <summary>
-	/// The protected checkout <paramref name="path"/> belongs to: the project's folder, one of its
-	/// worktrees or a copy VibeSwarm made of it. Null for a trusted project, or a folder that is
+	/// The protected checkout <paramref name="path"/> belongs to: one of the project's repositories,
+	/// its VibeSwarm folder, one of its worktrees or a copy VibeSwarm made of it. Null for a trusted project, or a folder that is
 	/// no project's. The innermost project wins, and a protected one wins over a trusted one that
 	/// shares its folder.
 	/// </summary>
@@ -151,15 +175,12 @@ public static class CheckoutSafety
 
 	private static int MatchLength(Entry entry, string path)
 	{
-		foreach (var root in (string[])[entry.Checkout.Root, entry.RealRoot, entry.Checkout.WorkDirectory, entry.Checkout.WorktreesDirectory])
-		{
-			if (IsInside(path, root))
-			{
-				return root.Length;
-			}
-		}
-
-		return -1;
+		var checkout = entry.Checkout;
+		return checkout.Roots.Concat(entry.RealRoots).Concat([checkout.WorkDirectory, checkout.WorktreesDirectory, checkout.FilesDirectory])
+			.Where(root => IsInside(path, root))
+			.Select(root => root.Length)
+			.DefaultIfEmpty(-1)
+			.Max();
 	}
 
 	private static string Normalize(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path.Trim()));

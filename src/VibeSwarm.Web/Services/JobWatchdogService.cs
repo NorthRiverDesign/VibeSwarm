@@ -379,43 +379,43 @@ public class JobWatchdogService : BackgroundService
 
 	private async Task<bool> TryPreserveChangesForRecoveryAsync(Job job, string reason, CancellationToken cancellationToken)
 	{
-		var workingDirectory = job.Project?.WorkingPath;
-		if (string.IsNullOrWhiteSpace(workingDirectory) || !Directory.Exists(workingDirectory))
+		var saved = new List<(string? Diff, int ChangedFiles, string Reference)>();
+		if (job.Repositories is { Count: > 0 } repositories)
+		{
+			var diffs = new List<(string, string?)>();
+			foreach (var repository in repositories)
+			{
+				var result = await TryPreserveCheckoutAsync(job, repository.Path, repository.GitCommitBefore, reason, cancellationToken);
+				if (result is not { } kept)
+				{
+					continue;
+				}
+
+				repository.WorkSnapshotCommit = kept.Snapshot ?? repository.WorkSnapshotCommit;
+				job.WorkSnapshotCommit = kept.Snapshot ?? job.WorkSnapshotCommit;
+				diffs.Add((repository.Name, kept.Diff));
+				saved.Add((null, kept.ChangedFiles, $"{repository.Name}: {kept.Reference}"));
+			}
+
+			if (saved.Count > 0)
+			{
+				saved[0] = saved[0] with { Diff = RepositoryDiff.Combine(diffs) };
+			}
+		}
+		else if (await TryPreserveCheckoutAsync(job, job.Project?.WorkingPath, job.GitCommitBefore, reason, cancellationToken) is { } kept)
+		{
+			job.WorkSnapshotCommit = kept.Snapshot ?? job.WorkSnapshotCommit;
+			saved.Add((kept.Diff, kept.ChangedFiles, kept.Reference));
+		}
+
+		if (saved.Count == 0)
 		{
 			return false;
 		}
 
-		if (!await _versionControlService.IsGitRepositoryAsync(workingDirectory, cancellationToken))
-		{
-			return false;
-		}
-
-		var workingTreeStatus = await _versionControlService.GetWorkingTreeStatusAsync(workingDirectory, cancellationToken);
-		if (!workingTreeStatus.HasUncommittedChanges)
-		{
-			return false;
-		}
-
-		var diff = await _versionControlService.GetWorkingDirectoryDiffAsync(workingDirectory, job.GitCommitBefore, cancellationToken)
-			?? await _versionControlService.GetWorkingDirectoryDiffAsync(workingDirectory, cancellationToken: cancellationToken);
-
-		// The stash below is easy to lose; the snapshot lets a follow-up pick the work back up.
-		if (_workSnapshots != null && !string.IsNullOrWhiteSpace(job.GitCommitBefore))
-		{
-			job.WorkSnapshotCommit = await _workSnapshots.SaveAsync(workingDirectory, job.Id, job.GitCommitBefore, cancellationToken)
-				?? job.WorkSnapshotCommit;
-		}
-
-		var preserveResult = await _versionControlService.PreserveChangesAsync(
-			workingDirectory,
-			$"{AppConstants.AppName} job {job.Id}: {reason}",
-			cancellationToken);
-
-		if (!preserveResult.Success)
-		{
-			_logger.LogWarning("Failed to preserve workspace changes for job {JobId}: {Error}", job.Id, preserveResult.Error);
-			return false;
-		}
+		var diff = saved[0].Diff;
+		var changedFiles = saved.Sum(entry => entry.ChangedFiles);
+		var reference = string.Join(", ", saved.Select(entry => entry.Reference));
 
 		var transition = JobStateMachine.TryTransition(job, JobStatus.Stalled, reason);
 		if (!transition.Success)
@@ -432,18 +432,55 @@ public class JobWatchdogService : BackgroundService
 			job.ConsoleOutput ?? diff);
 
 		job.GitDiff = !string.IsNullOrWhiteSpace(diff) ? diff : job.GitDiff;
-		job.ChangedFilesCount = workingTreeStatus.ChangedFilesCount;
+		job.ChangedFilesCount = changedFiles;
 		job.WorkerInstanceId = null;
 		job.LastHeartbeatAt = null;
 		job.ProcessId = null;
 		job.CurrentActivity = null;
 		job.CancellationRequested = false;
-		job.ErrorMessage = $"{reason} Preserved {workingTreeStatus.ChangedFilesCount} changed file(s) in {preserveResult.SavedReference ?? "stash@{0}"} for recovery.";
+		job.ErrorMessage = $"{reason} Preserved {changedFiles} changed file(s) in {reference} for recovery.";
 
 		_logger.LogWarning("Preserved {Count} changed file(s) for job {JobId} in {Reference}",
-			workingTreeStatus.ChangedFilesCount, job.Id, preserveResult.SavedReference ?? "stash@{0}");
+			changedFiles, job.Id, reference);
 
 		return true;
+	}
+
+	/// <summary>Stashes one checkout's changes. Null when it has none, or they couldn't be stashed.</summary>
+	private async Task<(string? Diff, int ChangedFiles, string Reference, string? Snapshot)?> TryPreserveCheckoutAsync(
+		Job job, string? workingDirectory, string? baseCommit, string reason, CancellationToken cancellationToken)
+	{
+		if (string.IsNullOrWhiteSpace(workingDirectory) || !Directory.Exists(workingDirectory)
+			|| !await _versionControlService.IsGitRepositoryAsync(workingDirectory, cancellationToken))
+		{
+			return null;
+		}
+
+		var workingTreeStatus = await _versionControlService.GetWorkingTreeStatusAsync(workingDirectory, cancellationToken);
+		if (!workingTreeStatus.HasUncommittedChanges)
+		{
+			return null;
+		}
+
+		var diff = await _versionControlService.GetWorkingDirectoryDiffAsync(workingDirectory, baseCommit, cancellationToken)
+			?? await _versionControlService.GetWorkingDirectoryDiffAsync(workingDirectory, cancellationToken: cancellationToken);
+
+		// The stash below is easy to lose; the snapshot lets a follow-up pick the work back up.
+		var snapshot = _workSnapshots != null && !string.IsNullOrWhiteSpace(baseCommit)
+			? await _workSnapshots.SaveAsync(workingDirectory, job.Id, baseCommit, cancellationToken)
+			: null;
+
+		var preserveResult = await _versionControlService.PreserveChangesAsync(
+			workingDirectory,
+			$"{AppConstants.AppName} job {job.Id}: {reason}",
+			cancellationToken);
+		if (!preserveResult.Success)
+		{
+			_logger.LogWarning("Failed to preserve workspace changes for job {JobId}: {Error}", job.Id, preserveResult.Error);
+			return null;
+		}
+
+		return (diff, workingTreeStatus.ChangedFilesCount, preserveResult.SavedReference ?? "stash@{0}", snapshot);
 	}
 
 	private async Task NotifyJobStatusChangedAsync(Guid jobId, JobStatus status)

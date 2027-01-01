@@ -27,7 +27,8 @@ which ones are yours.
 On Linux, VibeSwarm runs a protected project's processes with
 [bubblewrap](https://github.com/containers/bubblewrap). They can change:
 
-- the project's checkout, except git's config and hooks
+- the project's repositories, except git's config and hooks
+- the folder VibeSwarm keeps for the project, with its memory, attachments and screenshots
 - a home folder that belongs to that project alone, kept between jobs for package caches
 - the sign-in and this project's sessions of the agent that runs the job, so both keep working
 

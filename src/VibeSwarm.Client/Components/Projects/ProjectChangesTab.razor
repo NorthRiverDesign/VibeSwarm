@@ -110,6 +110,8 @@ else
     };
 
     [Parameter] public required string WorkingPath { get; set; }
+    /// <summary>The repository at <see cref="WorkingPath"/>, for a project with several.</summary>
+    [Parameter] public Guid? RepositoryId { get; set; }
     [Parameter] public required List<Job> Jobs { get; set; }
     [Parameter] public required bool IsGitRepository { get; set; }
     [Parameter] public required bool HasUncommittedChanges { get; set; }
@@ -446,7 +448,7 @@ else
 
         foreach (var job in jobs.Where(j => j.Id != Guid.Empty).DistinctBy(j => j.Id))
         {
-            await JobService.UpdateGitCommitHashAsync(job.Id, commitHash);
+            await JobService.UpdateGitCommitHashAsync(job.Id, commitHash, RepositoryId);
         }
     }
 
@@ -456,7 +458,7 @@ else
             .Where(j => j.Status == JobStatus.Completed && string.IsNullOrWhiteSpace(j.GitCommitHash))
             .DistinctBy(j => j.Id))
         {
-            await JobService.UpdateGitDiffAsync(job.Id, null);
+            await JobService.UpdateGitDiffAsync(job.Id, null, RepositoryId);
         }
     }
 

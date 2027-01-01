@@ -73,6 +73,8 @@ public partial class JobProcessingService
                 .Include(j => j.Provider)
                 .Include(j => j.Project)
                     .ThenInclude(project => project!.Environments)
+                .Include(j => j.Project)
+                    .ThenInclude(project => project!.AdditionalRepositories)
                 .FirstOrDefaultAsync(j => j.Id == job.Id, cancellationToken);
 
             if (trackedJob == null)
@@ -187,8 +189,11 @@ public partial class JobProcessingService
             await UpdateHeartbeatAsync(job.Id, initialActivity, dbContext, cancellationToken);
             await NotifyJobActivityAsync(job.Id, initialActivity, DateTime.UtcNow);
 
+            var repositoryNotice = await ChooseRepositoriesAsync(job, dbContext, cancellationToken);
+            executionContext.DeliveryNotice = CombineNotices(executionContext.DeliveryNotice, repositoryNotice);
+
             // Prepare the configured working branch before starting work (if this is a git repository)
-            workingDirectory = job.Project?.WorkingPath;
+            workingDirectory = job.StartsOutsideRepositories ? ProjectFiles.Open(job.ProjectId) : job.Project?.WorkingPath;
             if (!string.IsNullOrEmpty(workingDirectory) && Directory.Exists(workingDirectory))
             {
                 try
@@ -198,8 +203,11 @@ public partial class JobProcessingService
                         throw new ProjectHeldException(ProjectSafetyService.HoldPrefix + sandboxProblem);
                     }
 
-                    var isGitRepo = await _versionControlService.IsGitRepositoryAsync(workingDirectory, cancellationToken);
-                    if (isGitRepo)
+                    if (job.StartsOutsideRepositories)
+                    {
+                        await PrepareRepositoriesAsync(job, executionContext, dbContext, cancellationToken);
+                    }
+                    else if (await _versionControlService.IsGitRepositoryAsync(workingDirectory, cancellationToken))
                     {
                         // Members of a swarm start side by side; one at a time gets the checkout ready.
                         using (KeepJobAlive(job.Id))
@@ -273,7 +281,7 @@ public partial class JobProcessingService
             }
 
             // Capture git commit hash before execution for diff comparison later
-            if (!string.IsNullOrEmpty(workingDirectory) && Directory.Exists(workingDirectory))
+            if (!job.StartsOutsideRepositories && !string.IsNullOrEmpty(workingDirectory) && Directory.Exists(workingDirectory))
             {
                 try
                 {
@@ -307,7 +315,7 @@ public partial class JobProcessingService
                         job.Project.RepoMapGeneratedAt < DateTime.UtcNow.AddHours(-24))
                     {
                         _logger.LogInformation("Generating repo map for project {ProjectName} (job {JobId})", job.Project.Name, job.Id);
-                        var repoMap = RepoMapGenerator.GenerateRepoMap(workingDirectory);
+                        var repoMap = RepoMapGenerator.GenerateRepoMap(job.StartsOutsideRepositories ? job.Project.WorkingPath : workingDirectory);
                         if (repoMap != null)
                         {
                             var projectForMap = await dbContext.Projects.FindAsync(new object[] { job.Project.Id }, cancellationToken);
@@ -762,6 +770,20 @@ public partial class JobProcessingService
                 _projectEnvironmentCredentialService.BuildJobEnvironmentVariables(job.Project),
                 CredentialVariables.Build(job.RunCredentials));
 
+            // The repositories of a job that starts outside them. OpenCode takes an extra directory as the
+            // one to start in, so it finds them from the prompt alone.
+            var additionalDirectories = job.StartsOutsideRepositories && provider.Type is ProviderType.Claude or ProviderType.Copilot
+                ? job.Repositories?.Select(repository => repository.Path).ToList()
+                : null;
+            if (additionalDirectories != null && provider.Type == ProviderType.Claude)
+            {
+                // Has Claude Code read the CLAUDE.md of each, as it does in the folder it starts in.
+                jobEnvironmentVariables = new Dictionary<string, string>(jobEnvironmentVariables ?? [])
+                {
+                    ["CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD"] = "1"
+                };
+            }
+
             // Snapshot which environments and Playwright access were exposed to this job
             var environmentSnapshots = JobEnvironmentSnapshot.FromProject(job.Project);
             var hasWebEnvironment = environmentSnapshots.Any(e => e.Type == EnvironmentType.Web);
@@ -804,15 +826,18 @@ public partial class JobProcessingService
             var injectEfficiencyRules = appSettings?.InjectEfficiencyRules ?? true;
             var injectRepoMap = appSettings?.InjectRepoMap ?? true;
             var isLocalEnvironmentSetup = LocalEnvironmentSetup.IsSetupJob(job);
-            var systemPromptRules = PromptBuilder.BuildSystemPromptRules(job.Project, injectEfficiencyRules, injectRepoMap);
+            // A job with several repositories gets a map of each, in their own section.
+            var repositoryRules = DescribeRepositories(job, workingDirectory, withMaps: injectRepoMap);
+            injectRepoMap &= repositoryRules == null;
+            var systemPromptRules = PromptBuilder.BuildSystemPromptRules(job.Project, injectEfficiencyRules, injectRepoMap, severalRepositories: repositoryRules != null);
             projectMemoryFilePath = await PrepareProjectMemoryFileAsync(job.Project, cancellationToken);
             var projectMemoryRules = PromptBuilder.BuildProjectMemoryRules(job.Project, projectMemoryFilePath);
 
             string? localSetupRules = null;
-            if (isLocalEnvironmentSetup && !string.IsNullOrEmpty(workingDirectory) && Directory.Exists(workingDirectory))
+            if (isLocalEnvironmentSetup)
             {
                 localSetupRules = PromptBuilder.BuildLocalEnvironmentSetupRules(
-                    LocalEnvironmentSetupService.PrepareResultFile(workingDirectory),
+                    LocalEnvironmentSetupService.PrepareResultFile(ProjectFiles.Open(job.ProjectId)),
                     job.Project?.Environments);
             }
 
@@ -838,10 +863,10 @@ public partial class JobProcessingService
 
             var helperRules = await PrepareJobHelpersAsync(job, workingDirectory, dbContext, cancellationToken);
             systemPromptRules = PromptBuilder.JoinRuleSections(
-                roleContext, systemPromptRules, PromptBuilder.BuildProtectedProjectRules(job.Project), projectMemoryRules, localSetupRules, priorWorkRules, branchMergeRules, helperRules);
+                roleContext, systemPromptRules, repositoryRules, PromptBuilder.BuildProtectedProjectRules(job.Project), projectMemoryRules, localSetupRules, priorWorkRules, branchMergeRules, helperRules);
             // The read-only planner can't build, edit or commit, so it skips those rules.
             var planningSystemPromptRules = PromptBuilder.JoinRuleSections(
-                roleContext, PromptBuilder.BuildPlanningSystemPromptRules(job.Project, projectMemoryFilePath, injectRepoMap), priorWorkRules);
+                roleContext, PromptBuilder.BuildPlanningSystemPromptRules(job.Project, projectMemoryFilePath, injectRepoMap), repositoryRules, priorWorkRules);
 
             var planningOutput = job.PlanningOutput;
             if (NeedsLeadPlan(job))
@@ -1000,6 +1025,7 @@ public partial class JobProcessingService
                         {
                             SessionId = requestedSessionId,
                             WorkingDirectory = workingDirectory,
+                            AdditionalDirectories = additionalDirectories,
                             McpConfigPath = mcpOptions.McpConfigPath,
                             BashEnvPath = mcpOptions.BashEnvPath,
                             AdditionalArgs = mcpOptions.AdditionalArgs,
@@ -1164,7 +1190,8 @@ public partial class JobProcessingService
                         && executionContext.BranchMerge is not { ConflictedFiles.Count: > 0 },
                     cancellationToken,
                     stepRun?.Scope,
-                    AgentQuestionAnswerer.FindFinalMessage(runResult.Messages, runResult.Output));
+                    AgentQuestionAnswerer.FindFinalMessage(runResult.Messages, runResult.Output),
+                    stepRun?.Start);
                 if (feedback == null)
                 {
                     return false;
@@ -1550,7 +1577,7 @@ public partial class JobProcessingService
 
                 if (LocalEnvironmentSetup.IsSetupJob(job))
                 {
-                    await ApplyLocalEnvironmentSetupResultAsync(job, workingDirectory);
+                    await ApplyLocalEnvironmentSetupResultAsync(job);
                 }
 
                 // Record usage after successful completion

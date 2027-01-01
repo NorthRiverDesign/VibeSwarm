@@ -42,6 +42,7 @@ public class DatabaseService : IDatabaseService
 		var projects = await _db.Projects
 			.Include(p => p.Ideas)
 			.Include(p => p.Environments)
+			.Include(p => p.AdditionalRepositories)
 			.OrderBy(p => p.Name)
 			.ToListAsync(ct);
 
@@ -106,6 +107,17 @@ public class DatabaseService : IDatabaseService
 				BuildCommand = p.BuildCommand,
 				TestCommand = p.TestCommand,
 				IsActive = p.IsActive,
+				Repositories = p.AdditionalRepositories
+					.OrderBy(r => r.SortOrder)
+					.Select(r => new RepositoryExportDto
+					{
+						Name = r.Name,
+						Path = r.Path,
+						GitHubRepository = r.GitHubRepository,
+						Branch = r.Branch,
+						BuildCommand = r.BuildCommand,
+						TestCommand = r.TestCommand,
+					}).ToList(),
 				Ideas = p.Ideas
 					.OrderBy(i => i.SortOrder)
 					.Select(i => new IdeaExportDto
@@ -299,6 +311,22 @@ public class DatabaseService : IDatabaseService
 					IsEnabled = envDto.IsEnabled,
 					SortOrder = envDto.SortOrder,
 					CreatedAt = DateTime.UtcNow,
+				});
+			}
+
+			foreach (var (repositoryDto, index) in projectDto.Repositories.Where(r => !string.IsNullOrWhiteSpace(r.Path)).Select((r, index) => (r, index)))
+			{
+				project.AdditionalRepositories.Add(new ProjectRepository
+				{
+					Id = Guid.NewGuid(),
+					ProjectId = project.Id,
+					Name = repositoryDto.Name,
+					Path = repositoryDto.Path,
+					GitHubRepository = repositoryDto.GitHubRepository,
+					Branch = repositoryDto.Branch,
+					BuildCommand = repositoryDto.BuildCommand,
+					TestCommand = repositoryDto.TestCommand,
+					SortOrder = index,
 				});
 			}
 

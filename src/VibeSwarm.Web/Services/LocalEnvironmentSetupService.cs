@@ -11,7 +11,7 @@ public interface ILocalEnvironmentSetupService
 	/// Saves what a finished local setup run reported as the project's Local environment, then
 	/// deletes the result file. Returns the environment, or null when there was nothing usable.
 	/// </summary>
-	Task<ProjectEnvironment?> ApplyResultAsync(Guid projectId, string? workingDirectory, CancellationToken cancellationToken = default);
+	Task<ProjectEnvironment?> ApplyResultAsync(Guid projectId, string? folder, CancellationToken cancellationToken = default);
 }
 
 public sealed class LocalEnvironmentSetupService(
@@ -19,31 +19,29 @@ public sealed class LocalEnvironmentSetupService(
 	IProjectEnvironmentCredentialService credentialService,
 	ILogger<LocalEnvironmentSetupService> logger) : ILocalEnvironmentSetupService
 {
-	private const string ResultDirectoryName = ".vibeswarm";
-
-	public static string GetResultFilePath(string workingDirectory) =>
-		Path.Combine(workingDirectory, ResultDirectoryName, LocalEnvironmentSetup.ResultFileName);
+	public static string GetResultFilePath(string folder) =>
+		Path.Combine(folder, ProjectFiles.OwnFolderName, LocalEnvironmentSetup.ResultFileName);
 
 	/// <summary>
 	/// Clears any result left by an earlier run, so a run that reports nothing can't re-apply an
 	/// old one, and returns the path the agent should write to.
 	/// </summary>
-	public static string PrepareResultFile(string workingDirectory)
+	public static string PrepareResultFile(string folder)
 	{
-		var resultFilePath = GetResultFilePath(workingDirectory);
+		var resultFilePath = GetResultFilePath(folder);
 		Directory.CreateDirectory(Path.GetDirectoryName(resultFilePath)!);
 		DeleteResultFile(resultFilePath);
 		return resultFilePath;
 	}
 
-	public async Task<ProjectEnvironment?> ApplyResultAsync(Guid projectId, string? workingDirectory, CancellationToken cancellationToken = default)
+	public async Task<ProjectEnvironment?> ApplyResultAsync(Guid projectId, string? folder, CancellationToken cancellationToken = default)
 	{
-		if (string.IsNullOrWhiteSpace(workingDirectory))
+		if (string.IsNullOrWhiteSpace(folder))
 		{
 			return null;
 		}
 
-		var resultFilePath = GetResultFilePath(workingDirectory);
+		var resultFilePath = GetResultFilePath(folder);
 		if (!File.Exists(resultFilePath))
 		{
 			logger.LogInformation("Local setup for project {ProjectId} finished without a result file", projectId);
@@ -53,7 +51,7 @@ public sealed class LocalEnvironmentSetupService(
 		string json;
 		try
 		{
-			CheckoutSafety.EnsureStaysInside(resultFilePath, workingDirectory);
+			CheckoutSafety.EnsureStaysInside(resultFilePath, folder);
 			json = await File.ReadAllTextAsync(resultFilePath, cancellationToken);
 		}
 		finally

@@ -5,6 +5,7 @@ using VibeSwarm.Shared.Data;
 using VibeSwarm.Shared.Models;
 using VibeSwarm.Shared.Services;
 using VibeSwarm.Shared.Validation;
+using VibeSwarm.Web.Safety;
 
 namespace VibeSwarm.Web.Controllers;
 
@@ -97,20 +98,10 @@ public class IdeasController : ControllerBase
 	public async Task<IActionResult> DownloadAttachment(Guid attachmentId, CancellationToken ct)
 	{
 		var attachment = await _ideaService.GetAttachmentAsync(attachmentId, ct);
-		if (attachment?.Idea?.Project == null || string.IsNullOrWhiteSpace(attachment.RelativePath))
-		{
-			return NotFound();
-		}
-
-		var workingPath = attachment.Idea.Project.WorkingPath?.Trim();
-		if (string.IsNullOrWhiteSpace(workingPath) || !Directory.Exists(workingPath))
-		{
-			return NotFound();
-		}
-
-		var normalizedRoot = Path.GetFullPath(workingPath);
-		var fullPath = Path.GetFullPath(Path.Combine(normalizedRoot, attachment.RelativePath));
-		if (!fullPath.StartsWith(normalizedRoot, StringComparison.Ordinal) || !System.IO.File.Exists(fullPath))
+		var fullPath = attachment?.Idea?.Project is { } project
+			? ProjectFiles.Resolve(project.Id, project.WorkingPath, attachment.RelativePath)
+			: null;
+		if (attachment == null || fullPath == null || !System.IO.File.Exists(fullPath))
 		{
 			return NotFound();
 		}

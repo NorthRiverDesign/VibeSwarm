@@ -155,6 +155,7 @@ public partial class JobProcessingService
 				step.ReviewNotes = null;
 				step.SessionId = null;
 				step.SnapshotCommit = null;
+				step.Repositories = null;
 				step.StartedAt = null;
 				step.CompletedAt = null;
 			}
@@ -355,6 +356,7 @@ public partial class JobProcessingService
 			if (snapshot != null)
 			{
 				step.SnapshotCommit = snapshot;
+				step.Repositories = job.Repositories?.Select(repository => repository.Clone()).ToList();
 				job.WorkSnapshotCommit = snapshot;
 			}
 		}
@@ -401,7 +403,7 @@ public partial class JobProcessingService
 		{
 			try
 			{
-				changedFiles = await _versionControlService.GetChangedFilesAsync(workingDirectory, jobBaseCommit, cancellationToken);
+				changedFiles = await ListChangedFilesAsync(job, workingDirectory, jobBaseCommit, cancellationToken);
 			}
 			catch (Exception ex) when (ex is not OperationCanceledException)
 			{
@@ -502,18 +504,18 @@ public partial class JobProcessingService
 
 		// The step's change is what differs from the step before it; one that saved nothing
 		// leaves the base where it was.
-		var baseCommit = steps
+		var before = steps
 			.Where(other => other.Order < step.Order && other.Status == JobStepStatus.Done && other.SnapshotCommit != null)
 			.OrderByDescending(other => other.Order)
-			.Select(other => other.SnapshotCommit)
-			.FirstOrDefault() ?? jobBaseCommit;
+			.FirstOrDefault();
 
 		return new StepRun(
 			$"{jobPrompt.TrimEnd()}\n\n{ChainPrompts.BuildStepSection(job.PlanningOutput, steps, step)}",
-			baseCommit,
+			before?.SnapshotCommit ?? jobBaseCommit,
 			ScopeReviewToStep(step, position, counted.Count),
 			position,
-			counted.Count);
+			counted.Count,
+			before?.Repositories);
 	}
 
 	/// <summary>
@@ -585,5 +587,6 @@ public partial class JobProcessingService
 /// <summary>Narrows a review to one step: what the step was to do, and a note on what lies outside it.</summary>
 internal sealed record ReviewScope(string Goal, string Note);
 
-/// <summary>What a step's run needs: its prompt, the commit its change is measured from, and where it sits.</summary>
-internal sealed record StepRun(string Prompt, string? BaseCommit, ReviewScope Scope, int Position, int Count);
+/// <summary>What a step's run needs: its prompt, the commit its change is measured from (one for each
+/// repository of a job with several), and where it sits.</summary>
+internal sealed record StepRun(string Prompt, string? BaseCommit, ReviewScope Scope, int Position, int Count, IReadOnlyList<JobRepository>? Start = null);

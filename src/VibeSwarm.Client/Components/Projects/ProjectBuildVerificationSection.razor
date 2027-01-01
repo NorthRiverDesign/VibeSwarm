@@ -27,6 +27,21 @@
 	<HelpText>Runs after the build command succeeds.</HelpText>
 </div>
 
+@foreach (var repository in Project.Repositories.Where(repository => !string.IsNullOrWhiteSpace(repository.Path)))
+{
+	var name = string.IsNullOrWhiteSpace(repository.Name) ? ProjectRepository.GetFolderName(repository.Path) : repository.Name;
+	<Stack @key="repository.Id" Gap="Space.Small" Class="mt-7" role="group" aria-label="@name">
+		<div class="text-eyebrow text-truncate">@name</div>
+		<Field Label="Build command (optional)" For="@($"modal-buildCommand-{repository.Id:N}")" Class=""
+			   Help="Runs in this repository when a job changed it. Left empty, its work isn't checked.">
+			<TextInput id="@($"modal-buildCommand-{repository.Id:N}")" @bind-Value="repository.BuildCommand" Mono="true" maxlength="500" />
+		</Field>
+		<Field Label="Test command (optional)" For="@($"modal-testCommand-{repository.Id:N}")" Class="">
+			<TextInput id="@($"modal-testCommand-{repository.Id:N}")" @bind-Value="repository.TestCommand" Mono="true" maxlength="500" />
+		</Field>
+	</Stack>
+}
+
 @code {
 	[Parameter, EditorRequired]
 	public ProjectModalFormModel Project { get; set; } = default!;

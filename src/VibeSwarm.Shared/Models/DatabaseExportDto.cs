@@ -56,6 +56,7 @@ public class ProjectExportDto
 	public string? BuildCommand { get; set; }
 	public string? TestCommand { get; set; }
 	public bool IsActive { get; set; } = true;
+	public List<RepositoryExportDto> Repositories { get; set; } = [];
 	public List<IdeaExportDto> Ideas { get; set; } = [];
 	public List<EnvironmentExportDto> Environments { get; set; } = [];
 }
@@ -65,6 +66,17 @@ public class IdeaExportDto
 	public string Description { get; set; } = string.Empty;
 	public string? Specification { get; set; }
 	public int SortOrder { get; set; }
+}
+
+/// <summary>A repository a project has besides its own folder (<see cref="ProjectRepository"/>).</summary>
+public class RepositoryExportDto
+{
+	public string Name { get; set; } = string.Empty;
+	public string Path { get; set; } = string.Empty;
+	public string? GitHubRepository { get; set; }
+	public string? Branch { get; set; }
+	public string? BuildCommand { get; set; }
+	public string? TestCommand { get; set; }
 }
 
 public class EnvironmentExportDto

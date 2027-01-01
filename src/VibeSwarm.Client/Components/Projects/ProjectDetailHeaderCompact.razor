@@ -21,6 +21,27 @@
 								ShowDeleteAction="@OnDelete.HasDelegate" DeleteLabel="Delete project…" OnDelete="OnDelete" />
 	</Inline>
 
+	@if (Repositories.Count > 1)
+	{
+		var selected = Repositories.FirstOrDefault(repository => repository.Id == SelectedRepositoryId) ?? Repositories[0];
+		<Inline Class="small fg-1">
+			<MenuButton Variant="ButtonVariant.Link" Tone="Tone.Muted" Size="ButtonSize.Small" Placement="bottom-start" Class="min-w-0"
+						Disabled="@(IsGitOperationInProgress || IsLoadingGitInfo)" title="Repository" aria-label="@($"Repository: {selected.Name}")">
+				<Icon Name="collection" />
+				<span class="fw-medium text-truncate">@selected.Name</span>
+				<Icon Name="chevron-down" Class="small opacity-75" />
+			</MenuButton>
+			<Menu>
+				<MenuHeader>Show branch and changes of</MenuHeader>
+				@foreach (var repository in Repositories)
+				{
+					<MenuItem @key="repository.Id" Icon="@(repository.Id == selected.Id ? "check-lg" : "git")" Text="@repository.Name"
+							  Active="@(repository.Id == selected.Id)" OnClick="() => OnRepositorySelected.InvokeAsync(repository.Id)" title="@repository.Path" />
+				}
+			</Menu>
+		</Inline>
+	}
+
 	@if (IsGitRepository)
 	{
 		<Inline Wrap="true" Class="column-gap-3 small fg-1">
@@ -78,6 +99,16 @@
 @code {
 	[Parameter, EditorRequired]
 	public string Name { get; set; } = string.Empty;
+
+	/// <summary>The project's repositories. With several, the git line and actions are about the one picked here.</summary>
+	[Parameter]
+	public IReadOnlyList<ProjectRepository> Repositories { get; set; } = [];
+
+	[Parameter]
+	public Guid? SelectedRepositoryId { get; set; }
+
+	[Parameter]
+	public EventCallback<Guid> OnRepositorySelected { get; set; }
 
 	[Parameter]
 	public string? GitHubRepository { get; set; }
