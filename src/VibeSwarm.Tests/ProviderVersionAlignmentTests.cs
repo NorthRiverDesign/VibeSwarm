@@ -299,7 +299,7 @@ public sealed class ProviderVersionAlignmentTests
 	[InlineData("2.1.276 (Claude Code)", "2.1.276")]
 	[InlineData("GitHub Copilot CLI 1.0.86.", "1.0.86")]
 	[InlineData("GitHub Copilot CLI 1.0.129.\nRun 'copilot update' to check for updates.", "1.0.129")]
-	[InlineData("opencode v2.6.7", "2.6.7")]
+	[InlineData("opencode v2.7.0", "2.7.0")]
 	[InlineData("1.18.31", "1.18.31")]
 	[InlineData("v1.2.3-beta.1", "1.2.3")]
 	[InlineData("no digits here", null)]

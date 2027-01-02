@@ -113,6 +113,15 @@ public sealed class ToolCallFormatterTests
 	}
 
 	[Fact]
+	public void Format_OpenCodeSubagentCall_ReadsByItsDescription()
+	{
+		var view = ToolCallFormatter.Format("subagent", """{"agent":"explore","description":"Find the callers","prompt":"Look for uses of Foo"}""");
+
+		Assert.Equal("diagram-3", view.Icon);
+		Assert.Equal("Find the callers", view.Title);
+	}
+
+	[Fact]
 	public void Format_NonShellPlainTextInput_IsKeptAsIs()
 	{
 		var view = ToolCallFormatter.Format("rg", "rg ToolUse src");

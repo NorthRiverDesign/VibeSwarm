@@ -1253,7 +1253,7 @@ public class OpenCodeProvider : CliProviderBase
             await EnsureCliAuthenticationReadyAsync(cancellationToken);
         }
 
-        // Shown only when 'opencode models' fails. Every ID is one OpenCode 2.6.7 lists, so a job
+        // Shown only when 'opencode models' fails. Every ID is one OpenCode 2.7.0 lists, so a job
         // that picks one of them can run.
         var defaultModels = new List<string>
         {

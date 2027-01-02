@@ -334,7 +334,7 @@ public class CommonProviderSetupService(
 				ExecutableName: isWindows ? "opencode.exe" : "opencode",
 				Label: isWindows ? "npm installer" : "Official installer",
 				Command: isWindows
-					? "npm install -g opencode-ai"
+					? "npm install -g @opencode/cli"
 					: "curl -fsSL https://opencode.ai/install | bash",
 				VersionArguments: "--version"),
 			_ => throw new NotSupportedException($"Provider type '{providerType}' is not supported for quick setup.")

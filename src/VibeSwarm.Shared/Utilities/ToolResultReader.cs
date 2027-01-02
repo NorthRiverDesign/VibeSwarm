@@ -105,6 +105,12 @@ public static class ToolResultReader
 
 		var images = new List<ToolResultImage>();
 		AddImages(state, "attachments", attachment => ToolResultImage.FromDataUrl(ReadString(attachment, "url")), images);
+		// OpenCode 2 has no attachments: its images are files among the result's content blocks.
+		if (TryGetObject(state, "metadata", out var metadata))
+		{
+			AddImages(metadata, "content", block => ToolResultImage.FromDataUrl(ReadString(block, "uri")), images);
+		}
+
 		return new ToolResultContent(ReadString(state, ReadString(state, "status") == "error" ? "error" : "output"), images);
 	}
 

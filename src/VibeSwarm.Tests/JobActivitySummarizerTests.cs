@@ -99,6 +99,15 @@ public sealed class JobActivitySummarizerTests
 		Assert.Equal("Thinking…", HeadlineFor(Said("Let me look at the tests next.")));
 	}
 
+	// OpenCode 2 has no webfetch tool and calls MCP tools from the script it gives "execute".
+	[Theory]
+	[InlineData("""{"code":"const r = await fetch('https://example.com'); return await r.text()"}""", "Researching online…")]
+	[InlineData("""{"code":"return await tools.playwright.browser_navigate({url:'http://localhost'})"}""", "Checking the app in a browser…")]
+	[InlineData("""{"code":"return await fetch('opencode:///api/session')"}""", "Using tools…")]
+	[InlineData("""{"code":"return 1 + 1"}""", "Using tools…")]
+	public void OpenCodeScripts_ReadAsWhatTheyCall(string input, string expected)
+		=> Assert.Equal(expected, HeadlineFor(Tool("execute", input)));
+
 	[Fact]
 	public void Summarize_LeavesOutEarlierRunsAndKeepsTheLastFewStepsOldestFirst()
 	{

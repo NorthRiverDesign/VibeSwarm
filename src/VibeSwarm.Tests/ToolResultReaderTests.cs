@@ -59,6 +59,17 @@ public sealed class ToolResultReaderTests
 		Assert.Equal(Png, Assert.Single(result.Images).Base64Data);
 	}
 
+	// OpenCode 2.7.0's own state for a screenshot taken through an MCP server, shortened.
+	[Fact]
+	public void ReadOpenCode_ReadsOpenCode2Images()
+	{
+		var result = ToolResultReader.ReadOpenCode(Parse(
+			"""{"status":"completed","input":{"code":"return await tools.playwright.browser_take_screenshot({})"},"output":"shot taken","title":"execute","metadata":{"metadata":{"toolCalls":[{"tool":"playwright.browser_take_screenshot","status":"completed","input":{}}],"truncated":false},"content":[{"type":"text","text":"shot taken"},{"type":"file","uri":"data:image/png;base64,iVBORw0KGgo=","mime":"image/png"}]}}"""));
+
+		Assert.Equal("shot taken", result.Text);
+		Assert.Equal(Png, Assert.Single(result.Images).Base64Data);
+	}
+
 	// The CLI's own line: a result with images has an array where a text result has a string.
 	[Fact]
 	public void ClaudeStream_RecordsAnImageResultWithItsToolsName()

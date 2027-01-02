@@ -264,10 +264,18 @@ public static class JobActivitySummarizer
 				return ("Using a skill…", "stars");
 		}
 
+		// OpenCode 2 calls MCP tools, and from 2.7 fetches pages, in a script it passes to "execute".
+		var script = name.Equals("execute", StringComparison.OrdinalIgnoreCase) ? message.ToolInput ?? string.Empty : string.Empty;
 		if (name.Contains("browser", StringComparison.OrdinalIgnoreCase)
-			|| name.Contains("playwright", StringComparison.OrdinalIgnoreCase))
+			|| name.Contains("playwright", StringComparison.OrdinalIgnoreCase)
+			|| script.Contains("playwright", StringComparison.OrdinalIgnoreCase))
 		{
 			return Browser;
+		}
+
+		if (script.Contains("fetch(", StringComparison.Ordinal) && script.Contains("http", StringComparison.Ordinal))
+		{
+			return ("Researching online…", "globe");
 		}
 
 		return name.Equals("advisor", StringComparison.OrdinalIgnoreCase)

@@ -35,7 +35,7 @@ public static class ToolCallFormatter
 	/// <summary>Arguments that hold code or prose, shown as a block however short.</summary>
 	private static readonly HashSet<string> BlockKeys = new(StringComparer.OrdinalIgnoreCase)
 	{
-		"old_string", "oldString", "old_str", "new_string", "newString", "new_str", "content", "file_text", "prompt"
+		"old_string", "oldString", "old_str", "new_string", "newString", "new_str", "content", "file_text", "prompt", "code"
 	};
 
 	private static readonly string[] PathKeys = ["file_path", "filePath", "path", "notebook_path", "absolute_path"];
@@ -418,7 +418,7 @@ public static class ToolCallFormatter
 			"grep" or "rg" or "search" or "codebase_search" or "search_files" => ToolKind.Search,
 			"glob" or "find" or "file_search" => ToolKind.FindFiles,
 			"webfetch" or "web_fetch" or "fetch" or "websearch" or "web_search" => ToolKind.Web,
-			"task" or "agent" => ToolKind.Agent,
+			"task" or "agent" or "subagent" => ToolKind.Agent,
 			"todowrite" or "todo_write" or "update_todo" => ToolKind.Todo,
 			"skill" => ToolKind.Skill,
 			_ => ToolKind.Other

@@ -19,7 +19,7 @@ public static partial class ProviderVersionReference
 	/// <summary>
 	/// Date the provider integrations were last checked against live CLI releases.
 	/// </summary>
-	public static readonly DateOnly LastReviewed = new(2026, 12, 26);
+	public static readonly DateOnly LastReviewed = new(2027, 1, 2);
 
 	private static readonly Dictionary<ProviderType, ProviderVersionTarget> Targets = new()
 	{
@@ -124,7 +124,7 @@ public static partial class ProviderVersionReference
 		[ProviderType.OpenCode] = new ProviderVersionTarget(
 			ProviderType.OpenCode,
 			Executable: "opencode",
-			VerifiedAgainst: new Version(2, 6, 7),
+			VerifiedAgainst: new Version(2, 7, 0),
 			MinimumSupported: new Version(1, 0, 0),
 			DocumentationUrl: "https://opencode.ai/docs/cli",
 			Notes: "Bring-your-own-model harness with no first-party quota. Reasoning effort maps to "
@@ -154,6 +154,12 @@ public static partial class ProviderVersionReference
 				+ "tokens and lets subagents nest two deep. "
 				+ "2.6.7 launches with the same flags and keeps the events and the provider.no-route error; 'models "
 				+ "--standalone' still lists the models, and 'run' no longer hangs on queued prompts. "
+				+ "2.7.0 launches with the same flags, resumes and forks sessions, and keeps the events and the "
+				+ "provider.no-route error. It drops the webfetch tool: pages are fetched with fetch() inside the execute "
+				+ "tool's script, which is also how OpenCode 2 calls MCP tools. --auto approves the new opencode_api "
+				+ "permission, and shells started with persistent: true still end with the --standalone server. On 2.x a "
+				+ "tool's images are data URLs in state.metadata.content[] (uri), not 1.x's state.attachments[] (url). "
+				+ "OPENCODE_DISABLE_PROJECT_CONFIG and OPENCODE_PURE still keep a repository's own MCP servers out. "
 				+ "Neither has a 'session show' command. 1.x (latest 1.19.6, same run flags as 1.19.0) "
 				+ "stays supported. Metering depends entirely on the configured "
 				+ "model provider, so locally hosted open-source models are unmetered."),
