@@ -34,8 +34,8 @@ public interface IJobService
     Task UpdateProgressAsync(Guid id, string? currentActivity, CancellationToken cancellationToken = default);
     Task<bool> ResetJobAsync(Guid id, CancellationToken cancellationToken = default);
     Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
-    Task<bool> UpdateGitCommitHashAsync(Guid id, string commitHash, CancellationToken cancellationToken = default);
-    Task<bool> UpdateGitDiffAsync(Guid id, string? gitDiff, CancellationToken cancellationToken = default);
+    Task<bool> UpdateGitCommitHashAsync(Guid id, string commitHash, Guid? repositoryId = null, CancellationToken cancellationToken = default);
+    Task<bool> UpdateGitDiffAsync(Guid id, string? gitDiff, Guid? repositoryId = null, CancellationToken cancellationToken = default);
     Task<bool> UpdateGitDeliveryAsync(
         Guid id,
         string? commitHash = null,

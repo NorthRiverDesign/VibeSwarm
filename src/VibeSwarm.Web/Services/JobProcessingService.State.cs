@@ -197,6 +197,7 @@ public partial class JobProcessingService
             .Include(j => j.PlanningStatistics)
             .Include(j => j.ExecutionStatistics)
             .Include(j => j.Project)
+                .ThenInclude(project => project!.AdditionalRepositories)
             .FirstOrDefaultAsync(j => j.Id == jobId, cancellationToken);
         if (job != null)
         {
@@ -227,7 +228,11 @@ public partial class JobProcessingService
             }
 
             // Generate and store git diff if applicable
-            if (!string.IsNullOrEmpty(workingDirectory) && Directory.Exists(workingDirectory))
+            if (job.StartsOutsideRepositories)
+            {
+                hasGitChanges = await CompleteRepositoriesAsync(job, status, executionContext, dbContext, cancellationToken);
+            }
+            else if (!string.IsNullOrEmpty(workingDirectory) && Directory.Exists(workingDirectory))
             {
                 try
                 {

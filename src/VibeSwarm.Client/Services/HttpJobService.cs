@@ -109,15 +109,15 @@ public class HttpJobService : IJobService
         await _http.DeleteAsync($"/api/jobs/{id}", ct);
     }
 
-    public async Task<bool> UpdateGitCommitHashAsync(Guid id, string commitHash, CancellationToken ct = default)
+    public async Task<bool> UpdateGitCommitHashAsync(Guid id, string commitHash, Guid? repositoryId = null, CancellationToken ct = default)
     {
-        var response = await _http.PutAsJsonAsync($"/api/jobs/{id}/git-commit", new { CommitHash = commitHash }, ct);
+        var response = await _http.PutAsJsonAsync($"/api/jobs/{id}/git-commit", new { CommitHash = commitHash, RepositoryId = repositoryId }, ct);
         return response.IsSuccessStatusCode;
     }
 
-    public async Task<bool> UpdateGitDiffAsync(Guid id, string? gitDiff, CancellationToken ct = default)
+    public async Task<bool> UpdateGitDiffAsync(Guid id, string? gitDiff, Guid? repositoryId = null, CancellationToken ct = default)
     {
-        var response = await _http.PutAsJsonAsync($"/api/jobs/{id}/git-diff", new { GitDiff = gitDiff }, ct);
+        var response = await _http.PutAsJsonAsync($"/api/jobs/{id}/git-diff", new { GitDiff = gitDiff, RepositoryId = repositoryId }, ct);
         return response.IsSuccessStatusCode;
     }
 

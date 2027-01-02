@@ -190,6 +190,9 @@ public partial class JobProcessingService : BackgroundService
         /// </summary>
         public JobWorkRestoreResult? PriorWorkRestore { get; set; }
 
+        /// <summary>The same for each repository, by id, when the job works in several.</summary>
+        public Dictionary<Guid, JobWorkRestoreResult> RepositoryRestores { get; } = [];
+
         /// <summary>
         /// What the chain's steps finished by earlier runs used. The job's totals count it; this
         /// run's own counters and usage records don't, or it would be recorded twice.
@@ -201,6 +204,9 @@ public partial class JobProcessingService : BackgroundService
         /// Linked worktrees that existed before the agent started, so the ones it adds can be found.
         /// </summary>
         public IReadOnlyList<string> WorktreesBefore { get; set; } = [];
+
+        /// <summary>The same for each repository, by id, when the job works in several.</summary>
+        public Dictionary<Guid, IReadOnlyList<string>> RepositoryWorktreesBefore { get; } = [];
 
         /// <summary>
         /// The run's time limit; cancels the run when reached.

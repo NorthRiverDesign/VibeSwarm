@@ -23,7 +23,7 @@ public partial class ProjectDetail
 
         try
         {
-            _changesJobs = (await JobService.GetByProjectIdAsync(ProjectId)).ToList();
+            _changesJobs = RepositoryJobs.Narrow(await JobService.GetByProjectIdAsync(ProjectId), SelectedRepository);
             _lastChangesJobsLoadTime = DateTime.UtcNow;
         }
         catch
@@ -34,14 +34,14 @@ public partial class ProjectDetail
 
     private async Task LoadGitInfo()
     {
-        if (Project == null || string.IsNullOrEmpty(Project.WorkingPath))
+        if (Project == null || string.IsNullOrEmpty(RepositoryPath))
         {
             _isLoadingGitInfo = false;
             return;
         }
 
         _isLoadingGitInfo = true;
-        var workingPath = Project.WorkingPath;
+        var workingPath = RepositoryPath;
 
         try
         {
@@ -56,7 +56,7 @@ public partial class ProjectDetail
 
                 CurrentBranch = branchTask.Result;
                 CurrentCommitHash = commitHashTask.Result;
-                NewJob.Branch = string.IsNullOrWhiteSpace(Project?.DevelopmentBranch) ? CurrentBranch : Project.DevelopmentBranch;
+                NewJob.Branch = NewJobBranch;
             }
             else
             {
@@ -78,7 +78,7 @@ public partial class ProjectDetail
     private async Task LoadRemoteSyncStatusAsync()
     {
         var version = ++_remoteSyncStatusVersion;
-        var workingPath = Project?.WorkingPath;
+        var workingPath = RepositoryPath;
         GitRemoteSyncStatus? status = null;
 
         if (IsGitRepository && !string.IsNullOrEmpty(workingPath))
@@ -108,12 +108,12 @@ public partial class ProjectDetail
 
     private async Task RefreshUncommittedChangesStatus()
     {
-        if (Project == null || string.IsNullOrEmpty(Project.WorkingPath) || !IsGitRepository)
+        if (Project == null || string.IsNullOrEmpty(RepositoryPath) || !IsGitRepository)
             return;
 
         try
         {
-            _workingTreeStatus = await VersionControlService.GetWorkingTreeStatusAsync(Project.WorkingPath);
+            _workingTreeStatus = await VersionControlService.GetWorkingTreeStatusAsync(RepositoryPath);
             _hasUncommittedChangesHeader = _workingTreeStatus.HasUncommittedChanges;
             _uncommittedFilesCount = _workingTreeStatus.ChangedFilesCount;
         }
@@ -127,12 +127,12 @@ public partial class ProjectDetail
 
     private async Task LoadBranches()
     {
-        if (Project == null || string.IsNullOrEmpty(Project.WorkingPath))
+        if (Project == null || string.IsNullOrEmpty(RepositoryPath))
             return;
 
         try
         {
-            Branches = (await VersionControlService.GetBranchesAsync(Project.WorkingPath, includeRemote: true)).ToList();
+            Branches = (await VersionControlService.GetBranchesAsync(RepositoryPath, includeRemote: true)).ToList();
         }
         catch
         {
@@ -150,12 +150,12 @@ public partial class ProjectDetail
 
         try
         {
-            if (Project != null && !string.IsNullOrEmpty(Project.WorkingPath))
+            if (Project != null && !string.IsNullOrEmpty(RepositoryPath))
             {
-                await VersionControlService.FetchAsync(Project.WorkingPath);
+                await VersionControlService.FetchAsync(RepositoryPath);
                 await LoadBranches();
-                CurrentBranch = await VersionControlService.GetCurrentBranchAsync(Project.WorkingPath);
-                CurrentCommitHash = await VersionControlService.GetCurrentCommitHashAsync(Project.WorkingPath);
+                CurrentBranch = await VersionControlService.GetCurrentBranchAsync(RepositoryPath);
+                CurrentCommitHash = await VersionControlService.GetCurrentCommitHashAsync(RepositoryPath);
                 RefreshRemoteSyncStatus();
             }
         }
@@ -185,7 +185,7 @@ public partial class ProjectDetail
         if (string.IsNullOrEmpty(targetBranch) || targetBranch == CurrentBranch || IsGitOperationInProgress || _isSwitchingBranch)
             return;
 
-        if (Project == null || string.IsNullOrEmpty(Project.WorkingPath))
+        if (Project == null || string.IsNullOrEmpty(RepositoryPath))
             return;
 
         _targetBranch = targetBranch;
@@ -202,7 +202,7 @@ public partial class ProjectDetail
             // A queued, running or paused job owns the checkout, and switching would reset it under the job.
             var jobs = await JobService.GetPagedByProjectIdAsync(ProjectId, page: 1, pageSize: 1);
             _branchSwitchActiveJobCount = jobs.ActiveCount;
-            _hasUncommittedChanges = await VersionControlService.HasUncommittedChangesAsync(Project.WorkingPath);
+            _hasUncommittedChanges = await VersionControlService.HasUncommittedChangesAsync(RepositoryPath);
             needsConfirmation = _hasUncommittedChanges || _branchSwitchActiveJobCount > 0;
         }
         catch (Exception ex)
@@ -250,7 +250,7 @@ public partial class ProjectDetail
 
     private async Task ShowMergeBranchModal()
     {
-        if (IsGitOperationInProgress || Project == null || string.IsNullOrWhiteSpace(Project.WorkingPath) || !HasMergeBranchTargets)
+        if (IsGitOperationInProgress || Project == null || string.IsNullOrWhiteSpace(RepositoryPath) || !HasMergeBranchTargets)
         {
             return;
         }
@@ -355,7 +355,7 @@ public partial class ProjectDetail
 
     private async Task PreviewMergeBranchAsync()
     {
-        if (!_showMergeBranchModal || _isMergingBranch || Project == null || string.IsNullOrWhiteSpace(Project.WorkingPath) ||
+        if (!_showMergeBranchModal || _isMergingBranch || Project == null || string.IsNullOrWhiteSpace(RepositoryPath) ||
             string.IsNullOrWhiteSpace(CurrentBranch) || string.IsNullOrWhiteSpace(_mergeTargetBranch))
         {
             return;
@@ -371,7 +371,7 @@ public partial class ProjectDetail
         try
         {
             var result = await VersionControlService.PreviewMergeBranchAsync(
-                Project.WorkingPath,
+                RepositoryPath,
                 CurrentBranch,
                 _mergeTargetBranch);
 
@@ -404,7 +404,7 @@ public partial class ProjectDetail
 
     private async Task MergeCurrentBranchAsync((string targetBranch, bool pushAfterMerge) args)
     {
-        if (IsGitOperationInProgress || Project == null || string.IsNullOrWhiteSpace(Project.WorkingPath) ||
+        if (IsGitOperationInProgress || Project == null || string.IsNullOrWhiteSpace(RepositoryPath) ||
             string.IsNullOrWhiteSpace(CurrentBranch) || string.IsNullOrWhiteSpace(args.targetBranch))
         {
             return;
@@ -424,7 +424,7 @@ public partial class ProjectDetail
             if (_mergeConflictFiles.Count == 0)
             {
                 var previewResult = await VersionControlService.PreviewMergeBranchAsync(
-                    Project.WorkingPath,
+                    RepositoryPath,
                     CurrentBranch,
                     args.targetBranch);
 
@@ -439,7 +439,7 @@ public partial class ProjectDetail
             }
 
             var result = await VersionControlService.MergeBranchAsync(
-                Project.WorkingPath,
+                RepositoryPath,
                 CurrentBranch,
                 args.targetBranch,
                 progressCallback: progress =>
@@ -493,7 +493,7 @@ public partial class ProjectDetail
 
     private async Task CreatePullRequestAsync((string targetBranch, string? title) args)
     {
-        if (IsGitOperationInProgress || Project == null || string.IsNullOrWhiteSpace(Project.WorkingPath) ||
+        if (IsGitOperationInProgress || Project == null || string.IsNullOrWhiteSpace(RepositoryPath) ||
             string.IsNullOrWhiteSpace(CurrentBranch) || string.IsNullOrWhiteSpace(args.targetBranch))
         {
             return;
@@ -513,7 +513,7 @@ public partial class ProjectDetail
                 : $"Merge {CurrentBranch} into {args.targetBranch}";
 
             var result = await VersionControlService.CreatePullRequestAsync(
-                Project.WorkingPath,
+                RepositoryPath,
                 CurrentBranch,
                 args.targetBranch,
                 prTitle);
@@ -563,7 +563,7 @@ public partial class ProjectDetail
         if (string.IsNullOrEmpty(_targetBranch) || _targetBranch == CurrentBranch)
             return;
 
-        if (Project == null || string.IsNullOrEmpty(Project.WorkingPath))
+        if (Project == null || string.IsNullOrEmpty(RepositoryPath))
             return;
 
         _isSwitchingBranch = true;
@@ -575,7 +575,7 @@ public partial class ProjectDetail
             if (args.commitFirst && _hasUncommittedChanges && !string.IsNullOrWhiteSpace(args.commitMessage))
             {
                 var commitResult = await VersionControlService.CommitAllChangesAsync(
-                Project.WorkingPath,
+                RepositoryPath,
                 args.commitMessage.Trim());
 
                 if (!commitResult.Success)
@@ -588,7 +588,7 @@ public partial class ProjectDetail
             }
 
             var result = await VersionControlService.HardCheckoutBranchAsync(
-            Project.WorkingPath,
+            RepositoryPath,
             _targetBranch,
             progressCallback: progress =>
             {
@@ -628,7 +628,7 @@ public partial class ProjectDetail
     private async Task SyncWithOrigin()
     {
         if (IsGitOperationInProgress) return;
-        if (Project == null || string.IsNullOrEmpty(Project.WorkingPath)) return;
+        if (Project == null || string.IsNullOrEmpty(RepositoryPath)) return;
 
         IsGitOperationInProgress = true;
         _isSyncingWithOrigin = true;
@@ -646,7 +646,7 @@ public partial class ProjectDetail
                 return;
             }
 
-            var result = await VersionControlService.SyncWithOriginAsync(Project.WorkingPath);
+            var result = await VersionControlService.SyncWithOriginAsync(RepositoryPath);
 
             if (result.Success)
             {
@@ -682,12 +682,12 @@ public partial class ProjectDetail
 
     private async Task PopulateGitHubRepositoryIfMissing()
     {
-        if (Project == null || string.IsNullOrEmpty(Project.WorkingPath)) return;
-        if (!string.IsNullOrWhiteSpace(Project.GitHubRepository)) return;
+        if (Project == null || string.IsNullOrEmpty(RepositoryPath)) return;
+        if (!string.IsNullOrWhiteSpace(Project.GitHubRepository) || !IsFirstRepositorySelected) return;
 
         try
         {
-            var remoteUrl = await VersionControlService.GetRemoteUrlAsync(Project.WorkingPath);
+            var remoteUrl = await VersionControlService.GetRemoteUrlAsync(RepositoryPath);
             if (string.IsNullOrWhiteSpace(remoteUrl)) return;
 
             var gitHubRepo = VersionControlService.ExtractGitHubRepository(remoteUrl);
@@ -708,7 +708,7 @@ public partial class ProjectDetail
     private async Task CreateBranch(string branchName)
     {
         if (string.IsNullOrWhiteSpace(branchName)) return;
-        if (Project == null || string.IsNullOrEmpty(Project.WorkingPath)) return;
+        if (Project == null || string.IsNullOrEmpty(RepositoryPath)) return;
 
         _isCreatingBranch = true;
         _createBranchError = null;
@@ -717,7 +717,7 @@ public partial class ProjectDetail
         try
         {
             var result = await VersionControlService.CreateBranchAsync(
-            Project.WorkingPath,
+            RepositoryPath,
             branchName.Trim(),
             switchToBranch: true);
 
@@ -758,7 +758,7 @@ public partial class ProjectDetail
         _isLoadingUncommittedDiff = true;
         StateHasChanged();
 
-        if (Project == null || string.IsNullOrEmpty(Project.WorkingPath))
+        if (Project == null || string.IsNullOrEmpty(RepositoryPath))
         {
             _uncommittedDiffError = "Project path not available";
             _isLoadingUncommittedDiff = false;
@@ -770,7 +770,7 @@ public partial class ProjectDetail
         {
             await EnsureChangesJobsLoadedAsync(force: true);
             await RefreshUncommittedChangesStatus();
-            var diffOutput = await VersionControlService.GetWorkingDirectoryDiffAsync(Project.WorkingPath);
+            var diffOutput = await VersionControlService.GetWorkingDirectoryDiffAsync(RepositoryPath);
             if (!string.IsNullOrEmpty(diffOutput))
             {
                 _uncommittedDiffFiles = ParseGitDiff(diffOutput);
@@ -800,7 +800,7 @@ public partial class ProjectDetail
     private async Task CommitAndPushUncommittedChanges(string commitMessage)
     {
         if (string.IsNullOrWhiteSpace(commitMessage)) return;
-        if (Project == null || string.IsNullOrEmpty(Project.WorkingPath)) return;
+        if (Project == null || string.IsNullOrEmpty(RepositoryPath)) return;
 
         _isCommittingChanges = true;
         _uncommittedCommitError = null;
@@ -812,7 +812,7 @@ public partial class ProjectDetail
         try
         {
             var commitResult = await VersionControlService.CommitAllChangesAsync(
-            Project.WorkingPath,
+            RepositoryPath,
             commitMessage.Trim());
 
             if (!commitResult.Success)
@@ -829,7 +829,7 @@ public partial class ProjectDetail
             _commitPushStep = "Pushing to remote...";
             StateHasChanged();
 
-            var pushResult = await VersionControlService.PushAsync(Project.WorkingPath);
+            var pushResult = await VersionControlService.PushAsync(RepositoryPath);
 
             if (pushResult.Success)
             {
@@ -866,7 +866,7 @@ public partial class ProjectDetail
     private async Task CommitOnlyUncommittedChanges(string commitMessage)
     {
         if (string.IsNullOrWhiteSpace(commitMessage)) return;
-        if (Project == null || string.IsNullOrEmpty(Project.WorkingPath)) return;
+        if (Project == null || string.IsNullOrEmpty(RepositoryPath)) return;
 
         _isCommittingChanges = true;
         _uncommittedCommitError = null;
@@ -876,7 +876,7 @@ public partial class ProjectDetail
         try
         {
             var commitResult = await VersionControlService.CommitAllChangesAsync(
-                Project.WorkingPath,
+                RepositoryPath,
                 commitMessage.Trim());
 
             if (!commitResult.Success)
@@ -921,14 +921,14 @@ public partial class ProjectDetail
 
     private async Task DiscardAllChanges()
     {
-        if (Project == null || string.IsNullOrEmpty(Project.WorkingPath)) return;
+        if (Project == null || string.IsNullOrEmpty(RepositoryPath)) return;
 
         _isDiscardingChanges = true;
         StateHasChanged();
 
         try
         {
-            var result = await VersionControlService.DiscardAllChangesAsync(Project.WorkingPath);
+            var result = await VersionControlService.DiscardAllChangesAsync(RepositoryPath);
 
             if (result.Success)
             {
@@ -958,7 +958,7 @@ public partial class ProjectDetail
 
     private async Task RetryPush()
     {
-        if (Project == null || string.IsNullOrEmpty(Project.WorkingPath)) return;
+        if (Project == null || string.IsNullOrEmpty(RepositoryPath)) return;
 
         _isCommittingChanges = true;
         _uncommittedCommitError = null;
@@ -968,7 +968,7 @@ public partial class ProjectDetail
 
         try
         {
-            var pushResult = await VersionControlService.PushAsync(Project.WorkingPath);
+            var pushResult = await VersionControlService.PushAsync(RepositoryPath);
 
             if (pushResult.Success)
             {
@@ -999,7 +999,7 @@ public partial class ProjectDetail
     private async Task PruneRemoteBranches()
     {
         if (IsGitOperationInProgress) return;
-        if (Project == null || string.IsNullOrEmpty(Project.WorkingPath)) return;
+        if (Project == null || string.IsNullOrEmpty(RepositoryPath)) return;
 
         IsGitOperationInProgress = true;
         GitProgressMessage = "Pruning stale branches...";
@@ -1007,7 +1007,7 @@ public partial class ProjectDetail
 
         try
         {
-            var result = await VersionControlService.PruneRemoteBranchesAsync(Project.WorkingPath);
+            var result = await VersionControlService.PruneRemoteBranchesAsync(RepositoryPath);
 
             if (result.Success)
             {
@@ -1056,9 +1056,9 @@ public partial class ProjectDetail
         await RefreshJobs();
         _changesJobs = null; // Invalidate cached changes jobs
         await RefreshUncommittedChangesStatus();
-        if (Project != null && !string.IsNullOrEmpty(Project.WorkingPath) && IsGitRepository)
+        if (Project != null && !string.IsNullOrEmpty(RepositoryPath) && IsGitRepository)
         {
-            CurrentCommitHash = await VersionControlService.GetCurrentCommitHashAsync(Project.WorkingPath);
+            CurrentCommitHash = await VersionControlService.GetCurrentCommitHashAsync(RepositoryPath);
         }
         _activeTab = "jobs";
         StateHasChanged();
@@ -1104,7 +1104,7 @@ public partial class ProjectDetail
             .Where(job => job.Id != Guid.Empty)
             .DistinctBy(job => job.Id))
         {
-            if (!await JobService.UpdateGitCommitHashAsync(job.Id, commitHash))
+            if (!await JobService.UpdateGitCommitHashAsync(job.Id, commitHash, SelectedRepository?.Id))
             {
                 continue;
             }
@@ -1123,7 +1123,7 @@ public partial class ProjectDetail
             .Where(job => job.Status == JobStatus.Completed && string.IsNullOrWhiteSpace(job.GitCommitHash))
             .DistinctBy(job => job.Id))
         {
-            if (!await JobService.UpdateGitDiffAsync(job.Id, null))
+            if (!await JobService.UpdateGitDiffAsync(job.Id, null, SelectedRepository?.Id))
             {
                 continue;
             }
@@ -1143,9 +1143,9 @@ public partial class ProjectDetail
         _changesJobs = null; // Invalidate cached changes jobs
         await RefreshUncommittedChangesStatus();
 
-        if (Project != null && !string.IsNullOrEmpty(Project.WorkingPath) && IsGitRepository)
+        if (Project != null && !string.IsNullOrEmpty(RepositoryPath) && IsGitRepository)
         {
-            CurrentCommitHash = await VersionControlService.GetCurrentCommitHashAsync(Project.WorkingPath);
+            CurrentCommitHash = await VersionControlService.GetCurrentCommitHashAsync(RepositoryPath);
         }
 
         if (reloadChangesTab || _activeTab == "changes")

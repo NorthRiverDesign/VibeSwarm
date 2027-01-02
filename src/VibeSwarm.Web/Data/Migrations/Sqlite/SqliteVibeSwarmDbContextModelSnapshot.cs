@@ -574,6 +574,10 @@ namespace VibeSwarm.Web.Data.Migrations.Sqlite
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("RepositoryIds")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("INTEGER");
 
@@ -1133,6 +1137,13 @@ namespace VibeSwarm.Web.Data.Migrations.Sqlite
                     b.Property<string>("RecoveryPrompt")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Repositories")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RepositoryIds")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("ResumeAttemptCount")
                         .HasColumnType("INTEGER");
 
@@ -1277,6 +1288,9 @@ namespace VibeSwarm.Web.Data.Migrations.Sqlite
 
                     b.Property<string>("PullRequestUrl")
                         .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Repositories")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("SessionSummary")
@@ -1601,6 +1615,9 @@ namespace VibeSwarm.Web.Data.Migrations.Sqlite
 
                     b.Property<int?>("OutputTokens")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("Repositories")
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("ReviewNotes")
                         .HasMaxLength(8000)
@@ -2200,6 +2217,54 @@ namespace VibeSwarm.Web.Data.Migrations.Sqlite
                         .IsUnique();
 
                     b.ToTable("ProjectProviders");
+                });
+
+            modelBuilder.Entity("VibeSwarm.Shared.Data.ProjectRepository", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Branch")
+                        .HasMaxLength(250)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("BuildCommand")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("GitHubRepository")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("TestCommand")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId", "SortOrder");
+
+                    b.ToTable("ProjectRepositories");
                 });
 
             modelBuilder.Entity("VibeSwarm.Shared.Data.ProviderModel", b =>
@@ -3282,6 +3347,17 @@ namespace VibeSwarm.Web.Data.Migrations.Sqlite
                     b.Navigation("Provider");
                 });
 
+            modelBuilder.Entity("VibeSwarm.Shared.Data.ProjectRepository", b =>
+                {
+                    b.HasOne("VibeSwarm.Shared.Data.Project", "Project")
+                        .WithMany("AdditionalRepositories")
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Project");
+                });
+
             modelBuilder.Entity("VibeSwarm.Shared.Data.ProviderModel", b =>
                 {
                     b.HasOne("VibeSwarm.Shared.Providers.Provider", "Provider")
@@ -3433,6 +3509,8 @@ namespace VibeSwarm.Web.Data.Migrations.Sqlite
 
             modelBuilder.Entity("VibeSwarm.Shared.Data.Project", b =>
                 {
+                    b.Navigation("AdditionalRepositories");
+
                     b.Navigation("Environments");
 
                     b.Navigation("Ideas");

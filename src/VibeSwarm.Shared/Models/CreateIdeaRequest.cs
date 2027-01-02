@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using VibeSwarm.Shared.Data;
 using VibeSwarm.Shared.Validation;
 
 namespace VibeSwarm.Shared.Models;
@@ -13,6 +14,9 @@ public sealed class CreateIdeaRequest
 	public string Description { get; set; } = string.Empty;
 
 	public List<IdeaAttachmentUpload> Attachments { get; set; } = [];
+
+	/// <summary>The repositories its job works in (see <see cref="Job.RepositoryIds"/>). Null is all of the project's.</summary>
+	public List<Guid>? RepositoryIds { get; set; }
 }
 
 public sealed class IdeaAttachmentUpload

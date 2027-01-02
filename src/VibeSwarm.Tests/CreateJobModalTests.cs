@@ -404,6 +404,54 @@ public sealed class CreateJobModalTests
 		Assert.Null(job.CredentialIds);
 	}
 
+	[Fact]
+	public void CreateJobModal_OnAProjectWithSeveralRepositories_TicksThemAll_AndSendsAPickOnlyWhenItDiffers()
+	{
+		using var context = CreateGoalPromptContext();
+		var web = new ProjectRepository { Id = Guid.NewGuid(), Name = "web", Path = "/src/web" };
+		var project = new Project { Id = Guid.NewGuid(), Name = "Shop", WorkingPath = "/src/api", AdditionalRepositories = [web] };
+		var job = new Job { ProjectId = project.Id };
+		var cut = context.Render<CreateJobModal>(parameters => parameters
+			.Add(component => component.IsVisible, true)
+			.Add(component => component.JobModel, job)
+			.Add(component => component.Project, project)
+			.Add(component => component.Branches, new List<GitBranchInfo>())
+			.Add(component => component.TemplateLibrary, [])
+			.Add(component => component.OnSubmit, EventCallback.Factory.Create(this, () => { })));
+
+		var apiBox = $"#job-repository-{project.Id:N}";
+		var webBox = $"#job-repository-{web.Id:N}";
+		Assert.True(cut.Find(apiBox).HasAttribute("checked"));
+		Assert.True(cut.Find(webBox).HasAttribute("checked"));
+		EnterRawGoal(cut, "Add a menu.");
+		cut.Find("form").Submit();
+		Assert.Null(job.RepositoryIds);
+
+		cut.Find(apiBox).Change(false);
+		cut.Find("form").Submit();
+		Assert.Equal([web.Id], job.RepositoryIds!);
+		// A job works in at least one.
+		Assert.True(cut.Find(webBox).HasAttribute("disabled"));
+
+		cut.Find(apiBox).Change(true);
+		cut.Find("form").Submit();
+		Assert.Null(job.RepositoryIds);
+	}
+
+	[Fact]
+	public void CreateJobModal_OnAProjectWithOneRepository_AsksNothingAboutRepositories()
+	{
+		using var context = CreateGoalPromptContext();
+		var cut = context.Render<CreateJobModal>(parameters => parameters
+			.Add(component => component.IsVisible, true)
+			.Add(component => component.JobModel, new Job())
+			.Add(component => component.Project, new Project { Id = Guid.NewGuid(), Name = "Shop", WorkingPath = "/src/api" })
+			.Add(component => component.Branches, new List<GitBranchInfo>())
+			.Add(component => component.TemplateLibrary, []));
+
+		Assert.Empty(cut.FindAll("[id^=job-repository-]"));
+	}
+
 	private sealed class FakeCredentialService(params Credential[] credentials) : ICredentialService
 	{
 		public Task<List<Credential>> GetAllAsync(CancellationToken cancellationToken = default) => Task.FromResult(credentials.ToList());

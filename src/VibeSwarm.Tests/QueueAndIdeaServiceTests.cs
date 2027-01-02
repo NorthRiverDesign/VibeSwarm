@@ -2514,7 +2514,6 @@ public sealed class QueueAndIdeaServiceTests : IDisposable
 			null!,
 			null!,
 			null!,
-			new FakeProjectMemoryService(),
 			NullLogger<IdeaService>.Instance);
 
 		var updatedIdea = await ideaService.UpdateAsync(new Idea
@@ -2551,7 +2550,6 @@ public sealed class QueueAndIdeaServiceTests : IDisposable
 			null!,
 			null!,
 			null!,
-			new FakeProjectMemoryService(),
 			NullLogger<IdeaService>.Instance);
 
 		var error = await Assert.ThrowsAsync<System.ComponentModel.DataAnnotations.ValidationException>(() => ideaService.CreateAsync(new Idea
@@ -2587,7 +2585,6 @@ public sealed class QueueAndIdeaServiceTests : IDisposable
 				null!,
 				null!,
 				null!,
-				new FakeProjectMemoryService(),
 				NullLogger<IdeaService>.Instance);
 
 			var created = await ideaService.CreateAsync(new CreateIdeaRequest
@@ -2612,7 +2609,7 @@ public sealed class QueueAndIdeaServiceTests : IDisposable
 			Assert.Equal(4, attachment.SizeBytes);
 			Assert.Contains(Path.Combine(".vibeswarm", "idea-attachments"), attachment.RelativePath, StringComparison.Ordinal);
 
-			var storedPath = Path.Combine(workingPath, attachment.RelativePath);
+			var storedPath = Path.Combine(VibeSwarm.Web.Safety.ProjectFiles.GetFolder(project.Id), attachment.RelativePath);
 			Assert.True(File.Exists(storedPath));
 			Assert.Equal([1, 2, 3, 4], await File.ReadAllBytesAsync(storedPath));
 		}
@@ -2672,7 +2669,6 @@ public sealed class QueueAndIdeaServiceTests : IDisposable
 			null!,
 			null!,
 			null!,
-			new FakeProjectMemoryService(),
 			NullLogger<IdeaService>.Instance);
 
 		var ideas = (await ideaService.GetByProjectIdAsync(project.Id)).ToList();
@@ -2715,7 +2711,6 @@ public sealed class QueueAndIdeaServiceTests : IDisposable
 			null!,
 			null!,
 			null!,
-			new FakeProjectMemoryService(),
 			NullLogger<IdeaService>.Instance);
 
 		var page = await ideaService.GetPagedByProjectIdAsync(projectId, page: 2, pageSize: 2);
@@ -4493,14 +4488,12 @@ public sealed class QueueAndIdeaServiceTests : IDisposable
 		var jobService = new JobService(dbContext, serviceProvider);
 		var providerService = new FakeProviderService(provider, providerInstance, models);
 		var versionControlService = new FakeVersionControlService();
-		var projectMemoryService = new FakeProjectMemoryService();
 
 		return new IdeaService(
 			dbContext,
 			jobService,
 			providerService,
 			versionControlService,
-			projectMemoryService,
 			NullLogger<IdeaService>.Instance,
 			inferenceService,
 			jobUpdateService);
@@ -4600,13 +4593,6 @@ public sealed class QueueAndIdeaServiceTests : IDisposable
 		public void PopulateForEditing(Project? project) { }
 		public void PopulateForExecution(Project? project) { }
 		public Dictionary<string, string>? BuildJobEnvironmentVariables(Project? project) => null;
-	}
-
-	private sealed class FakeProjectMemoryService : IProjectMemoryService
-	{
-		public Task<string?> PrepareMemoryFileAsync(Project? project, CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
-		public Task SyncMemoryFromFileAsync(Guid projectId, string? memoryFilePath, CancellationToken cancellationToken = default) => Task.CompletedTask;
-		public Task EnsureGitExcludeAsync(string workingPath, CancellationToken cancellationToken = default) => Task.CompletedTask;
 	}
 
 	private sealed class FakeInferenceService : IInferenceService

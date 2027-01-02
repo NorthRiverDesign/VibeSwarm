@@ -237,6 +237,29 @@ public void BrowseGitHubRepositories_AllAlreadyAddedOffersToShowThem()
 }
 
 	[Fact]
+	public void EditProject_AddsAndRemovesRepositories_AndSuggestsWhereToCloneOne()
+	{
+		var projectService = new FakeProjectService();
+		using var context = CreateBunitContext(projectService);
+		var web = new ProjectRepository { Id = Guid.NewGuid(), Name = "web", Path = "/src/web", Branch = "main", BuildCommand = "npm run build" };
+		var cut = context.Render<ProjectModal>(parameters => parameters
+			.Add(component => component.IsVisible, true)
+			.Add(component => component.EditProject, new Project { Id = Guid.NewGuid(), Name = "Shop", WorkingPath = "/src/api", AdditionalRepositories = [web] }));
+
+		// Adding one and leaving it empty is not an error, only nothing.
+		cut.Find("#modal-addRepository").Click();
+		cut.Find("#modal-addRepository").Click();
+		cut.FindAll("[id^=modal-repository-github-]")[^1].Change("acme/shared");
+		Assert.Equal("/tmp/projects/shared", cut.FindAll("[id^=modal-repository-path-]")[^1].GetAttribute("value"));
+		cut.Find("form").Submit();
+
+		var saved = projectService.LastUpdatedProject!.AdditionalRepositories.ToList();
+		Assert.Equal(["/src/web", "/tmp/projects/shared"], saved.Select(repository => repository.Path));
+		Assert.Equal((web.Id, "web", "main", "npm run build"), (saved[0].Id, saved[0].Name, saved[0].Branch, saved[0].BuildCommand));
+		Assert.Equal("acme/shared", saved[1].GitHubRepository);
+	}
+
+	[Fact]
 	public void EditProject_ShowsTheProfilesThatSuggestIdeasAndWriteCommitMessages()
 	{
 		var ollama = new InferenceProvider

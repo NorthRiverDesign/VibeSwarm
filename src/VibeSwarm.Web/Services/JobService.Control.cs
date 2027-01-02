@@ -192,6 +192,7 @@ public partial class JobService
         job.GitDiff = null;        // Clear git diff
         job.GitCommitBefore = null; // Clear git commit reference
         job.GitCommitHash = null;  // Clear committed results hash
+        job.Repositories = job.Repositories?.Select(repository => repository.StartOver(keepSavedWork: true)).ToList();
         await KeepOrClearChainAsync(job, cancellationToken);
         job.GitCheckpointStatus = GitCheckpointStatus.None;
         job.GitCheckpointBranch = null;

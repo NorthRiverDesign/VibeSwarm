@@ -15,6 +15,7 @@ public partial class JobProcessingService
 	/// </summary>
 	/// <param name="agentReport">What the agent said as it finished, so the reviewer can follow up
 	/// work it left undone and questions it left open.</param>
+	/// <param name="stepStart">How the step before left each of the job's repositories, when it has several.</param>
 	internal async Task<string?> TryGetReviewFeedbackAsync(
 		Job job,
 		string workingDirectory,
@@ -23,7 +24,8 @@ public partial class JobProcessingService
 		bool canSkipFinalBuild,
 		CancellationToken cancellationToken,
 		ReviewScope? reviewScope = null,
-		string? agentReport = null)
+		string? agentReport = null,
+		IReadOnlyList<JobRepository>? stepStart = null)
 	{
 		var project = job.Project;
 		// A job that picked its own reviewer is reviewed however it is worked. Otherwise only a job
@@ -67,10 +69,12 @@ public partial class JobProcessingService
 				target = ownTarget;
 			}
 
-			if (project.BuildVerificationEnabled && !string.IsNullOrWhiteSpace(project.BuildCommand))
+			if (HasBuildToVerify(job))
 			{
 				await NotifyReviewActivityAsync(job.Id, "Checking the build and tests before review...");
-				if (!await VerifyBuildAsync(job, workingDirectory, cancellationToken))
+				if (!(job.StartsOutsideRepositories
+					? await VerifyRepositoryBuildsAsync(job, rememberTrees: canSkipFinalBuild, cancellationToken)
+					: await VerifyBuildAsync(job, workingDirectory, cancellationToken)))
 				{
 					cancellationToken.ThrowIfCancellationRequested();
 					job.ReviewRounds++;
@@ -78,17 +82,23 @@ public partial class JobProcessingService
 					return ReviewPrompts.BuildBuildFailurePrompt(job.BuildOutput, job.ReviewRounds);
 				}
 
-				if (canSkipFinalBuild && _workSnapshots != null)
+				if (canSkipFinalBuild && _workSnapshots != null && !job.StartsOutsideRepositories)
 				{
 					job.BuildCheckedTreeHash = await _workSnapshots.HashWorkingTreeAsync(workingDirectory, cancellationToken);
 				}
 			}
 
 			// A step is judged on its own change: what the tree holds beyond the step before it.
-			var diff = reviewScope != null && _workSnapshots != null && !string.IsNullOrWhiteSpace(baseCommit)
+			var diff = job.StartsOutsideRepositories
+				? await DiffRepositoriesForReviewAsync(job, stepStart, onlyStep: reviewScope != null, cancellationToken)
+				: reviewScope != null && _workSnapshots != null && !string.IsNullOrWhiteSpace(baseCommit)
 				? await _workSnapshots.DiffWorkingTreeAgainstAsync(workingDirectory, baseCommit, cancellationToken)
 				: null;
-			diff ??= await _versionControlService.GetWorkingDirectoryDiffAsync(workingDirectory, baseCommit, cancellationToken);
+			if (!job.StartsOutsideRepositories)
+			{
+				diff ??= await _versionControlService.GetWorkingDirectoryDiffAsync(workingDirectory, baseCommit, cancellationToken);
+			}
+
 			if (string.IsNullOrWhiteSpace(diff))
 			{
 				await SaveReviewAsync(job, JobReviewStatus.Skipped, "No changes to review", cancellationToken);

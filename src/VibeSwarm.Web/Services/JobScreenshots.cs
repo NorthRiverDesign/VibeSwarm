@@ -3,6 +3,7 @@ using VibeSwarm.Shared.Data;
 using VibeSwarm.Shared.Models;
 using VibeSwarm.Shared.Utilities;
 using VibeSwarm.Shared.Validation;
+using VibeSwarm.Web.Safety;
 
 namespace VibeSwarm.Web.Services;
 
@@ -16,13 +17,11 @@ internal static class JobScreenshots
 	private const string FolderName = "screenshots";
 
 	/// <summary>
-	/// Writes the images under the project's git-ignored <c>.vibeswarm</c> folder and attaches them to
-	/// their messages, which the caller saves. Does nothing when the setting is off or the project
-	/// has no folder. A run over the limits keeps its newest images: they show the finished work.
+	/// Writes the images to the project's VibeSwarm folder and attaches them to their messages, which
+	/// the caller saves. Does nothing when the setting is off. A run over the limits keeps its newest images: they show the finished work.
 	/// </summary>
 	public static async Task AttachAsync(
 		VibeSwarmDbContext dbContext,
-		IProjectMemoryService projectMemoryService,
 		Guid jobId,
 		IReadOnlyList<(JobMessage Message, IReadOnlyList<ToolResultImage> Images)> results,
 		CancellationToken cancellationToken)
@@ -35,20 +34,17 @@ internal static class JobScreenshots
 			return;
 		}
 
-		// The project's own checkout, even for a job in a worktree: worktrees are removed after the run.
-		var workingPath = (await dbContext.Jobs
+		var projectId = await dbContext.Jobs
 			.Where(job => job.Id == jobId)
-			.Select(job => job.Project!.WorkingPath)
-			.FirstOrDefaultAsync(cancellationToken))?.Trim();
-		if (string.IsNullOrWhiteSpace(workingPath) || !Directory.Exists(workingPath))
+			.Select(job => (Guid?)job.ProjectId)
+			.FirstOrDefaultAsync(cancellationToken);
+		if (projectId == null)
 		{
 			return;
 		}
 
-		// The files sit in the checkout, so it must ignore .vibeswarm/ before any is written.
-		await projectMemoryService.EnsureGitExcludeAsync(workingPath, cancellationToken);
-
-		var directory = Path.Combine(AttachmentFiles.GetJobDirectory(workingPath, jobId), FolderName);
+		var root = ProjectFiles.Open(projectId.Value);
+		var directory = Path.Combine(AttachmentFiles.GetJobDirectory(root, jobId), FolderName);
 		var remainingCount = ValidationLimits.JobScreenshotMaxCount;
 		var remainingBytes = ValidationLimits.IdeaAttachmentMaxTotalBytes;
 		foreach (var (message, images) in results.Reverse())
@@ -78,7 +74,7 @@ internal static class JobScreenshots
 				continue;
 			}
 
-			foreach (var file in await AttachmentFiles.WriteAsync(workingPath, directory, uploads, cancellationToken))
+			foreach (var file in await AttachmentFiles.WriteAsync(root, directory, uploads, cancellationToken))
 			{
 				message.Attachments.Add(new JobMessageAttachment
 				{

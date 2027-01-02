@@ -11,7 +11,7 @@ using VibeSwarm.Web.Safety;
 
 namespace VibeSwarm.Web.Services;
 
-public class ProjectService : IProjectService
+public partial class ProjectService : IProjectService
 {
 	private static readonly HashSet<int> ValidDashboardRanges = [1, 7, 30, 90];
 	private static readonly JobStatus[] DashboardRunningStatuses = [JobStatus.Started, JobStatus.Planning, JobStatus.Processing];
@@ -113,6 +113,13 @@ public class ProjectService : IProjectService
 		await ValidateLeadAsync(project, cancellationToken);
 		ValidateEnvironments(project.Environments);
 		_credentialService.PrepareForStorage(project);
+		await PrepareRepositoriesAsync(project, [], cancellationToken);
+		foreach (var repository in project.AdditionalRepositories)
+		{
+			repository.Id = Guid.NewGuid();
+			repository.ProjectId = project.Id;
+			repository.CreatedAt = DateTime.UtcNow;
+		}
 
 		// A scan's result is the server's own; a request can't bring one.
 		project.SafetyReportJson = null;
@@ -221,6 +228,9 @@ public class ProjectService : IProjectService
 		await _dbContext.Entry(existing)
 			.Collection(p => p.Environments)
 			.LoadAsync(cancellationToken);
+		await _dbContext.Entry(existing)
+			.Collection(p => p.AdditionalRepositories)
+			.LoadAsync(cancellationToken);
 
 		NormalizeProviderSelections(project);
 		NormalizeEnvironments(project);
@@ -229,9 +239,11 @@ public class ProjectService : IProjectService
 		await ValidateLeadAsync(project, cancellationToken);
 		ValidateEnvironments(project.Environments);
 		_credentialService.PrepareForStorage(project, existing.Environments.ToList());
+		await PrepareRepositoriesAsync(project, existing.AdditionalRepositories.ToList(), cancellationToken);
 
 		SynchronizeProviderSelections(existing, project.ProviderSelections);
 		SynchronizeEnvironments(existing, project.Environments);
+		SynchronizeRepositories(existing, project.AdditionalRepositories);
 
 		await _dbContext.SaveChangesAsync(cancellationToken);
 		CheckoutSafety.Set(existing);
@@ -707,6 +719,7 @@ public class ProjectService : IProjectService
 	{
 		return _dbContext.Projects
 			.Include(p => p.Links)
+			.Include(p => p.AdditionalRepositories.OrderBy(repository => repository.SortOrder))
 			.Include(p => p.Environments.OrderBy(environment => environment.SortOrder))
 			.Include(p => p.ProviderSelections.OrderBy(pp => pp.Priority))
 				.ThenInclude(pp => pp.Provider);
@@ -834,15 +847,19 @@ public class ProjectService : IProjectService
 
 		var repository = NormalizeGitHubRepository(request.GitHub?.Repository ?? request.Project.GitHubRepository, allowOwnerOnly: false);
 		request.Project.GitHubRepository = repository;
+		await CloneAsync(repository, request.Project.WorkingPath, cancellationToken);
+	}
 
+	private async Task CloneAsync(string repository, string path, CancellationToken cancellationToken)
+	{
 		var ghAvailable = await _versionControlService.IsGitHubCliAvailableAsync(cancellationToken);
 		var ghAuthenticated = ghAvailable && await _versionControlService.IsGitHubCliAuthenticatedAsync(cancellationToken);
 
 		var cloneResult = ghAuthenticated
-			? await _versionControlService.CloneWithGitHubCliAsync(repository, request.Project.WorkingPath, cancellationToken: cancellationToken)
+			? await _versionControlService.CloneWithGitHubCliAsync(repository, path, cancellationToken: cancellationToken)
 			: await _versionControlService.CloneRepositoryAsync(
 				_versionControlService.GetGitHubCloneUrl(repository, useSsh: false),
-				request.Project.WorkingPath,
+				path,
 				cancellationToken: cancellationToken);
 
 		if (!cloneResult.Success)

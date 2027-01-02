@@ -184,9 +184,9 @@ public static class Sandbox
 	private static List<string> BuildArguments(
 		ProtectedCheckout checkout, SandboxOptions options, string home, string workingDirectory, IDictionary<string, string?> environment, string executable)
 	{
-		if (CheckoutSafety.IsInside(CheckoutSafety.RealPath(home), CheckoutSafety.RealPath(checkout.Root)))
+		if (checkout.Roots.FirstOrDefault(root => CheckoutSafety.IsInside(CheckoutSafety.RealPath(home), CheckoutSafety.RealPath(root))) is { } aroundHome)
 		{
-			throw new SandboxUnavailableException($"The project's folder, {checkout.Root}, contains your home folder, so a sandbox can't keep the two apart. Move the project into a folder of its own.");
+			throw new SandboxUnavailableException($"The project's folder, {aroundHome}, contains your home folder, so a sandbox can't keep the two apart. Move the project into a folder of its own.");
 		}
 
 		List<string> arguments = [.. IsolationArguments()];
@@ -219,7 +219,9 @@ public static class Sandbox
 
 		// What's in the checkout is there already, and a folder around it would cover it.
 		foreach (var path in options.ReadOnlyPaths.OfType<string>().Select(path => path.Trim()).Where(path => path.Length > 0)
-			.Where(path => !CheckoutSafety.IsInside(checkout.Root, path) && (!CheckoutSafety.IsInside(path, checkout.Root) || CheckoutSafety.IsInside(path, CheckoutSafety.DataRoot))))
+			.Where(path => !CheckoutSafety.IsInside(path, checkout.FilesDirectory))
+			.Where(path => checkout.Roots.All(root =>
+				!CheckoutSafety.IsInside(root, path) && (!CheckoutSafety.IsInside(path, root) || CheckoutSafety.IsInside(path, CheckoutSafety.DataRoot)))))
 		{
 			arguments.AddRange(["--ro-bind-try", path, path]);
 		}
@@ -267,7 +269,13 @@ public static class Sandbox
 	private static void AppendProject(List<string> arguments, ProtectedCheckout checkout, SandboxOptions options, string workingDirectory)
 	{
 		arguments.AddRange(["--bind", checkout.Root, checkout.Root]);
-		foreach (var folder in (string[])[checkout.WorktreesDirectory, checkout.WorkDirectory])
+		// One that is missing only matters to the jobs working in it, and those stop before they get here.
+		foreach (var root in checkout.OtherRoots)
+		{
+			arguments.AddRange(["--bind-try", root, root]);
+		}
+
+		foreach (var folder in (string[])[checkout.WorktreesDirectory, checkout.WorkDirectory, checkout.FilesDirectory])
 		{
 			Directory.CreateDirectory(folder);
 			arguments.AddRange(["--bind", folder, folder]);
@@ -275,7 +283,7 @@ public static class Sandbox
 
 		// The git folder is a mount of its own, so it can't be renamed away and replaced by one with
 		// another config; the same goes for the file that links a worktree to it.
-		if (GitDirectories.Find(checkout.Root) is { } git)
+		foreach (var git in checkout.Roots.Select(GitDirectories.Find).OfType<GitDirectories>().DistinctBy(git => git.CommonDirectory))
 		{
 			arguments.AddRange(["--bind", git.CommonDirectory, git.CommonDirectory]);
 			foreach (var source in git.ProgramSources().Where(source => !options.WritableGitConfig || source != Path.Combine(git.CommonDirectory, "config")))
@@ -284,7 +292,7 @@ public static class Sandbox
 			}
 		}
 
-		foreach (var folder in new[] { checkout.Root, workingDirectory }.Distinct())
+		foreach (var folder in checkout.Roots.Append(workingDirectory).Distinct())
 		{
 			var pointer = Path.Combine(folder, ".git");
 			if (File.Exists(pointer))
@@ -297,7 +305,7 @@ public static class Sandbox
 		foreach (var own in (string[])[AppContext.BaseDirectory, CheckoutSafety.DataRoot])
 		{
 			var folder = Path.TrimEndingDirectorySeparator(own);
-			if (Directory.Exists(folder) && CheckoutSafety.IsInside(folder, checkout.Root) && !CheckoutSafety.IsInside(checkout.WorkDirectory, folder))
+			if (Directory.Exists(folder) && checkout.Roots.Any(root => CheckoutSafety.IsInside(folder, root)) && !CheckoutSafety.IsInside(checkout.WorkDirectory, folder))
 			{
 				arguments.AddRange(["--tmpfs", folder]);
 			}

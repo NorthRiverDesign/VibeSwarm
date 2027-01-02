@@ -17,7 +17,6 @@ public sealed class ProjectMemoryService(
 	VibeSwarmDbContext dbContext,
 	ILogger<ProjectMemoryService> logger) : IProjectMemoryService
 {
-	private const string MemoryDirectoryName = ".vibeswarm";
 	private const string MemoryFileName = "project-memory.md";
 	private static readonly UTF8Encoding Utf8NoBom = new(false);
 
@@ -29,7 +28,7 @@ public sealed class ProjectMemoryService(
 	/// </summary>
 	private static readonly string[] ToolingExcludePatterns =
 	[
-		".vibeswarm/",    // VibeSwarm project memory and job prompt files
+		".vibeswarm/",    // Files older VibeSwarm releases kept in the checkout (see ProjectFiles)
 		".claude/",       // Claude Code project-level settings and session data
 		".opencode/",     // OpenCode project-level config and session data
 		".copilot/",      // GitHub Copilot workspace-level config and session data
@@ -63,12 +62,15 @@ public sealed class ProjectMemoryService(
 			return null;
 		}
 
-		var memoryDirectory = Path.Combine(workingPath, MemoryDirectoryName);
-		CheckoutSafety.EnsureStaysInside(Path.Combine(memoryDirectory, MemoryFileName), workingPath);
-		Directory.CreateDirectory(memoryDirectory);
-		await EnsureGitExcludeEntryAsync(workingPath, cancellationToken);
+		foreach (var repository in project.GetRepositories().Where(repository => Directory.Exists(repository.Path)))
+		{
+			await EnsureGitExcludeEntryAsync(repository.Path, cancellationToken);
+		}
 
-		var memoryFilePath = Path.Combine(memoryDirectory, MemoryFileName);
+		var folder = ProjectFiles.Open(project.Id);
+		var memoryFilePath = Path.Combine(folder, ProjectFiles.OwnFolderName, MemoryFileName);
+		CheckoutSafety.EnsureStaysInside(memoryFilePath, folder);
+		RemoveMemoryFileFromCheckout(workingPath);
 		var normalizedMemory = NormalizeMemory(project.Memory) ?? string.Empty;
 		await File.WriteAllTextAsync(memoryFilePath, normalizedMemory, Utf8NoBom, cancellationToken);
 
@@ -110,6 +112,33 @@ public sealed class ProjectMemoryService(
 	public Task EnsureGitExcludeAsync(string workingPath, CancellationToken cancellationToken = default)
 	{
 		return EnsureGitExcludeEntryAsync(workingPath, cancellationToken);
+	}
+
+	/// <summary>
+	/// Older releases wrote the memory file into the checkout. What it held is in the project's
+	/// memory, and a copy nobody updates would only mislead an agent that finds it.
+	/// </summary>
+	private void RemoveMemoryFileFromCheckout(string workingPath)
+	{
+		var folder = Path.Combine(workingPath, ProjectFiles.OwnFolderName);
+		var file = Path.Combine(folder, MemoryFileName);
+		if (!File.Exists(file) || CheckoutSafety.LeadsOutside(file, workingPath))
+		{
+			return;
+		}
+
+		try
+		{
+			File.Delete(file);
+			if (!Directory.EnumerateFileSystemEntries(folder).Any())
+			{
+				Directory.Delete(folder);
+			}
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		{
+			logger.LogDebug(ex, "Could not remove the old project memory file {File}", file);
+		}
 	}
 
 	private static string? NormalizeMemory(string? memory)

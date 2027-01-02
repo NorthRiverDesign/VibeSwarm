@@ -48,8 +48,8 @@ public class JobMessage
 }
 
 /// <summary>
-/// A file the user attached to a job message, or an image a tool returned in it. The file lives under the project's git-ignored
-/// <c>.vibeswarm/job-attachments</c> folder, at <see cref="RelativePath"/> from the working path.
+/// A file the user attached to a job message, or an image a tool returned in it. The file lives in the project's
+/// VibeSwarm folder outside its repositories, at <see cref="RelativePath"/> from it.
 /// </summary>
 public class JobMessageAttachment
 {

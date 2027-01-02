@@ -93,5 +93,5 @@ it to projects with a web environment and jobs given a credential.
 
 Screenshots an agent takes or opens show in the job's **Messages** tab; tap one to see it full
 size, then use **Previous** and **Next** or the arrow keys to go through the rest. They are saved
-with the job, in the project's git-ignored `.vibeswarm` folder, and deleted with it. Turn off
+with the job, in the project's [folder outside your repositories](projects.md#project-memory-and-session-files), and deleted with it. Turn off
 **Settings > General > Keep screenshots** to show them only while a job runs.

@@ -9,6 +9,7 @@ using VibeSwarm.Shared.Providers;
 using VibeSwarm.Shared.Services;
 using VibeSwarm.Shared.Validation;
 using VibeSwarm.Web.Controllers;
+using VibeSwarm.Web.Safety;
 using VibeSwarm.Web.Services;
 
 namespace VibeSwarm.Tests;
@@ -45,12 +46,11 @@ public sealed class FollowUpAttachmentTests : IDisposable
 	}
 
 	[Fact]
-	public async Task ContinueJobAsync_StoresAttachmentsInTheCheckout_AndListsThemInThePrompt()
+	public async Task ContinueJobAsync_StoresAttachmentsInTheProjectsFolder_AndListsThemInThePrompt()
 	{
 		await using var dbContext = new VibeSwarmDbContext(_dbOptions);
 		var job = await SeedCompletedJobAsync(dbContext, _workingPath);
-		var memory = new RecordingProjectMemoryService();
-		var jobService = new JobService(dbContext, CreateServices(memory));
+		var jobService = CreateJobService(dbContext);
 		var screenshot = new byte[] { 0x89, 0x50, 0x4E, 0x47, 1, 2, 3 };
 
 		var continued = await jobService.ContinueJobAsync(job.Id, "The button is misaligned, see the screenshot.",
@@ -61,9 +61,8 @@ public sealed class FollowUpAttachmentTests : IDisposable
 
 		Assert.True(continued);
 
-		// The checkout ignores .vibeswarm/ before any file lands in it.
-		Assert.Equal([_workingPath], memory.ExcludedPaths);
-		Assert.False(memory.AttachmentsExistedWhenExcluded);
+		// Nothing of VibeSwarm's lands in the checkout.
+		Assert.Empty(Directory.EnumerateFileSystemEntries(_workingPath));
 
 		var message = await dbContext.JobMessages
 			.Include(m => m.Attachments)
@@ -74,8 +73,8 @@ public sealed class FollowUpAttachmentTests : IDisposable
 		var image = message.Attachments.Single(a => a.FileName == "screenshot.png");
 		Assert.True(image.IsImage);
 		Assert.Equal(screenshot.LongLength, image.SizeBytes);
-		var imagePath = Path.Combine(_workingPath, image.RelativePath);
-		Assert.Equal(AttachmentFiles.GetJobDirectory(_workingPath, job.Id, message.Id), Path.GetDirectoryName(imagePath));
+		var imagePath = Path.Combine(ProjectFiles.GetFolder(job.ProjectId), image.RelativePath);
+		Assert.Equal(AttachmentFiles.GetJobDirectory(ProjectFiles.GetFolder(job.ProjectId), job.Id, message.Id), Path.GetDirectoryName(imagePath));
 		Assert.Equal(screenshot, await File.ReadAllBytesAsync(imagePath));
 
 		var savedJob = await dbContext.Jobs.AsNoTracking().SingleAsync(j => j.Id == job.Id);
@@ -92,7 +91,7 @@ public sealed class FollowUpAttachmentTests : IDisposable
 		{
 			var job = await SeedCompletedJobAsync(dbContext, _workingPath);
 			jobId = job.Id;
-			var jobService = new JobService(dbContext, CreateServices(new RecordingProjectMemoryService()));
+			var jobService = CreateJobService(dbContext);
 			Assert.True(await jobService.ContinueJobAsync(job.Id, "See attached.",
 				[new IdeaAttachmentUpload { FileName = "shot.png", ContentType = "image/png", Content = [1, 2] }]));
 		}
@@ -111,13 +110,11 @@ public sealed class FollowUpAttachmentTests : IDisposable
 	{
 		await using var dbContext = new VibeSwarmDbContext(_dbOptions);
 		var job = await SeedCompletedJobAsync(dbContext, _workingPath);
-		var memory = new RecordingProjectMemoryService();
-		var jobService = new JobService(dbContext, CreateServices(memory));
+		var jobService = CreateJobService(dbContext);
 
 		Assert.True(await jobService.ContinueJobAsync(job.Id, "Keep going."));
 
-		Assert.Empty(memory.ExcludedPaths);
-		Assert.False(Directory.Exists(Path.Combine(_workingPath, AttachmentFiles.JobAttachmentsFolder)));
+		Assert.False(Directory.Exists(AttachmentFiles.GetJobDirectory(ProjectFiles.GetFolder(job.ProjectId), job.Id)));
 		Assert.DoesNotContain("Attached Context Files", (await dbContext.Jobs.AsNoTracking().SingleAsync(j => j.Id == job.Id)).GoalPrompt);
 	}
 
@@ -126,7 +123,7 @@ public sealed class FollowUpAttachmentTests : IDisposable
 	{
 		await using var dbContext = new VibeSwarmDbContext(_dbOptions);
 		var job = await SeedCompletedJobAsync(dbContext, _workingPath);
-		var jobService = new JobService(dbContext, CreateServices(new RecordingProjectMemoryService()));
+		var jobService = CreateJobService(dbContext);
 		var uploads = Enumerable.Range(0, ValidationLimits.IdeaAttachmentMaxCount + 1)
 			.Select(index => new IdeaAttachmentUpload { FileName = $"shot-{index}.png", ContentType = "image/png", Content = [1] })
 			.ToList();
@@ -138,42 +135,16 @@ public sealed class FollowUpAttachmentTests : IDisposable
 	}
 
 	[Fact]
-	public async Task ContinueJobAsync_RefusesAttachmentsWhenTheCheckoutIsMissing()
-	{
-		await using var dbContext = new VibeSwarmDbContext(_dbOptions);
-		var job = await SeedCompletedJobAsync(dbContext, Path.Combine(_workingPath, "gone"));
-		var jobService = new JobService(dbContext, CreateServices(new RecordingProjectMemoryService()));
-
-		await Assert.ThrowsAsync<ValidationException>(() => jobService.ContinueJobAsync(job.Id, "See attached.",
-			[new IdeaAttachmentUpload { FileName = "shot.png", ContentType = "image/png", Content = [1, 2] }]));
-
-		await AssertJobUntouchedAsync(job.Id);
-	}
-
-	[Fact]
-	public async Task ContinueJobAsync_RefusesAttachmentsWhenTheCheckoutCantIgnoreThem()
-	{
-		await using var dbContext = new VibeSwarmDbContext(_dbOptions);
-		var job = await SeedCompletedJobAsync(dbContext, _workingPath);
-		var jobService = new JobService(dbContext, new ServiceCollection().BuildServiceProvider());
-
-		await Assert.ThrowsAsync<ValidationException>(() => jobService.ContinueJobAsync(job.Id, "See attached.",
-			[new IdeaAttachmentUpload { FileName = "shot.png", ContentType = "image/png", Content = [1, 2] }]));
-
-		await AssertJobUntouchedAsync(job.Id);
-	}
-
-	[Fact]
 	public async Task ContinueJobAsync_OnARunningJob_WritesNoFiles()
 	{
 		await using var dbContext = new VibeSwarmDbContext(_dbOptions);
 		var job = await SeedCompletedJobAsync(dbContext, _workingPath, JobStatus.Processing);
-		var jobService = new JobService(dbContext, CreateServices(new RecordingProjectMemoryService()));
+		var jobService = CreateJobService(dbContext);
 
 		Assert.False(await jobService.ContinueJobAsync(job.Id, "See attached.",
 			[new IdeaAttachmentUpload { FileName = "shot.png", ContentType = "image/png", Content = [1, 2] }]));
 
-		Assert.False(Directory.Exists(Path.Combine(_workingPath, AttachmentFiles.JobAttachmentsFolder)));
+		Assert.False(Directory.Exists(AttachmentFiles.GetJobDirectory(ProjectFiles.GetFolder(job.ProjectId), job.Id)));
 	}
 
 	[Fact]
@@ -181,7 +152,7 @@ public sealed class FollowUpAttachmentTests : IDisposable
 	{
 		await using var dbContext = new VibeSwarmDbContext(_dbOptions);
 		var job = await SeedCompletedJobAsync(dbContext, _workingPath);
-		var jobService = new JobService(dbContext, CreateServices(new RecordingProjectMemoryService()));
+		var jobService = CreateJobService(dbContext);
 
 		Assert.True(await jobService.ContinueJobAsync(job.Id, new string('x', ValidationLimits.JobGoalPromptMaxLength),
 			[new IdeaAttachmentUpload { FileName = "shot.png", ContentType = "image/png", Content = [1, 2] }]));
@@ -197,10 +168,10 @@ public sealed class FollowUpAttachmentTests : IDisposable
 	{
 		await using var dbContext = new VibeSwarmDbContext(_dbOptions);
 		var job = await SeedCompletedJobAsync(dbContext, _workingPath);
-		var jobService = new JobService(dbContext, CreateServices(new RecordingProjectMemoryService()));
+		var jobService = CreateJobService(dbContext);
 		Assert.True(await jobService.ContinueJobAsync(job.Id, "See attached.",
 			[new IdeaAttachmentUpload { FileName = "shot.png", ContentType = "image/png", Content = [1, 2] }]));
-		var jobDirectory = AttachmentFiles.GetJobDirectory(_workingPath, job.Id);
+		var jobDirectory = AttachmentFiles.GetJobDirectory(ProjectFiles.GetFolder(job.ProjectId), job.Id);
 		Assert.True(Directory.Exists(jobDirectory));
 
 		await jobService.DeleteAsync(job.Id);
@@ -214,7 +185,7 @@ public sealed class FollowUpAttachmentTests : IDisposable
 	{
 		await using var dbContext = new VibeSwarmDbContext(_dbOptions);
 		var job = await SeedCompletedJobAsync(dbContext, _workingPath);
-		var jobService = new JobService(dbContext, CreateServices(new RecordingProjectMemoryService()));
+		var jobService = CreateJobService(dbContext);
 		Assert.True(await jobService.ContinueJobAsync(job.Id, "See attached.",
 			[new IdeaAttachmentUpload { FileName = "shot.png", ContentType = "image/png", Content = [1, 2] }]));
 		var attachment = await dbContext.JobMessageAttachments.SingleAsync();
@@ -222,7 +193,7 @@ public sealed class FollowUpAttachmentTests : IDisposable
 
 		var result = Assert.IsType<PhysicalFileResult>(await controller.DownloadAttachment(attachment.Id, dbContext, CancellationToken.None));
 
-		Assert.Equal(Path.Combine(_workingPath, attachment.RelativePath), result.FileName);
+		Assert.Equal(Path.Combine(ProjectFiles.GetFolder(job.ProjectId), attachment.RelativePath), result.FileName);
 		Assert.Equal("image/png", result.ContentType);
 		Assert.Equal("shot.png", result.FileDownloadName);
 		Assert.IsType<NotFoundResult>(await controller.DownloadAttachment(Guid.NewGuid(), dbContext, CancellationToken.None));
@@ -231,16 +202,28 @@ public sealed class FollowUpAttachmentTests : IDisposable
 	[Theory]
 	[InlineData("../other/secret.txt")]
 	[InlineData("/etc/passwd")]
-	public void ResolvePath_RefusesPathsOutsideTheCheckout(string relativePath)
+	public void Resolve_RefusesPathsOutsideTheProject(string relativePath)
 	{
-		Assert.Null(AttachmentFiles.ResolvePath(_workingPath, relativePath));
+		Assert.Null(ProjectFiles.Resolve(Guid.NewGuid(), _workingPath, relativePath));
 	}
 
 	[Fact]
-	public void ResolvePath_RefusesASiblingFolderSharingTheCheckoutsName()
+	public void Resolve_RefusesASiblingFolderSharingTheProjectsName()
 	{
-		Assert.Null(AttachmentFiles.ResolvePath(_workingPath, $"../{Path.GetFileName(_workingPath)}-evil/shot.png"));
-		Assert.Equal(Path.Combine(_workingPath, ".vibeswarm", "shot.png"), AttachmentFiles.ResolvePath(_workingPath, ".vibeswarm/shot.png"));
+		var projectId = Guid.NewGuid();
+
+		Assert.Null(ProjectFiles.Resolve(projectId, null, $"../{projectId:N}-evil/shot.png"));
+		Assert.Equal(Path.Combine(ProjectFiles.GetFolder(projectId), ".vibeswarm", "shot.png"), ProjectFiles.Resolve(projectId, _workingPath, ".vibeswarm/shot.png"));
+	}
+
+	[Fact]
+	public void Resolve_StillFindsWhatAnOlderReleaseKeptInTheCheckout()
+	{
+		var kept = Path.Combine(_workingPath, ".vibeswarm", "shot.png");
+		Directory.CreateDirectory(Path.GetDirectoryName(kept)!);
+		File.WriteAllBytes(kept, [1]);
+
+		Assert.Equal(kept, ProjectFiles.Resolve(Guid.NewGuid(), _workingPath, ".vibeswarm/shot.png"));
 	}
 
 	private async Task AssertJobUntouchedAsync(Guid jobId)
@@ -251,7 +234,7 @@ public sealed class FollowUpAttachmentTests : IDisposable
 		Assert.Equal("Build the settings page", job.GoalPrompt);
 		Assert.Empty(await dbContext.JobMessages.Where(m => m.JobId == jobId).ToListAsync());
 		Assert.Empty(await dbContext.JobChangeSets.Where(cs => cs.JobId == jobId).ToListAsync());
-		Assert.False(Directory.Exists(Path.Combine(_workingPath, AttachmentFiles.JobAttachmentsFolder)));
+		Assert.False(Directory.Exists(AttachmentFiles.GetJobDirectory(ProjectFiles.GetFolder(job.ProjectId), job.Id)));
 	}
 
 	private static async Task<Job> SeedCompletedJobAsync(VibeSwarmDbContext dbContext, string workingPath, JobStatus status = JobStatus.Completed)
@@ -275,28 +258,7 @@ public sealed class FollowUpAttachmentTests : IDisposable
 		return job;
 	}
 
-	private static ServiceProvider CreateServices(IProjectMemoryService memory)
-		=> new ServiceCollection().AddSingleton(memory).BuildServiceProvider();
+	private static JobService CreateJobService(VibeSwarmDbContext dbContext) => new(dbContext, new ServiceCollection().BuildServiceProvider());
 
 	private sealed class UnusedJobService : FakeJobServiceBase;
-
-	private sealed class RecordingProjectMemoryService : IProjectMemoryService
-	{
-		public List<string> ExcludedPaths { get; } = [];
-
-		public bool AttachmentsExistedWhenExcluded { get; private set; }
-
-		public Task EnsureGitExcludeAsync(string workingPath, CancellationToken cancellationToken = default)
-		{
-			ExcludedPaths.Add(workingPath);
-			AttachmentsExistedWhenExcluded |= Directory.Exists(Path.Combine(workingPath, AttachmentFiles.JobAttachmentsFolder));
-			return Task.CompletedTask;
-		}
-
-		public Task<string?> PrepareMemoryFileAsync(Project? project, CancellationToken cancellationToken = default)
-			=> Task.FromResult<string?>(null);
-
-		public Task SyncMemoryFromFileAsync(Guid projectId, string? memoryFilePath, CancellationToken cancellationToken = default)
-			=> Task.CompletedTask;
-	}
 }

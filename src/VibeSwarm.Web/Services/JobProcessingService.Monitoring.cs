@@ -5,6 +5,7 @@ using VibeSwarm.Shared.Data;
 using VibeSwarm.Shared.Providers;
 using VibeSwarm.Shared.Services;
 using VibeSwarm.Shared.Utilities;
+using VibeSwarm.Web.Safety;
 
 namespace VibeSwarm.Web.Services;
 
@@ -231,13 +232,13 @@ public partial class JobProcessingService
         await projectMemoryService.SyncMemoryFromFileAsync(projectId.Value, projectMemoryFilePath, cancellationToken);
     }
 
-    private async Task ApplyLocalEnvironmentSetupResultAsync(Job job, string? workingDirectory)
+    private async Task ApplyLocalEnvironmentSetupResultAsync(Job job)
     {
         try
         {
             using var scope = _scopeFactory.CreateScope();
             var localEnvironmentSetupService = scope.ServiceProvider.GetRequiredService<ILocalEnvironmentSetupService>();
-            var environment = await localEnvironmentSetupService.ApplyResultAsync(job.ProjectId, workingDirectory, CancellationToken.None);
+            var environment = await localEnvironmentSetupService.ApplyResultAsync(job.ProjectId, ProjectFiles.GetFolder(job.ProjectId), CancellationToken.None);
             if (environment != null)
             {
                 _logger.LogInformation("Local setup job {JobId} saved the Local environment at {Url}", job.Id, environment.Url);
@@ -298,7 +299,6 @@ public partial class JobProcessingService
             using var scope = _scopeFactory.CreateScope();
             await JobScreenshots.AttachAsync(
                 scope.ServiceProvider.GetRequiredService<VibeSwarmDbContext>(),
-                scope.ServiceProvider.GetRequiredService<IProjectMemoryService>(),
                 jobId,
                 results,
                 CancellationToken.None);

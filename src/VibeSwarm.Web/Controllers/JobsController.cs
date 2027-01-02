@@ -6,6 +6,7 @@ using VibeSwarm.Shared.Models;
 using VibeSwarm.Shared.Services;
 using VibeSwarm.Shared.Validation;
 using VibeSwarm.Web.Services;
+using VibeSwarm.Web.Safety;
 
 namespace VibeSwarm.Web.Controllers;
 
@@ -145,11 +146,11 @@ public class JobsController : ControllerBase
 
     [HttpPut("{id:guid}/git-commit")]
     public async Task<IActionResult> UpdateGitCommit(Guid id, [FromBody] UpdateGitCommitRequest req, CancellationToken ct)
-        => await _jobService.UpdateGitCommitHashAsync(id, req.CommitHash, ct) ? Ok() : BadRequest();
+        => await _jobService.UpdateGitCommitHashAsync(id, req.CommitHash, req.RepositoryId, ct) ? Ok() : BadRequest();
 
     [HttpPut("{id:guid}/git-diff")]
     public async Task<IActionResult> UpdateGitDiff(Guid id, [FromBody] UpdateGitDiffRequest req, CancellationToken ct)
-        => await _jobService.UpdateGitDiffAsync(id, req.GitDiff, ct) ? Ok() : BadRequest();
+        => await _jobService.UpdateGitDiffAsync(id, req.GitDiff, req.RepositoryId, ct) ? Ok() : BadRequest();
 
     [HttpPut("{id:guid}/git-delivery")]
     public async Task<IActionResult> UpdateGitDelivery(Guid id, [FromBody] UpdateGitDeliveryRequest req, CancellationToken ct)
@@ -185,10 +186,10 @@ public class JobsController : ControllerBase
         var attachment = await dbContext.JobMessageAttachments
             .AsNoTracking()
             .Where(a => a.Id == attachmentId)
-            .Select(a => new { a.FileName, a.ContentType, a.RelativePath, a.JobMessage!.Job!.Project!.WorkingPath })
+            .Select(a => new { a.FileName, a.ContentType, a.RelativePath, a.JobMessage!.Job!.ProjectId, a.JobMessage.Job.Project!.WorkingPath })
             .FirstOrDefaultAsync(ct);
 
-        var fullPath = AttachmentFiles.ResolvePath(attachment?.WorkingPath, attachment?.RelativePath);
+        var fullPath = attachment == null ? null : ProjectFiles.Resolve(attachment.ProjectId, attachment.WorkingPath, attachment.RelativePath);
         if (attachment == null || fullPath == null || !System.IO.File.Exists(fullPath))
         {
             return NotFound();
@@ -303,8 +304,8 @@ public class JobsController : ControllerBase
     public record UpdateStatusRequest(string Status, string? Output, string? ErrorMessage);
     public record UpdateResultRequest(string Status, string? SessionId, string? Output, string? ErrorMessage, int? InputTokens, int? OutputTokens, decimal? CostUsd);
     public record UpdateProgressRequest(string? CurrentActivity);
-    public record UpdateGitCommitRequest(string CommitHash);
-    public record UpdateGitDiffRequest(string? GitDiff);
+    public record UpdateGitCommitRequest(string CommitHash, Guid? RepositoryId = null);
+    public record UpdateGitDiffRequest(string? GitDiff, Guid? RepositoryId = null);
     public record UpdateGitDeliveryRequest(string? CommitHash, int? PullRequestNumber, string? PullRequestUrl, DateTime? PullRequestCreatedAt, DateTime? MergedAt);
     public record PauseInteractionRequest(string InteractionPrompt, string InteractionType, string? Choices);
     public record AgentMessageRequest(string Message);

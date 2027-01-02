@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using VibeSwarm.Shared.Providers;
 using VibeSwarm.Shared.Utilities;
@@ -39,6 +40,7 @@ public class VibeSwarmDbContext : IdentityDbContext<ApplicationUser, IdentityRol
 	public DbSet<CredentialProject> CredentialProjects { get; set; }
 	public DbSet<ProjectFolder> ProjectFolders { get; set; }
 	public DbSet<ProjectLink> ProjectLinks { get; set; }
+	public DbSet<ProjectRepository> ProjectRepositories { get; set; }
 	public DbSet<FolderManagerReport> FolderManagerReports { get; set; }
 	public DbSet<LeadReview> LeadReviews { get; set; }
 	public DbSet<JobSchedule> JobSchedules { get; set; }
@@ -66,6 +68,30 @@ public class VibeSwarmDbContext : IdentityDbContext<ApplicationUser, IdentityRol
 	public DbSet<SwarmRunAgent> SwarmRunAgents { get; set; }
 	public DbSet<SwarmRunEvent> SwarmRunEvents { get; set; }
 	public DbSet<PushSubscription> PushSubscriptions { get; set; }
+
+	/// <summary>Stores ids as comma-separated text, so no provider-specific JSON support is needed.</summary>
+	private static PropertyBuilder<List<Guid>?> StoreAsIdList(PropertyBuilder<List<Guid>?> property)
+	{
+		property
+			.HasConversion(new ValueConverter<List<Guid>?, string?>(
+				ids => CredentialIdList.Format(ids),
+				value => CredentialIdList.Parse(value)))
+			.Metadata.SetValueComparer(new ValueComparer<List<Guid>?>(
+				(left, right) => CredentialIdList.AreEqual(left, right),
+				ids => CredentialIdList.GetHashCode(ids),
+				ids => ids == null ? null : ids.ToList()));
+		return property;
+	}
+
+	// Compared and copied by value: a job's run fills these in where they are.
+	private static void StoreAsJson(PropertyBuilder<List<JobRepository>?> property) => property
+		.HasConversion(new ValueConverter<List<JobRepository>?, string?>(
+			repositories => JobRepositoryList.Format(repositories),
+			value => JobRepositoryList.Parse(value)))
+		.Metadata.SetValueComparer(new ValueComparer<List<JobRepository>?>(
+			(left, right) => JobRepositoryList.Format(left) == JobRepositoryList.Format(right),
+			repositories => repositories == null ? 0 : repositories.Count,
+			repositories => repositories == null ? null : repositories.Select(repository => repository.Clone()).ToList()));
 
 	protected override void OnModelCreating(ModelBuilder modelBuilder)
 	{
@@ -236,6 +262,22 @@ public class VibeSwarmDbContext : IdentityDbContext<ApplicationUser, IdentityRol
 				.OnDelete(DeleteBehavior.Cascade);
 		});
 
+		modelBuilder.Entity<ProjectRepository>(entity =>
+		{
+			entity.HasKey(e => e.Id);
+			entity.Property(e => e.Name).IsRequired().HasMaxLength(ValidationLimits.ProjectRepositoryNameMaxLength);
+			entity.Property(e => e.Path).IsRequired().HasMaxLength(ValidationLimits.ProjectWorkingPathMaxLength);
+			entity.Property(e => e.GitHubRepository).HasMaxLength(ValidationLimits.ProjectGitHubRepositoryMaxLength);
+			entity.Property(e => e.Branch).HasMaxLength(ValidationLimits.ProjectBranchMaxLength);
+			entity.Property(e => e.BuildCommand).HasMaxLength(500);
+			entity.Property(e => e.TestCommand).HasMaxLength(500);
+			entity.HasOne(e => e.Project)
+				.WithMany(p => p.AdditionalRepositories)
+				.HasForeignKey(e => e.ProjectId)
+				.OnDelete(DeleteBehavior.Cascade);
+			entity.HasIndex(e => new { e.ProjectId, e.SortOrder });
+		});
+
 		modelBuilder.Entity<ProjectProvider>(entity =>
 		{
 			entity.HasKey(e => e.Id);
@@ -400,18 +442,12 @@ public class VibeSwarmDbContext : IdentityDbContext<ApplicationUser, IdentityRol
 			entity.HasIndex(e => e.SwarmId);
 			entity.HasIndex(e => new { e.JobScheduleId, e.ScheduledForUtc }).IsUnique();
 			entity.Property(e => e.EnvironmentsJson).HasMaxLength(4000);
-			// Stored as comma-separated ids: null (the project's credentials) stays distinct from an
-			// empty list (none), and no provider-specific JSON support is needed.
-			entity.Property(e => e.CredentialIds)
-				.HasConversion(new ValueConverter<List<Guid>?, string?>(
-					ids => CredentialIdList.Format(ids),
-					value => CredentialIdList.Parse(value)))
-				.Metadata.SetValueComparer(new ValueComparer<List<Guid>?>(
-					(left, right) => CredentialIdList.AreEqual(left, right),
-					ids => CredentialIdList.GetHashCode(ids),
-					ids => ids == null ? null : ids.ToList()));
+			// Null (the project's credentials, all its repositories) stays distinct from an empty list (none).
+			StoreAsIdList(entity.Property(e => e.CredentialIds));
 			entity.Property(e => e.CredentialIds).HasMaxLength(2000);
 			entity.Property(e => e.CredentialNames).HasMaxLength(1000);
+			StoreAsIdList(entity.Property(e => e.RepositoryIds)).HasMaxLength(1000);
+			StoreAsJson(entity.Property(e => e.Repositories));
 		});
 
 		modelBuilder.Entity<JobStatistics>(entity =>
@@ -477,6 +513,7 @@ public class VibeSwarmDbContext : IdentityDbContext<ApplicationUser, IdentityRol
 			entity.Property(e => e.WorkSnapshotCommit).HasMaxLength(100);
 			entity.Property(e => e.PullRequestUrl).HasMaxLength(500);
 			entity.Property(e => e.ModelUsed).HasMaxLength(200);
+			StoreAsJson(entity.Property(e => e.Repositories));
 			entity.HasOne(e => e.Job)
 				.WithMany(j => j.ChangeSets)
 				.HasForeignKey(e => e.JobId)
@@ -548,6 +585,7 @@ public class VibeSwarmDbContext : IdentityDbContext<ApplicationUser, IdentityRol
 			entity.Property(e => e.ReviewNotes).HasMaxLength(JobStep.TextMaxLength);
 			entity.Property(e => e.SessionId).HasMaxLength(200);
 			entity.Property(e => e.SnapshotCommit).HasMaxLength(64);
+			StoreAsJson(entity.Property(e => e.Repositories));
 			entity.HasIndex(e => new { e.JobId, e.Order });
 		});
 
@@ -556,6 +594,7 @@ public class VibeSwarmDbContext : IdentityDbContext<ApplicationUser, IdentityRol
 			entity.HasKey(e => e.Id);
 			entity.Property(e => e.Description).IsRequired().HasMaxLength(ValidationLimits.IdeaDescriptionMaxLength);
 			entity.Property(e => e.Specification).HasMaxLength(ValidationLimits.IdeaSpecificationMaxLength);
+			StoreAsIdList(entity.Property(e => e.RepositoryIds)).HasMaxLength(1000);
 			// Suggestions waiting for approval, and dismissed ones, stay out of every ordinary idea
 			// query: the list, the queue, auto-pilot and counts. The Lead reads them with IgnoreQueryFilters.
 			entity.HasQueryFilter(e => !e.NeedsApproval && e.DismissedAt == null);

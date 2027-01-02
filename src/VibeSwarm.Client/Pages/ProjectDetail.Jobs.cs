@@ -79,7 +79,7 @@ public partial class ProjectDetail
 
         // Reset the form for a new job
         NewJob = new Job();
-        NewJob.Branch = string.IsNullOrWhiteSpace(Project?.DevelopmentBranch) ? CurrentBranch : Project.DevelopmentBranch;
+        NewJob.Branch = NewJobBranch;
         NewJob.GitChangeDeliveryMode = Project?.GitChangeDeliveryMode ?? GitChangeDeliveryMode.CommitToBranch;
         NewJob.TargetBranch = Project?.DefaultTargetBranch ?? CurrentBranch;
 

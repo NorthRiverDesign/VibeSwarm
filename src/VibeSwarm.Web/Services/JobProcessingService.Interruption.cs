@@ -32,18 +32,24 @@ public partial class JobProcessingService
 			return;
 		}
 
-		if (!string.IsNullOrEmpty(workingDirectory) && Directory.Exists(workingDirectory))
+		if (job.StartsOutsideRepositories || (!string.IsNullOrEmpty(workingDirectory) && Directory.Exists(workingDirectory)))
 		{
 			try
 			{
-				RemoveStaleGitIndexLock(workingDirectory, GetBootTimeUtc());
-				if (await _versionControlService.IsGitRepositoryAsync(workingDirectory, cancellationToken))
+				// The saving below covers each of the job's repositories when it has several.
+				var checkouts = job.StartsOutsideRepositories ? job.Repositories!.Select(repository => repository.Path).ToList() : [workingDirectory!];
+				foreach (var checkout in checkouts)
 				{
-					job.WorkSnapshotCommit = await SaveRunWorkSnapshotAsync(job, workingDirectory, job.GitCommitBefore, cancellationToken)
+					RemoveStaleGitIndexLock(checkout, GetBootTimeUtc());
+				}
+
+				if (job.StartsOutsideRepositories || await _versionControlService.IsGitRepositoryAsync(workingDirectory!, cancellationToken))
+				{
+					job.WorkSnapshotCommit = await SaveRunWorkSnapshotAsync(job, checkouts[0], job.GitCommitBefore, cancellationToken)
 						?? job.WorkSnapshotCommit;
 					await PreserveWorkingTreeBeforeBranchPreparationAsync(
 						job,
-						workingDirectory,
+						checkouts[0],
 						dbContext,
 						captureJobDiff: true,
 						reason: "Preserved local changes when the job was interrupted.",

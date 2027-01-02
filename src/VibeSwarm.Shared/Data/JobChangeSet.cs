@@ -42,6 +42,9 @@ public class JobChangeSet
 	[StringLength(100)]
 	public string? WorkSnapshotCommit { get; set; }
 
+	/// <summary>The same for each repository, when the job works in several.</summary>
+	public List<JobRepository>? Repositories { get; set; }
+
 	public string? SessionSummary { get; set; }
 
 	public int? PullRequestNumber { get; set; }

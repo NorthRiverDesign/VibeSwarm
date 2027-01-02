@@ -163,8 +163,8 @@ internal abstract class FakeJobServiceBase : IJobService
 	public virtual Task UpdateProgressAsync(Guid id, string? currentActivity, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 	public virtual Task<bool> ResetJobAsync(Guid id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 	public virtual Task DeleteAsync(Guid id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-	public virtual Task<bool> UpdateGitCommitHashAsync(Guid id, string commitHash, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-	public virtual Task<bool> UpdateGitDiffAsync(Guid id, string? gitDiff, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+	public virtual Task<bool> UpdateGitCommitHashAsync(Guid id, string commitHash, Guid? repositoryId = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+	public virtual Task<bool> UpdateGitDiffAsync(Guid id, string? gitDiff, Guid? repositoryId = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 	public virtual Task<bool> UpdateGitDeliveryAsync( Guid id, string? commitHash = null, int? pullRequestNumber = null, string? pullRequestUrl = null, DateTime? pullRequestCreatedAt = null, DateTime? mergedAt = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 	public virtual Task<bool> PauseForInteractionAsync(Guid id, string interactionPrompt, string interactionType, string? choices = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 	public virtual Task<(string? Prompt, string? Type, string? Choices)?> GetPendingInteractionAsync(Guid id, CancellationToken cancellationToken = default) => throw new NotSupportedException();

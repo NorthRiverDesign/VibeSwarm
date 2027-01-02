@@ -6,6 +6,7 @@ using VibeSwarm.Shared.Models;
 using VibeSwarm.Shared.Providers;
 using VibeSwarm.Shared.VersionControl;
 using VibeSwarm.Web.Services;
+using VibeSwarm.Web.Safety;
 
 namespace VibeSwarm.Shared.Services;
 
@@ -59,7 +60,7 @@ public partial class IdeaService
 			var goalPrompt = idea.HasSpecification
 				? BuildPromptFromSpecification(idea.Description, idea.Specification!, await GetApprovedIdeaImplementationPromptTemplateAsync(cancellationToken))
 				: BuildImplementationPrompt(idea.Description, await GetIdeaImplementationPromptTemplateAsync(cancellationToken));
-			var attachmentPaths = ResolveAttachmentPaths(idea.Project.WorkingPath, idea.Attachments);
+			var attachmentPaths = ResolveAttachmentPaths(idea);
 			if (attachmentPaths.Count > 0)
 			{
 				goalPrompt = BuildPromptWithAttachments(goalPrompt, idea.Attachments, attachmentPaths);
@@ -85,6 +86,7 @@ public partial class IdeaService
 				Title = idea.Description,  // Use the original idea text as the title
 				GoalPrompt = goalPrompt,
 				Branch = branch,
+				RepositoryIds = idea.RepositoryIds?.ToList(),
 				ModelUsed = spellsOutExecution ? await ResolveJobModelAsync(idea.ProjectId, defaultProvider.Id, options, cancellationToken) : null,
 				ReasoningEffort = spellsOutExecution ? await ResolveJobReasoningAsync(idea.ProjectId, defaultProvider.Id, cancellationToken) : null,
 				AttachedFilesJson = attachmentPaths.Count > 0 ? JsonSerializer.Serialize(attachmentPaths) : null,
@@ -238,7 +240,7 @@ public partial class IdeaService
 		}
 
 		_logger.LogInformation("Removing completed Idea {IdeaId} after Job {JobId} completed", idea.Id, jobId);
-		await DeleteAttachmentFilesAsync(idea.Attachments, idea.Project?.WorkingPath);
+		DeleteAttachmentFiles(idea);
 
 		_dbContext.Ideas.Remove(idea);
 		await _dbContext.SaveChangesAsync(cancellationToken);
@@ -269,7 +271,7 @@ public partial class IdeaService
 
 			// Job completed successfully - remove the idea
 			_logger.LogInformation("Removing completed Idea {IdeaId} after Job {JobId} completed successfully", idea.Id, jobId);
-			await DeleteAttachmentFilesAsync(idea.Attachments, idea.Project?.WorkingPath);
+			DeleteAttachmentFiles(idea);
 			_dbContext.Ideas.Remove(idea);
 
 			if (shouldStopProcessing)
@@ -395,36 +397,11 @@ public partial class IdeaService
 		}
 	}
 
-	private static List<string> ResolveAttachmentPaths(string? workingPath, IEnumerable<IdeaAttachment>? attachments)
-	{
-		var resolved = new List<string>();
-		if (string.IsNullOrWhiteSpace(workingPath) || attachments == null)
-		{
-			return resolved;
-		}
-
-		var normalizedRoot = Path.GetFullPath(workingPath);
-		foreach (var attachment in attachments)
-		{
-			if (string.IsNullOrWhiteSpace(attachment.RelativePath))
-			{
-				continue;
-			}
-
-			var fullPath = Path.GetFullPath(Path.Combine(normalizedRoot, attachment.RelativePath));
-			if (!fullPath.StartsWith(normalizedRoot, StringComparison.Ordinal))
-			{
-				continue;
-			}
-
-			if (File.Exists(fullPath))
-			{
-				resolved.Add(fullPath);
-			}
-		}
-
-		return resolved;
-	}
+	private static List<string> ResolveAttachmentPaths(Idea idea) => idea.Attachments
+		.Select(attachment => ProjectFiles.Resolve(idea.ProjectId, idea.Project?.WorkingPath, attachment.RelativePath))
+		.OfType<string>()
+		.Where(File.Exists)
+		.ToList();
 
 	private static string BuildPromptWithAttachments(string prompt, IEnumerable<IdeaAttachment> attachments, IReadOnlyList<string> attachmentPaths)
 	{

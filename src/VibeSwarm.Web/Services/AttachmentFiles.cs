@@ -10,12 +10,15 @@ namespace VibeSwarm.Web.Services;
 
 /// <summary>
 /// Files a user attaches to an idea or a follow-up: checked against the shared limits, written
-/// under the project's git-ignored <c>.vibeswarm</c> folder and listed in the prompt by path.
+/// in the project's VibeSwarm folder (<see cref="ProjectFiles"/>) and listed in the prompt by path.
 /// </summary>
 internal static class AttachmentFiles
 {
-	/// <summary>Where a job's follow-up attachments and kept screenshots live, relative to the project's working path.</summary>
-	public static readonly string JobAttachmentsFolder = Path.Combine(".vibeswarm", "job-attachments");
+	/// <summary>Where a job's follow-up attachments and kept screenshots live, relative to the project's VibeSwarm folder.</summary>
+	public static readonly string JobAttachmentsFolder = Path.Combine(ProjectFiles.OwnFolderName, "job-attachments");
+
+	/// <summary>The same for the files attached to ideas.</summary>
+	public static readonly string IdeaAttachmentsFolder = Path.Combine(ProjectFiles.OwnFolderName, "idea-attachments");
 
 	public sealed record StoredFile(string FileName, string? ContentType, string RelativePath, string FullPath, long SizeBytes);
 
@@ -75,13 +78,13 @@ internal static class AttachmentFiles
 	}
 
 	/// <summary>
-	/// Writes validated uploads into <paramref name="directory"/>, renaming clashes. If a write fails,
+	/// Writes validated uploads into <paramref name="directory"/>, a folder under <paramref name="root"/>, renaming clashes. If a write fails,
 	/// the files already written are removed before the exception surfaces.
 	/// </summary>
-	public static async Task<List<StoredFile>> WriteAsync(string workingPath, string directory, IReadOnlyCollection<IdeaAttachmentUpload> uploads, CancellationToken cancellationToken)
+	public static async Task<List<StoredFile>> WriteAsync(string root, string directory, IReadOnlyCollection<IdeaAttachmentUpload> uploads, CancellationToken cancellationToken)
 	{
 		var stored = new List<StoredFile>();
-		CheckoutSafety.EnsureStaysInside(directory, workingPath);
+		CheckoutSafety.EnsureStaysInside(directory, root);
 		Directory.CreateDirectory(directory);
 
 		try
@@ -97,7 +100,7 @@ internal static class AttachmentFiles
 				stored.Add(new StoredFile(
 					safeFileName,
 					string.IsNullOrWhiteSpace(upload.ContentType) ? null : upload.ContentType.Trim(),
-					Path.GetRelativePath(workingPath, fullPath),
+					Path.GetRelativePath(root, fullPath),
 					fullPath,
 					upload.Content.LongLength));
 			}
@@ -113,20 +116,6 @@ internal static class AttachmentFiles
 		}
 
 		return stored;
-	}
-
-	/// <summary>The absolute path of a stored attachment, or null when it would resolve outside the working path.</summary>
-	public static string? ResolvePath(string? workingPath, string? relativePath)
-	{
-		if (string.IsNullOrWhiteSpace(workingPath) || string.IsNullOrWhiteSpace(relativePath))
-		{
-			return null;
-		}
-
-		var root = Path.GetFullPath(workingPath.Trim());
-		var fullPath = Path.GetFullPath(Path.Combine(root, relativePath));
-		var rootWithSeparator = Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar;
-		return fullPath.StartsWith(rootWithSeparator, StringComparison.Ordinal) ? fullPath : null;
 	}
 
 	/// <summary>
@@ -165,15 +154,15 @@ internal static class AttachmentFiles
 	}
 
 	/// <summary>The folder holding a job's attachments, or one follow-up's when <paramref name="messageId"/> is given.</summary>
-	public static string GetJobDirectory(string workingPath, Guid jobId, Guid? messageId = null)
+	public static string GetJobDirectory(string root, Guid jobId, Guid? messageId = null)
 	{
-		var jobDirectory = Path.Combine(workingPath, JobAttachmentsFolder, jobId.ToString("N"));
+		var jobDirectory = Path.Combine(root, JobAttachmentsFolder, jobId.ToString("N"));
 		return messageId is { } id ? Path.Combine(jobDirectory, id.ToString("N")) : jobDirectory;
 	}
 
 	/// <summary>
-	/// Removes deleted jobs' attachments, screenshots included, from their projects' checkouts, best effort: the
-	/// jobs are already gone, so nothing here may fail the delete.
+	/// Removes deleted jobs' attachments, screenshots included, best effort: the jobs are already gone,
+	/// so nothing here may fail the delete.
 	/// </summary>
 	public static async Task DeleteJobFilesAsync(VibeSwarmDbContext dbContext, IReadOnlyCollection<(Guid JobId, Guid ProjectId)> jobs)
 	{
@@ -198,9 +187,9 @@ internal static class AttachmentFiles
 
 		foreach (var (jobId, projectId) in jobs)
 		{
-			if (workingPaths.TryGetValue(projectId, out var workingPath) && !string.IsNullOrWhiteSpace(workingPath))
+			foreach (var root in ProjectFiles.Roots(projectId, workingPaths.GetValueOrDefault(projectId)))
 			{
-				TryDeleteDirectory(GetJobDirectory(workingPath.Trim(), jobId));
+				TryDeleteDirectory(GetJobDirectory(root, jobId));
 			}
 		}
 	}

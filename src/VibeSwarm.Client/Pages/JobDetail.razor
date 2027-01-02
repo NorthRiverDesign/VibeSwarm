@@ -55,6 +55,8 @@ else
 
 	<JobStatusSection Job="@Job" IsPushed="@_changesPushed" BranchName="@_branchName" />
 
+	<JobRepositoriesSection Repositories="@Job.Repositories" />
+
 	<JobStepsSection JobId="@Job.Id" RefreshKey="@_stepsVersion" CanChange="@JobChain.IsOpen(Job.Status)"
 					 Working="@(Job.Status is JobStatus.Started or JobStatus.Planning or JobStatus.Processing)"
 					 OnStepsLoaded="@(steps => _steps = steps)" />
@@ -287,7 +289,8 @@ else
         Job.Status == JobStatus.Processing ||
         Job.Status == JobStatus.Paused);
 
-    private bool ShowGitActions => Job?.Project?.WorkingPath != null && _isGitRepository && !IsJobActive;
+    // Branches, pull requests and merges are about one repository, so a job with several leaves them to the project page.
+    private bool ShowGitActions => Job?.Project?.WorkingPath != null && _isGitRepository && !IsJobActive && !WorksInSeveralRepositories;
 
 	private bool ShowReviewChangesLink
 		=> _isGitRepository
@@ -330,6 +333,7 @@ else
         : Job?.TargetBranch;
 
     private bool CanCreatePullRequest => Job?.Project?.WorkingPath != null &&
+        !WorksInSeveralRepositories &&
         !_isPushing &&
         !_isCreatingPullRequest &&
         !_isMergingBranch &&
@@ -340,6 +344,7 @@ else
         !string.Equals(_branchName, EffectiveTargetBranch, StringComparison.Ordinal);
 
     private bool CanMergeBranch => Job?.Project?.WorkingPath != null &&
+        !WorksInSeveralRepositories &&
         !_isPushing &&
         !_isCreatingPullRequest &&
         !_isMergingBranch &&

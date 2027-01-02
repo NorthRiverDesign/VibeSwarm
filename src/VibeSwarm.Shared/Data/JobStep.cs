@@ -86,6 +86,10 @@ public class JobStep
 	[StringLength(64)]
 	public string? SnapshotCommit { get; set; }
 
+	/// <summary>The same for each repository, when the job works in several.</summary>
+	[JsonIgnore]
+	public List<JobRepository>? Repositories { get; set; }
+
 	public int? InputTokens { get; set; }
 
 	public int? OutputTokens { get; set; }

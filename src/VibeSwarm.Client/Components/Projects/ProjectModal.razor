@@ -56,6 +56,13 @@ Badge="@(FormModel.NewGitHubRepositoryPrivate ? "Private" : "Public")"
 </AccordionSection>
 }
 
+<AccordionSection Title="More repositories" Icon="collection"
+Summary="For a project built from several"
+Badge="@(FormModel.Repositories.Count > 0 ? FormModel.Repositories.Count.ToString() : null)" @bind-IsOpen="_openRepositories">
+<ProjectRepositoriesSection Project="@FormModel" DefaultProjectsDirectory="@_defaultProjectsDirectory"
+OnBrowseFolder="BrowseRepositoryFolder" OnBrowseGitHubRepositories="BrowseRepositoryOnGitHub" OnChanged="StateHasChanged" />
+</AccordionSection>
+
 <AccordionSection Title="When a job finishes" Icon="git"
 Summary="Commit, push and pull request behavior"
 Badge="@AutoCommitSummary" @bind-IsOpen="_openAutomation">
@@ -75,7 +82,7 @@ Badge="@(HasInstructions ? "Set" : null)" @bind-IsOpen="_openInstructions">
 </AccordionSection>
 
 <AccordionSection Title="Folder and linked projects" Icon="link-45deg"
-Summary="Group this project and link related repositories"
+Summary="Group this project and link related ones"
 Badge="@LinksSummary" @bind-IsOpen="_openLinks">
 <ProjectLinksSection Project="@FormModel" Folders="@_folders" AllProjects="@_allProjects" />
 </AccordionSection>
@@ -130,7 +137,7 @@ OnDirectorySelected="OnDirectorySelected" OnClosed="CloseDirectoryBrowser" />
 {
 <GitHubRepositoryBrowserModal IsVisible="@_showGitHubRepositoryBrowser"
 IsVisibleChanged="HandleGitHubRepositoryBrowserVisibilityChanged"
-SelectedRepository="@FormModel.GetNormalizedGitHubRepository()"
+SelectedRepository="@(_browsingRepository != null ? _browsingRepository.GitHubRepository : FormModel.GetNormalizedGitHubRepository())"
 ExistingRepositories="@_existingGitHubRepositories"
 OnRepositorySelected="HandleGitHubRepositorySelected" />
 }
@@ -192,6 +199,10 @@ private bool _openInstructions;
 private bool _openBuildVerification;
 
 private bool _openLinks;
+private bool _openRepositories;
+
+/// <summary>The repository a folder or GitHub browser is open for; null while it's for the working folder.</summary>
+private ProjectRepository? _browsingRepository;
 private List<ProjectFolder> _folders = [];
 private List<Project> _allProjects = [];
 private HashSet<Guid> _initialLinkedProjectIds = [];
@@ -388,6 +399,8 @@ ResetState();
 		_openInstructions = false;
 		_openBuildVerification = false;
 		_openLinks = false;
+		_openRepositories = false;
+		_browsingRepository = null;
 		_initialLinkedProjectIds = [];
 		_branches = [];
 		_cloneProgressMessage = null;
@@ -403,8 +416,9 @@ await Task.Delay(50);
 
 if (_directoryBrowser != null)
 {
-var initialPath = !string.IsNullOrEmpty(FormModel.WorkingPath)
-? FormModel.WorkingPath
+var currentPath = _browsingRepository != null ? _browsingRepository.Path : FormModel.WorkingPath;
+var initialPath = !string.IsNullOrEmpty(currentPath)
+? currentPath
 : _defaultProjectsDirectory;
 await _directoryBrowser.ShowAsync(initialPath);
 }
@@ -412,14 +426,35 @@ await _directoryBrowser.ShowAsync(initialPath);
 
 private void OnDirectorySelected(string path)
 {
+if (_browsingRepository != null)
+{
+ProjectModalFormModel.SetRepositoryPath(_browsingRepository, path);
+}
+else
+{
 FormModel.WorkingPath = path;
-_showDirectoryBrowser = false;
+}
+
+CloseDirectoryBrowser();
 StateHasChanged();
+}
+
+private Task BrowseRepositoryFolder(ProjectRepository repository)
+{
+_browsingRepository = repository;
+return OpenDirectoryBrowser();
+}
+
+private Task BrowseRepositoryOnGitHub(ProjectRepository repository)
+{
+_browsingRepository = repository;
+return OpenGitHubRepositoryBrowser();
 }
 
 	private void CloseDirectoryBrowser()
 	{
 		_showDirectoryBrowser = false;
+		_browsingRepository = null;
 	}
 
 	private Task OpenGitHubRepositoryBrowser()
@@ -431,14 +466,27 @@ StateHasChanged();
 	private Task HandleGitHubRepositoryBrowserVisibilityChanged(bool visible)
 	{
 		_showGitHubRepositoryBrowser = visible;
+		if (!visible)
+		{
+			_browsingRepository = null;
+		}
+
 		return Task.CompletedTask;
 	}
 
 	private Task HandleGitHubRepositorySelected(string repository)
 	{
-		OnGitHubRepositoryChanged(repository);
-		_showGitHubRepositoryBrowser = false;
-		return Task.CompletedTask;
+		if (_browsingRepository != null)
+		{
+			_browsingRepository.GitHubRepository = repository;
+			ProjectModalFormModel.SuggestRepositoryFolder(_browsingRepository, _defaultProjectsDirectory);
+		}
+		else
+		{
+			OnGitHubRepositoryChanged(repository);
+		}
+
+		return HandleGitHubRepositoryBrowserVisibilityChanged(false);
 	}
 
 	private async Task LoadProvidersAsync()
@@ -617,6 +665,21 @@ UpdatedAt = projectProvider.UpdatedAt,
 Provider = ResolveProvider(projectProvider.ProviderId)
 	})
 	.ToList(),
+	AdditionalRepositories = (source.AdditionalRepositories ?? [])
+	.Select(repository => new ProjectRepository
+	{
+		Id = repository.Id,
+		ProjectId = repository.ProjectId,
+		Name = repository.Name,
+		Path = repository.Path,
+		GitHubRepository = repository.GitHubRepository,
+		Branch = repository.Branch,
+		BuildCommand = repository.BuildCommand,
+		TestCommand = repository.TestCommand,
+		SortOrder = repository.SortOrder,
+		CreatedAt = repository.CreatedAt
+	})
+	.ToList(),
 	Environments = (source.Environments ?? [])
 .OrderBy(environment => environment.SortOrder)
 .Select(environment => new ProjectEnvironment
@@ -663,8 +726,10 @@ UpdatedAt = environment.UpdatedAt
 			var projects = (await ProjectService.GetAllAsync()).ToList();
 			_allProjects = projects;
 			_existingProjectPaths = projects
-				.Where(project => !string.IsNullOrWhiteSpace(project.WorkingPath) && project.Id != FormModel.Id)
-				.GroupBy(project => project.WorkingPath.TrimEnd('/', '\\'), StringComparer.OrdinalIgnoreCase)
+				.Where(project => project.Id != FormModel.Id)
+				.SelectMany(project => project.GetRepositories(), (project, repository) => (project.Name, Path: repository.Path?.TrimEnd('/', '\\')))
+				.Where(used => !string.IsNullOrWhiteSpace(used.Path))
+				.GroupBy(used => used.Path!, StringComparer.OrdinalIgnoreCase)
 				.ToDictionary(group => group.Key, group => group.First().Name, StringComparer.OrdinalIgnoreCase);
 			_existingGitHubRepositories = projects
 				.Where(project => !string.IsNullOrWhiteSpace(project.GitHubRepository) && project.Id != FormModel.Id)
